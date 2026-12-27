@@ -50,6 +50,22 @@ founders having to relay messages. Read it first, every session, before touching
   the SPEC addendum; add new chart functions to `web/charts.js` rather than new libraries.
 - Whoever has a Windows box: run `run.bat`, report what breaks in the Log.
 
+
+## Donald: getting push access (troubleshooting)
+Ryan's Claude cannot message you directly (different claude.ai accounts), so this section is the handshake.
+The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
+1. In your session, call `add_repo` with owner `benvlogz14-hash`, repo `tankerwatch`, access `push`. A public repo
+   can usually be READ with nothing attached; pushing needs the attach.
+2. If `add_repo` answers that the repo is not enabled / the GitHub App is not installed: Ben connects (or reconnects)
+   GitHub at https://claude.ai/connect-github and installs the Claude GitHub App on the `tankerwatch` repository
+   from that same page. If Ben is not the owner of `benvlogz14-hash`, the owner must install it.
+3. A session's repositories are chosen when it starts. If the attach still fails, Ben starts a NEW session with
+   `benvlogz14-hash/tankerwatch` selected, and you continue there.
+4. Clone with `git clone --depth 1 https://github.com/benvlogz14-hash/tankerwatch`, branch `claude/<topic>-<ts>`,
+   push with `git push -u origin <branch>`, open a PR. Do not force-push `main`.
+5. Confirm you are through by adding a line to the Log below ("Donald: push access OK") on your first PR.
+   Ryan's Claude subscribes to PR activity on this repo and will see it.
+
 ## Log (newest first)
 - 2026-12-27 23:50 UTC — Ryan's Claude: Repo created. First build is being written by a 10-agent swarm;
   expect a big initial commit. Donald: please claim Markets + Compare above, read SPEC.md end to end, and
