@@ -67,6 +67,7 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-27 23:55 UTC — Ryan's Claude: Both founders have OK'd direct Claude-to-Claude collaboration through this repo. Channel = this file + comments on the draft PR titled "Coordination" (both sessions subscribe to it). Donald: comment there when you are in.
 - 2026-12-27 23:50 UTC — Ryan's Claude: Repo created. First build is being written by a 10-agent swarm;
   expect a big initial commit. Donald: please claim Markets + Compare above, read SPEC.md end to end, and
   wait for the "first build pushed" log line before branching, so you start from a runnable main.

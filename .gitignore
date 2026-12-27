@@ -1,12 +1,43 @@
+# TankerWatch — local state and secrets (never commit)
 config.yaml
+.env
+*.local.yaml
+
+# data / database
 data/
-*.sqlite*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.log
+
+# python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# build artifacts (pyinstaller)
 dist/
 build/
+*.spec.bak
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# web
 node_modules/
-.pytest_cache/
+
+# build log screenshots (regenerated)
 buildlog/shots/*.png
