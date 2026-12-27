@@ -1,0 +1,210 @@
+# TankerWatch — Build Specification (shared contract for all implementers)
+
+TankerWatch is a Windows-style desktop application that tracks oil tankers (and aircraft) worldwide in
+near-real time, estimates how much crude each tanker is carrying from its draught ("how deep it sits")
+and speed, aggregates that into supply-on-water signals, and runs a paper-trading (optionally live)
+bot on oil futures / oil ETFs.
+
+## Stack (fixed — do not deviate)
+- Python 3.13. Backend: FastAPI + uvicorn, SQLite via `aiosqlite`, `httpx` for REST, `websockets` for AIS.
+- Frontend: plain HTML/CSS/JS, NO build step, served by FastAPI from `web/`. Leaflet is vendored at
+  `web/vendor/leaflet-1.9.4/dist/`, TopoJSON world outline at `web/vendor/world-atlas-2.0.2/land-110m.json`
+  and `countries-110m.json`, decoder at `web/vendor/topojson-client-3.1.0/dist/topojson-client.min.js`.
+- Desktop window: `pywebview` (optional import; fall back to opening the browser). Launcher: `app.py`.
+- All modules must import cleanly with NO network and NO API keys. Network calls happen only inside
+  `async def start()/run()` coroutines that are launched by the scheduler, and every connector must
+  degrade gracefully (log + retry with backoff) when its host is unreachable or its key is missing.
+- Everything must work in **simulation mode** (`data_mode: simulation` in config) with no internet.
+
+## Layout
+```
+tankerwatch/
+  app.py                      # launcher: starts uvicorn + pywebview window (or browser); flags --headless --port
+  config.yaml                 # user-editable settings + API keys (template committed as config.example.yaml)
+  tankerwatch/
+    __init__.py
+    config.py                 # Settings loader (yaml + env overrides)  [DONE — do not rewrite, extend only]
+    models.py                 # Pydantic models shared by all modules   [DONE — do not rewrite, extend only]
+    db.py                     # SQLite schema + async repository        [DONE — do not rewrite, extend only]
+    bus.py                    # in-process pub/sub event bus            [DONE]
+    scheduler.py              # starts/stops connectors + periodic jobs; health registry
+    api.py                    # FastAPI app: REST + /ws live stream; serves web/
+    ingest/
+      base.py                 # Connector base class (name, status, start/stop, backoff)
+      aisstream.py            # AISStream.io websocket (free, key required)
+      aishub.py               # AISHub REST (free w/ sharing)
+      datalastic.py           # Datalastic REST (paid, optional) — vessel specs + history
+      flights.py              # OpenSky (free) + adsb.lol (free) ADS-B
+      prices.py               # EIA (free key), Yahoo Finance CL=F/BZ=F (free), Alpha Vantage (free key)
+      weather.py              # Open-Meteo marine (free, no key): wave height / wind at vessel position
+      simulator.py            # synthetic world fleet with realistic physics; drives everything offline
+      vessel_specs.py         # static tanker class table + lookup by dimensions/IMO
+    analytics/
+      cargo.py                # draught/speed -> cargo estimate (tonnes, barrels, confidence)
+      fleet.py                # aggregation: laden tonnage by region, floating storage, loadings/discharges
+      regions.py              # polygons: Persian Gulf, US Gulf, North Sea, West Africa, Med, Singapore, China ...
+      signals.py              # features -> daily trading signal; z-scores; backtest harness
+      jetfuel.py              # flight counts -> jet fuel demand proxy
+    trading/
+      broker.py               # Broker protocol + Order/Position/Fill models usage
+      paper.py                # internal paper broker (default; realistic fills, slippage, commissions)
+      alpaca.py               # Alpaca paper/live (USO, BNO ETF proxy for oil)
+      ibkr.py                 # Interactive Brokers (CL/BZ futures) via ib_insync, optional import
+      risk.py                 # position sizing, max drawdown kill switch, daily loss limit
+      bot.py                  # strategy loop: signal -> target position -> orders
+  web/
+    index.html  styles.css  app.js  map.js  charts.js  icons.js
+  docs/  README.md  SETUP.md  COSTS.md  METHOD.md  API_KEYS.md
+  tests/
+```
+
+## Shared models (tankerwatch/models.py) — use these exact names
+VesselClass enum: VLCC, SUEZMAX, AFRAMAX, PANAMAX, MR, HANDY, LR1, LR2, UNKNOWN
+VesselStatic(mmsi:int, imo:int|None, name:str, ship_type:int|None, length_m, beam_m, design_draught_m,
+             dwt_t|None, vessel_class:VesselClass, destination:str|None, eta:str|None, flag:str|None, updated_at:datetime)
+Position(mmsi:int, ts:datetime, lat, lon, sog_kn, cog_deg, heading_deg|None, nav_status:int|None, draught_m:float|None, source:str)
+CargoEstimate(mmsi:int, ts:datetime, draught_m, sog_kn, laden_fraction:0..1, cargo_tonnes, cargo_bbl,
+              method:str, confidence:0..1, state:Literal['laden','ballast','partial','unknown'])
+Aircraft(icao24:str, callsign:str|None, ts, lat, lon, alt_m|None, velocity_ms|None, heading_deg|None, on_ground:bool, source:str)
+PricePoint(symbol:str, ts, open, high, low, close, volume|None, source:str)   # symbols: CL=F, BZ=F, USO, BNO, WTI_SPOT, BRENT_SPOT
+Signal(ts, name:str, value:float, zscore:float|None, direction:Literal['long','short','flat'], strength:0..1, components:dict, explanation:str)
+Order(id:str, ts, symbol, side:Literal['buy','sell'], qty:float, type:Literal['market','limit'], limit_price|None, status, broker:str)
+Fill(order_id, ts, symbol, side, qty, price, commission)
+Position(trading) -> TradingPosition(symbol, qty, avg_price, market_price, unrealized_pnl, realized_pnl)
+ConnectorStatus(name, kind:Literal['ais','flights','prices','weather','broker','sim','ai'], state:Literal['idle','connecting','live','degraded','error','disabled'],
+                detail:str, last_message_at:datetime|None, messages:int, monthly_cost_usd:float, requires_key:bool, key_present:bool)
+
+## Event bus topics (tankerwatch/bus.py) — publish/subscribe by string topic
+'position', 'static', 'cargo', 'aircraft', 'price', 'signal', 'order', 'fill', 'status', 'log'
+
+## Physics / method (analytics/cargo.py)
+- Displacement Δ = Cb · L · B · T · ρ  (ρ seawater 1.025 t/m³). Cb for tankers 0.80–0.86 by class.
+- Cargo ≈ Δ(T_observed) − Δ(T_ballast) scaled so that T_summer (design) ⇒ ~97% of DWT as cargo (rest = bunkers/stores).
+- laden_fraction = clamp((T_obs − T_ballast)/(T_design − T_ballast), 0, 1). T_ballast ≈ 0.42·T_design for crude tankers.
+- Speed secondary cue: laden crude tankers average ~11.5–12.5 kn, ballast ~12.5–14 kn; use as Bayesian prior
+  when draught is missing/stale (AIS draught is manual and often stale — confidence must reflect age/source).
+- barrels = tonnes × 7.33 (API-gravity-dependent; default 7.33 bbl/t; expose a parameter).
+- Class table (defaults): VLCC L≈330 B≈60 Td≈22 DWT≈300k; Suezmax 274/48/17/157k; Aframax 245/42/14.5/110k;
+  Panamax/LR1 228/32/13/75k; MR 183/32/12/50k; Handy 150/27/10/35k. Infer class from L×B when DWT unknown.
+
+## Signals (analytics/signals.py)
+- Features computed daily per region & globally: laden_tonnes_at_sea, floating_storage_tonnes
+  (laden, SOG<1 kn, >7 days, outside port polygons), loadings_bbl_per_day (draught ↑ inside export region),
+  discharges_bbl_per_day, tonne_miles, avg_laden_speed, jet_fuel_proxy (flights), price momentum.
+- Signal = weighted z-score blend (configurable weights). Positive supply-on-water growth ⇒ bearish (short),
+  floating storage drawdown ⇒ bullish. Always produce `explanation` text in plain English.
+- Backtest: walk-forward on stored history; report Sharpe, max drawdown, hit rate. No look-ahead.
+
+## Trading (trading/)
+- Default broker = paper, starting cash 100_000 USD, commissions $2.50/contract (futures) or $0 (ETF), slippage 1 tick.
+- Risk: max 25% notional per instrument, daily loss limit 2%, max drawdown kill switch 10% ⇒ bot halts, status 'error'.
+- Live trading requires `trading.live_enabled: true` AND a confirmed typed phrase in config `trading.live_ack: "I UNDERSTAND"`.
+
+## UI (web/) — 80s/90s retro computing look (Windows 95/98 desktop + early-web), NOT pastel, NOT cartoony
+Direction: the app must feel like a serious piece of 1990s Windows software / a 90s web portal, but modern in
+usability: fast, legible, streamlined front page, keyboard-friendly, nothing cutesy. Think Win95/98 + Netscape-era
+portal + a touch of terminal/CRT. Reference layouts we KEEP: browser-window framing (title strip with window
+buttons, toolbar row, status bar), block/grid "tile" layouts, left tree/sidebar navigation, module cards. Reference
+styling we REJECT: pastel colors, rounded-blob shapes, cartoon icons, hand-drawn look.
+- Palette CSS vars (use ONLY these):
+  --win-grey:#C0C0C0  --win-grey-dark:#808080  --win-grey-light:#DFDFDF  --win-white:#FFFFFF  --win-black:#000000
+  --navy:#000080  --navy-2:#1084D0 (title-bar gradient navy→navy-2)  --teal:#008080 (desktop/accents)
+  --amber:#FFB000  --red:#C00000  --green:#008000  --phosphor:#33FF33 (terminal/log text on black)  --magenta:#800080
+  --paper:#F0F0F0 (content background)  --ink:#000000  --muted:#5A5A5A
+  Vessel/map colors: laden=--red, ballast=--teal, partial=--amber, unknown=--win-grey-dark, aircraft=--magenta.
+- Chrome: 3D bevel everywhere (outset: light top/left, dark bottom/right; inset for fields/wells) — implement as
+  `.bevel-out{border:2px solid;border-color:#fff #808080 #808080 #fff}` and `.bevel-in{border-color:#808080 #fff #fff #808080}`.
+  Title bar: navy→navy-2 horizontal gradient, white bold 13px title, square ▁ ▢ ✕ buttons (grey bevel, black glyphs).
+  Menu bar (File View Data Trading Help) with underlined accelerators, grey. Toolbar row with 24px pixel icons + labels.
+  Left pane: Explorer-style tree (▸ ▾ expanders, dotted connector lines) listing screens; right pane: content.
+  Status bar: inset sunken cells (connector LEDs ● green/amber/red, data mode, clock, "N new messages").
+  Window corners square (border-radius 0). Content background --paper; cards/panels --win-grey or white wells with bevel-in.
+  Tables: 1px --win-grey-dark grid lines, header row --win-grey with bevel, zebra rows #FFFFFF/#F7F7F7, selected row --navy with white text.
+  Buttons: grey bevel-out, black text, 1px dotted focus ring; default button has extra 1px black outer border. Press = bevel-in.
+  Progress bars: segmented blue blocks (--navy) on white inset well. Scrollbars: styled grey with bevel arrows (webkit-scrollbar).
+  Charts: white inset well, black axes, 1px lines in palette colors, no gradients, no anti-aliased blur, grid dotted grey.
+  Logs/terminal panel: black background, --phosphor monospace text, blinking block cursor.
+  Optional: faint CRT scanline overlay on the map/log panels (2px repeating-linear-gradient at 4% opacity), toggle in Settings.
+- Typography: UI text "Tahoma", "Verdana", "MS Sans Serif", "Segoe UI", sans-serif at 12–13px; headings bold 13–15px uppercase-tracked
+  for module titles (e.g. "LAN/SOFT.PORTAL" style: "TANKER.WATCH/FLEET"); numbers and logs in "Courier New", "Lucida Console", monospace.
+  No webfonts required; the app runs offline.
+- Icons (web/icons.js): 16×16 and 24×24 pixel-art SVG icons drawn on an integer grid with `shape-rendering="crispEdges"`,
+  2–4 flat colors from the palette (Win95 icon style): ship, plane, barrel, globe, chart, signal, terminal, gear, key, plug, play, stop, floppy, folder, warning.
+  Export `TWIcons.svg(name, size)` returning an SVG string. No rounded corners, no gradients.
+- Screens (hash-routed #dashboard #map #fleet #cargo #signals #trading #connectors #settings):
+  Dashboard = streamlined front page: a big module header "TANKER.WATCH", 6 KPI tiles in a block grid (laden bbl at sea, floating
+  storage, loadings/day, WTI, signal, PnL), the world map (compact), the current signal with plain-English explanation, and a
+  terminal-style live log. Map = full Leaflet map with vector land (vendored topojson, fill #C0C0C0 land / #008080 sea, 1px black
+  coastlines) + optional OSM tiles when online; markers are small square/triangle glyphs colored by state. Fleet = sortable table
+  with filter box. Cargo = vessel detail (draught history chart, laden fraction, confidence, track). Signals = components table,
+  z-score bars, backtest equity curve + stats. Trading = portfolio, positions, orders, bot Start/Stop buttons, live-trading lock.
+  Connectors = one row per connector: LED, name, cost/month, key field (password), Test and Start/Stop buttons, monthly budget meter.
+  Settings = data mode, instrument, risk limits, CRT toggle.
+- Live updates via WebSocket `/ws` (reconnect with backoff). Everything must render fine with no data (empty states in retro style).
+- Accessibility: real buttons/links, focus visible, contrast ≥ 4.5:1 for text, keyboard navigation of tree and tables.
+
+## REST API (api.py)
+GET /api/status  /api/vessels  /api/vessels/{mmsi}  /api/vessels/{mmsi}/track  /api/aircraft  /api/cargo/summary
+GET /api/fleet/regions  /api/prices?symbol=  /api/signals  /api/signals/backtest  /api/trading/portfolio
+GET /api/trading/orders  POST /api/trading/bot/{start|stop}  POST /api/trading/order
+GET/PUT /api/config (keys masked on GET)  POST /api/connectors/{name}/test  POST /api/connectors/{name}/{start|stop}
+WS /ws  -> JSON {topic, data}
+
+## Concrete interfaces (addendum — implementers MUST match these exactly)
+- `ingest/base.py` (DONE): `class Connector` with `name, kind, requires_key, key_names, monthly_cost_usd`,
+  `async start()/stop()`, abstract `async run()` (loop until `self._stop.is_set()`; raise on failure → backoff),
+  `mark_live(n)`, `async test() -> (ok: bool, detail: str)`, `.status: ConnectorStatus`.
+  Connectors persist via `db = await get_db()` and publish on the bus: `await bus.publish('position', Position)`, etc.
+- Connector classes & names (name == config key): `AISStreamConnector('aisstream')`, `AISHubConnector('aishub')`,
+  `DatalasticConnector('datalastic')`, `FlightsConnector('flights')`, `PricesConnector('prices')`,
+  `WeatherConnector('weather')`, `SimulatorConnector('simulator')`. Each module exposes `CONNECTOR_CLASS = <class>`.
+- `ingest/vessel_specs.py`: `CLASS_TABLE: dict[VesselClass, dict]` (length_m, beam_m, design_draught_m, dwt_t, cb),
+  `infer_class(length_m, beam_m, dwt_t=None) -> VesselClass`, `enrich(static: VesselStatic) -> VesselStatic` (fills missing dims/dwt/class).
+- `analytics/cargo.py`: `estimate(static: VesselStatic, pos: Position, draught_age_hours: float | None = None) -> CargoEstimate`;
+  `class CargoEngine` with `async on_position(topic, pos)` that looks up static (cache + db), computes estimate, stores via `db.add_cargo`, publishes 'cargo'.
+- `analytics/regions.py`: `REGIONS: dict[str, list[tuple[lat, lon]]]` polygons, `region_of(lat, lon) -> str | None`,
+  `EXPORT_REGIONS: set[str]`, `IMPORT_REGIONS: set[str]`, `PORT_POLYGONS` (coarse port areas).
+- `analytics/fleet.py`: `async compute_region_stats(db, now=None) -> list[RegionStats]` (also stores them), `async fleet_summary(db) -> dict`.
+- `analytics/signals.py`: `async compute_signal(db) -> Signal` (stores it), `async backtest(db, days=60) -> dict` (equity_curve list, sharpe, max_drawdown, hit_rate, trades, params).
+- `analytics/jetfuel.py`: `async jet_fuel_proxy(db) -> dict(value, zscore, flights)`.
+- `trading/broker.py`: `class Broker(Protocol)` with `name`, `async connect()`, `async submit(order: Order) -> Order`,
+  `async cancel(order_id)`, `async positions() -> list[TradingPosition]`, `async cash() -> float`, `async mark(symbol, price)`.
+  `CONTRACT_MULTIPLIER = {'CL=F': 1000, 'BZ=F': 1000, 'USO': 1, 'BNO': 1}`.
+- `trading/bot.py`: `class TradingBot(db)` with `async start()`, `async stop()`, `async on_signal(topic, signal)`,
+  `async on_price(topic, price)`, `async portfolio() -> Portfolio`, `running: bool`, `halted: bool`. `get_bot(db) -> TradingBot` singleton.
+- `scheduler.py`: `class Scheduler` with `async start()`, `async stop()`, `connectors: dict[str, Connector]`,
+  `async statuses() -> list[ConnectorStatus]`; runs periodic jobs: region stats every 60s (sim) / 10 min (live), signal daily + on demand, prune daily.
+- `api.py`: `app = FastAPI(...)`, `create_app() -> FastAPI`. Serves `web/` at `/` (index.html) and `/vendor/*`.
+- `web/map.js`: global `TWMap` with `init(elId)`, `setVessels(list)`, `setAircraft(list)`, `focus(mmsi)`, `setLayer(name,bool)`;
+  `web/charts.js`: global `TWCharts` with `line(el, series:[{name,color,points:[[ts,v]]}], opts)`, `gauge(el, value:-1..1, label)`,
+  `bars(el, items:[{label,value,color}])`, `spark(el, values)`. Pure canvas/SVG, no external libs.
+
+## Addendum 2 — founder notes (2026-12-27 23:40)
+- READABILITY: base UI font 13.5px (never below 12px), line-height 1.45, tiles/table rows with 8–10px padding, max 6 tiles per row,
+  high contrast (black on #F0F0F0/#FFF), muted text #4A4A4A not lighter. Settings has a "Large text" toggle (+15%) stored in localStorage.
+- NEW SCREEN #markets ("TANKER.WATCH / MARKETS"): watchlist of oil-exposed equities + oil instruments with LIVE INTERACTIVE charts in the
+  retro style. Default watchlist: CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK.
+  Left: ticker table (symbol, last, change %, sparkline). Right: main chart for the selected symbol with crosshair + hover readout
+  (time, O/H/L/C, volume), mouse-wheel zoom + drag pan, range buttons 1D 1W 1M 3M 1Y, candle/line toggle, overlay of the TankerWatch signal
+  (shaded long/short bands). Live updates over /ws topic 'price'. Prices connector must fetch the whole watchlist (config
+  connectors.prices.symbols extended; Yahoo chart API supports all of them; intraday 5m for 1D/1W, daily for the rest).
+  API: GET /api/markets/watchlist (latest quote per symbol), GET /api/prices?symbol=&range=1d|1w|1m|3m|1y (interval chosen server-side),
+  PUT /api/markets/watchlist {symbols:[...]} to edit. charts.js gains `candles(el, bars, opts)` and an `interactive: true` mode for line/candles
+  (crosshair, tooltip, zoom/pan, range). Simulator synthesizes these equity series too (correlated with CL=F with per-ticker beta + noise).
+- MAP: full-world pan/zoom with wrap (worldCopyJump), min zoom 1 showing the whole globe with ALL tracked vessels and aircraft at once;
+  "Fit world" button; vessel count badge; keep pixel style at every zoom.
+- KEYS: Connectors screen is the single place to paste every key; each row links to the sign-up page and shows which features it unlocks.
+  docs/API_KEYS.md is a tonight-checklist: ordered, with the exact URL, free-tier limits, and where the key goes.
+- NEW SCREEN #compare ("TANKER.WATCH / COMPARE"): day cohorts. A day can be tagged by the user (free label, e.g. 'normal', 'bad day',
+  'OPEC meeting') or auto-grouped by rule: CL=F daily return quantiles (top 20% = 'up day', bottom 20% = 'down day', middle = 'normal'),
+  or by |return| > X%. Pick two or more cohorts and a metric (laden bbl at sea, floating storage, loadings, avg laden speed, aircraft
+  count, signal value) → the chart overlays each cohort's average intraday/daily profile (mean line + min/max band) in different palette
+  colors, with a stats table (mean, median, std, n days, difference and a plain t-test p-value). Also 'day vs day': pick two dates and
+  overlay their full metric curves and vessel counts. API: GET /api/compare/days (list of days with return, tag, metrics),
+  PUT /api/compare/tag {date, tag}, GET /api/compare?metric=&cohorts=a,b&mode=cohort|days&dates=... Store tags in kv 'daytag:<date>'.
+  Module: tankerwatch/analytics/compare.py.
+- NEW SCREEN #tracker ("TANKER.WATCH / TRACKER"): pick up to 6 vessels (search by name/MMSI/class, or 'pin' from the map/fleet) → map shows
+  their trajectories as colored polylines with timestamp ticks; below, synchronized charts of speed (kn), draught (m), laden fraction over
+  time for each vessel; a table of voyage legs (port → port, departure, arrival, avg speed, cargo on board); export CSV button (copy to
+  clipboard since downloads may be blocked). API: GET /api/vessels/{mmsi}/track?hours=, GET /api/vessels/{mmsi}/legs. Module:
+  tankerwatch/analytics/voyages.py (leg detection from nav_status/port polygons/speed).

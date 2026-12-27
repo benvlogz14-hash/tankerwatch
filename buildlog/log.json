@@ -1,0 +1,114 @@
+{
+ "updated": "2026-12-27 23:46 UTC",
+ "phase": "Phase 2 \u2014 swarm implementation (10 agents)",
+ "agents": "10",
+ "tasks": [
+  {
+   "name": "Shared contract",
+   "detail": "SPEC.md, models, config, SQLite layer, event bus",
+   "status": "done"
+  },
+  {
+   "name": "AIS + flight + price + weather connectors",
+   "detail": "AISStream, AISHub, Datalastic, OpenSky/adsb.lol, EIA/Yahoo, Open-Meteo",
+   "status": "running"
+  },
+  {
+   "name": "Offline simulator",
+   "detail": "Synthetic world tanker fleet with real physics so it runs without keys",
+   "status": "running"
+  },
+  {
+   "name": "Cargo estimation engine",
+   "detail": "Draught + speed \u2192 laden fraction, tonnes, barrels, confidence",
+   "status": "running"
+  },
+  {
+   "name": "Fleet analytics & signals",
+   "detail": "Regions, floating storage, loadings, supply-on-water, backtest",
+   "status": "running"
+  },
+  {
+   "name": "Trading engine",
+   "detail": "Paper broker, Alpaca, IBKR, risk limits, bot loop",
+   "status": "running"
+  },
+  {
+   "name": "API + scheduler",
+   "detail": "FastAPI REST + WebSocket, connector lifecycle",
+   "status": "running"
+  },
+  {
+   "name": "Retro 90s Windows UI",
+   "detail": "Win95/98 chrome, bevels, navy title bars, pixel icons, tree sidebar, Leaflet map, charts",
+   "status": "running"
+  },
+  {
+   "name": "Docs & cost plan",
+   "detail": "README, SETUP, COSTS ($50\u2013150/mo), METHOD, API_KEYS",
+   "status": "running"
+  },
+  {
+   "name": "Integration, tests, screenshots",
+   "detail": "Run it end to end, fix, adversarial review",
+   "status": "running"
+  },
+  {
+   "name": "Markets screen (new)",
+   "detail": "Live interactive stock/oil charts for 20 tickers, signal bands, range buttons",
+   "status": "queued"
+  },
+  {
+   "name": "Compare + Tracker screens (new)",
+   "detail": "Day cohorts (normal vs bad) with overlaid metric charts and stats; multi-vessel trajectory, speed and draught tracker",
+   "status": "queued"
+  }
+ ],
+ "files": [
+  "SPEC.md",
+  "config.example.yaml",
+  "tankerwatch/models.py",
+  "tankerwatch/config.py",
+  "tankerwatch/db.py",
+  "tankerwatch/bus.py",
+  "web/vendor/leaflet, world-atlas, topojson (vendored)"
+ ],
+ "entries": [
+  {
+   "time": "23:11",
+   "text": "Checked the sandbox: Python 3.13, Node 22, Rust available. Installed FastAPI, uvicorn, websockets, httpx, pandas, numpy, yfinance."
+  },
+  {
+   "time": "23:13",
+   "text": "Probed the live data hosts (AISStream, OpenSky, Yahoo Finance, EIA, Open-Meteo, adsb.lol). All are blocked by this sandbox's network policy, so the app is being built with a full offline simulation mode and every live connector wired but dormant until keys and network are available. I'll request the hosts be allowed at the end."
+  },
+  {
+   "time": "23:16",
+   "text": "Wrote SPEC.md: the shared contract every agent builds against (stack, module layout, data models, physics, signal design, trading risk rules, UI palette and screens, REST/WebSocket API)."
+  },
+  {
+   "time": "23:19",
+   "text": "Wrote and smoke-tested the core: Pydantic models, YAML+env config loader with masked keys, SQLite schema and async repository, in-process event bus. Vendored Leaflet 1.9.4, world-atlas and topojson-client from npm so the map works offline."
+  },
+  {
+   "time": "23:25",
+   "text": "Design direction changed on your note: dropped the pastel / liquid-glass look. New spec is an 80s/90s retro computing feel: Windows 95/98 chrome with bevelled panels, navy title bars, grey/teal/amber palette, pixel-art icons, Explorer-style tree sidebar, terminal-style log panel. Kept the browser-window framing, block grids and tree navigation you liked from the reference. Launching 10 parallel build agents now."
+  },
+  {
+   "time": "23:28",
+   "text": "Added the first draft mock-up (Dashboard front page) in the new retro direction so you can give notes: Win95-style window, navy title bar, menu + toolbar, Explorer tree on the left, six KPI tiles, compact teal world map with square vessel glyphs (red laden / teal ballast / amber partial / purple aircraft), the signal card with plain-English reasoning, and a phosphor-green terminal log. Status bar carries connector LEDs and data mode."
+  },
+  {
+   "time": "23:34",
+   "text": "Three more draft mock-ups added below the dashboard one: the World map screen (layer toggles, legend, Win95-style vessel popup), the Trading bot screen (paper by default with the amber live-trading lock banner and the three risk limits), and the Connectors screen (one row per feed with LED, cost per month, masked key field, Test/Start/Stop, and a segmented budget meter against the $150 cap). Build agents are running in the background on all modules."
+  },
+  {
+   "time": "23:42",
+   "text": "Your notes are in: (1) readability \u2014 bigger base text, more spacing, a Large-text toggle; (2) a new Markets screen with live interactive charts for oil majors, refiners and tanker owners plus the oil futures and ETFs, with crosshair, wheel-zoom, drag-pan, range buttons and the TankerWatch signal drawn as long/short bands over price; (3) the map stays full-world: zoom all the way out and see every tracked vessel and plane at once; (4) the Connectors screen plus a tonight-checklist doc for every API key. Mock-up 5 below shows the Markets screen."
+  },
+  {
+   "time": "23:46",
+   "text": "New note folded in: a Compare screen that groups days (auto by that day's oil move, or by your own tags like 'bad day' / 'OPEC meeting') and overlays the fleet metrics for each group with a band and a stats table, plus day-vs-day overlays; and a Tracker view where you pin up to six ships and see their trajectories on the map with synchronized speed / draught / laden-fraction charts and a voyage-leg table. Mock-up 6 below."
+  }
+ ]
+}

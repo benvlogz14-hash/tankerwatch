@@ -1,0 +1,22 @@
+# TankerWatch configuration. Copy to config.yaml. Keys can also be set in the app (Connectors screen)
+# or as environment variables: TW_KEYS__AISSTREAM=...  TW_DATA_MODE=live
+data_mode: simulation      # simulation | hybrid | live
+budget:
+  monthly_cap_usd: 150
+keys:
+  aisstream: ""            # free — https://aisstream.io
+  aishub_username: ""      # free with data sharing — https://www.aishub.net
+  datalastic: ""           # paid (optional) — https://datalastic.com
+  opensky_client_id: ""    # free — https://opensky-network.org (anonymous works, lower rate limit)
+  opensky_client_secret: ""
+  eia: ""                  # free — https://www.eia.gov/opendata/
+  alphavantage: ""         # free — https://www.alphavantage.co
+  alpaca_key: ""           # free paper trading — https://alpaca.markets
+  alpaca_secret: ""
+  anthropic: ""            # optional AI analyst — https://console.anthropic.com
+trading:
+  broker: paper            # paper | alpaca | ibkr
+  instrument: CL=F
+  starting_cash: 100000
+  live_enabled: false
+  live_ack: ""             # type exactly: I UNDERSTAND   to allow live orders

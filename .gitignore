@@ -1,0 +1,12 @@
+config.yaml
+data/
+*.sqlite*
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+node_modules/
+.pytest_cache/
+buildlog/shots/*.png

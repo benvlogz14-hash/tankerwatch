@@ -1,0 +1,307 @@
+"""SQLite persistence (aiosqlite). One Database instance shared via `get_db()`."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Iterable, Optional
+
+import aiosqlite
+
+from .config import settings
+from .models import (Aircraft, CargoEstimate, Fill, Order, Position, PricePoint, RegionStats, Signal,
+                     VesselStatic, utcnow)
+
+SCHEMA = """
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS vessels (
+  mmsi INTEGER PRIMARY KEY, imo INTEGER, name TEXT, ship_type INTEGER, length_m REAL, beam_m REAL,
+  design_draught_m REAL, dwt_t REAL, vessel_class TEXT, destination TEXT, eta TEXT, flag TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS positions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, mmsi INTEGER, ts TEXT, lat REAL, lon REAL, sog_kn REAL, cog_deg REAL,
+  heading_deg REAL, nav_status INTEGER, draught_m REAL, source TEXT);
+CREATE INDEX IF NOT EXISTS ix_positions_mmsi_ts ON positions(mmsi, ts);
+CREATE INDEX IF NOT EXISTS ix_positions_ts ON positions(ts);
+CREATE TABLE IF NOT EXISTS cargo (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, mmsi INTEGER, ts TEXT, draught_m REAL, sog_kn REAL, laden_fraction REAL,
+  cargo_tonnes REAL, cargo_bbl REAL, method TEXT, confidence REAL, state TEXT);
+CREATE INDEX IF NOT EXISTS ix_cargo_mmsi_ts ON cargo(mmsi, ts);
+CREATE TABLE IF NOT EXISTS aircraft (
+  icao24 TEXT PRIMARY KEY, callsign TEXT, ts TEXT, lat REAL, lon REAL, alt_m REAL, velocity_ms REAL,
+  heading_deg REAL, on_ground INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS prices (
+  symbol TEXT, ts TEXT, open REAL, high REAL, low REAL, close REAL, volume REAL, source TEXT,
+  PRIMARY KEY(symbol, ts));
+CREATE TABLE IF NOT EXISTS signals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, name TEXT, value REAL, zscore REAL, direction TEXT, strength REAL,
+  components TEXT, explanation TEXT);
+CREATE INDEX IF NOT EXISTS ix_signals_name_ts ON signals(name, ts);
+CREATE TABLE IF NOT EXISTS region_stats (
+  region TEXT, ts TEXT, vessels INTEGER, laden_vessels INTEGER, laden_tonnes REAL, laden_bbl REAL,
+  floating_storage_bbl REAL, loadings_bbl_per_day REAL, discharges_bbl_per_day REAL, avg_laden_speed_kn REAL,
+  PRIMARY KEY(region, ts));
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY, ts TEXT, symbol TEXT, side TEXT, qty REAL, type TEXT, limit_price REAL, status TEXT,
+  broker TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS fills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, ts TEXT, symbol TEXT, side TEXT, qty REAL, price REAL, commission REAL);
+CREATE TABLE IF NOT EXISTS equity_curve (ts TEXT PRIMARY KEY, equity REAL, cash REAL);
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def _iso(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _dt(s: str | None) -> datetime | None:
+    if not s:
+        return None
+    d = datetime.fromisoformat(s)
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+class Database:
+    def __init__(self, path: Optional[Path] = None):
+        self.path = Path(path or Path(settings.get("app.data_dir")) / "tankerwatch.sqlite")
+        self._conn: aiosqlite.Connection | None = None
+
+    async def connect(self) -> "Database":
+        if self._conn is None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._conn = await aiosqlite.connect(self.path)
+            self._conn.row_factory = aiosqlite.Row
+            await self._conn.executescript(SCHEMA)
+            await self._conn.commit()
+        return self
+
+    async def close(self) -> None:
+        if self._conn:
+            await self._conn.close()
+            self._conn = None
+
+    @property
+    def conn(self) -> aiosqlite.Connection:
+        assert self._conn is not None, "Database not connected; call await db.connect()"
+        return self._conn
+
+    # ---- vessels ----
+    async def upsert_vessel(self, v: VesselStatic) -> None:
+        await self.conn.execute(
+            """INSERT INTO vessels VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(mmsi) DO UPDATE SET imo=COALESCE(excluded.imo,imo), name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE name END,
+               ship_type=COALESCE(excluded.ship_type,ship_type), length_m=COALESCE(excluded.length_m,length_m),
+               beam_m=COALESCE(excluded.beam_m,beam_m), design_draught_m=COALESCE(excluded.design_draught_m,design_draught_m),
+               dwt_t=COALESCE(excluded.dwt_t,dwt_t), vessel_class=excluded.vessel_class, destination=COALESCE(excluded.destination,destination),
+               eta=COALESCE(excluded.eta,eta), flag=COALESCE(excluded.flag,flag), updated_at=excluded.updated_at""",
+            (v.mmsi, v.imo, v.name, v.ship_type, v.length_m, v.beam_m, v.design_draught_m, v.dwt_t,
+             v.vessel_class.value, v.destination, v.eta, v.flag, _iso(v.updated_at)))
+        await self.conn.commit()
+
+    async def get_vessel(self, mmsi: int) -> VesselStatic | None:
+        cur = await self.conn.execute("SELECT * FROM vessels WHERE mmsi=?", (mmsi,))
+        r = await cur.fetchone()
+        return self._row_vessel(r) if r else None
+
+    async def list_vessels(self, limit: int = 5000) -> list[VesselStatic]:
+        cur = await self.conn.execute("SELECT * FROM vessels ORDER BY updated_at DESC LIMIT ?", (limit,))
+        return [self._row_vessel(r) for r in await cur.fetchall()]
+
+    @staticmethod
+    def _row_vessel(r: aiosqlite.Row) -> VesselStatic:
+        d = dict(r)
+        d["updated_at"] = _dt(d["updated_at"]) or utcnow()
+        d["vessel_class"] = d.get("vessel_class") or "UNKNOWN"
+        d["name"] = d.get("name") or ""
+        return VesselStatic(**d)
+
+    # ---- positions ----
+    async def add_positions(self, rows: Iterable[Position]) -> None:
+        await self.conn.executemany(
+            "INSERT INTO positions (mmsi,ts,lat,lon,sog_kn,cog_deg,heading_deg,nav_status,draught_m,source) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [(p.mmsi, _iso(p.ts), p.lat, p.lon, p.sog_kn, p.cog_deg, p.heading_deg, p.nav_status, p.draught_m, p.source) for p in rows])
+        await self.conn.commit()
+
+    async def latest_positions(self, max_age_hours: float = 48) -> list[Position]:
+        since = _iso(utcnow() - timedelta(hours=max_age_hours))
+        cur = await self.conn.execute(
+            """SELECT p.* FROM positions p JOIN (SELECT mmsi, MAX(id) AS id FROM positions WHERE ts>=? GROUP BY mmsi) m ON p.id=m.id""",
+            (since,))
+        return [self._row_pos(r) for r in await cur.fetchall()]
+
+    async def track(self, mmsi: int, hours: float = 24 * 14, limit: int = 5000) -> list[Position]:
+        since = _iso(utcnow() - timedelta(hours=hours))
+        cur = await self.conn.execute(
+            "SELECT * FROM positions WHERE mmsi=? AND ts>=? ORDER BY ts ASC LIMIT ?", (mmsi, since, limit))
+        return [self._row_pos(r) for r in await cur.fetchall()]
+
+    async def positions_between(self, start: datetime, end: datetime, limit: int = 2_000_000) -> list[Position]:
+        cur = await self.conn.execute("SELECT * FROM positions WHERE ts>=? AND ts<? ORDER BY ts ASC LIMIT ?",
+                                      (_iso(start), _iso(end), limit))
+        return [self._row_pos(r) for r in await cur.fetchall()]
+
+    @staticmethod
+    def _row_pos(r: aiosqlite.Row) -> Position:
+        d = dict(r)
+        d.pop("id", None)
+        d["ts"] = _dt(d["ts"])
+        return Position(**d)
+
+    # ---- cargo ----
+    async def add_cargo(self, rows: Iterable[CargoEstimate]) -> None:
+        await self.conn.executemany(
+            "INSERT INTO cargo (mmsi,ts,draught_m,sog_kn,laden_fraction,cargo_tonnes,cargo_bbl,method,confidence,state) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [(c.mmsi, _iso(c.ts), c.draught_m, c.sog_kn, c.laden_fraction, c.cargo_tonnes, c.cargo_bbl, c.method, c.confidence, c.state) for c in rows])
+        await self.conn.commit()
+
+    async def latest_cargo(self) -> dict[int, CargoEstimate]:
+        cur = await self.conn.execute(
+            "SELECT c.* FROM cargo c JOIN (SELECT mmsi, MAX(id) AS id FROM cargo GROUP BY mmsi) m ON c.id=m.id")
+        out: dict[int, CargoEstimate] = {}
+        for r in await cur.fetchall():
+            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"])
+            out[d["mmsi"]] = CargoEstimate(**d)
+        return out
+
+    async def cargo_history(self, mmsi: int, limit: int = 2000) -> list[CargoEstimate]:
+        cur = await self.conn.execute("SELECT * FROM cargo WHERE mmsi=? ORDER BY ts ASC LIMIT ?", (mmsi, limit))
+        out = []
+        for r in await cur.fetchall():
+            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); out.append(CargoEstimate(**d))
+        return out
+
+    # ---- aircraft ----
+    async def upsert_aircraft(self, rows: Iterable[Aircraft]) -> None:
+        await self.conn.executemany(
+            """INSERT INTO aircraft VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(icao24) DO UPDATE SET callsign=excluded.callsign, ts=excluded.ts,
+               lat=excluded.lat, lon=excluded.lon, alt_m=excluded.alt_m, velocity_ms=excluded.velocity_ms, heading_deg=excluded.heading_deg,
+               on_ground=excluded.on_ground, source=excluded.source""",
+            [(a.icao24, a.callsign, _iso(a.ts), a.lat, a.lon, a.alt_m, a.velocity_ms, a.heading_deg, int(a.on_ground), a.source) for a in rows])
+        await self.conn.commit()
+
+    async def list_aircraft(self, max_age_minutes: float = 30) -> list[Aircraft]:
+        since = _iso(utcnow() - timedelta(minutes=max_age_minutes))
+        cur = await self.conn.execute("SELECT * FROM aircraft WHERE ts>=?", (since,))
+        out = []
+        for r in await cur.fetchall():
+            d = dict(r); d["ts"] = _dt(d["ts"]); d["on_ground"] = bool(d["on_ground"]); out.append(Aircraft(**d))
+        return out
+
+    async def aircraft_count_history(self) -> list[tuple[datetime, int]]:
+        cur = await self.conn.execute("SELECT key, value FROM kv WHERE key LIKE 'aircount:%' ORDER BY key")
+        return [(_dt(r["key"].split(":", 1)[1]), int(r["value"])) for r in await cur.fetchall()]
+
+    async def record_aircraft_count(self, ts: datetime, n: int) -> None:
+        await self.set_kv(f"aircount:{_iso(ts)}", str(n))
+
+    # ---- prices ----
+    async def add_prices(self, rows: Iterable[PricePoint]) -> None:
+        await self.conn.executemany(
+            "INSERT OR REPLACE INTO prices VALUES (?,?,?,?,?,?,?,?)",
+            [(p.symbol, _iso(p.ts), p.open, p.high, p.low, p.close, p.volume, p.source) for p in rows])
+        await self.conn.commit()
+
+    async def prices(self, symbol: str, limit: int = 2000) -> list[PricePoint]:
+        cur = await self.conn.execute("SELECT * FROM prices WHERE symbol=? ORDER BY ts DESC LIMIT ?", (symbol, limit))
+        rows = [dict(r) for r in await cur.fetchall()]
+        rows.reverse()
+        return [PricePoint(**{**d, "ts": _dt(d["ts"])}) for d in rows]
+
+    async def latest_price(self, symbol: str) -> PricePoint | None:
+        p = await self.prices(symbol, 1)
+        return p[0] if p else None
+
+    # ---- signals / regions ----
+    async def add_signal(self, s: Signal) -> None:
+        await self.conn.execute(
+            "INSERT INTO signals (ts,name,value,zscore,direction,strength,components,explanation) VALUES (?,?,?,?,?,?,?,?)",
+            (_iso(s.ts), s.name, s.value, s.zscore, s.direction, s.strength, json.dumps(s.components, default=str), s.explanation))
+        await self.conn.commit()
+
+    async def signals(self, name: str | None = None, limit: int = 500) -> list[Signal]:
+        if name:
+            cur = await self.conn.execute("SELECT * FROM signals WHERE name=? ORDER BY ts DESC LIMIT ?", (name, limit))
+        else:
+            cur = await self.conn.execute("SELECT * FROM signals ORDER BY ts DESC LIMIT ?", (limit,))
+        out = []
+        for r in await cur.fetchall():
+            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); d["components"] = json.loads(d["components"] or "{}")
+            out.append(Signal(**d))
+        out.reverse()
+        return out
+
+    async def add_region_stats(self, rows: Iterable[RegionStats]) -> None:
+        await self.conn.executemany(
+            "INSERT OR REPLACE INTO region_stats VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [(r.region, _iso(r.ts), r.vessels, r.laden_vessels, r.laden_tonnes, r.laden_bbl, r.floating_storage_bbl,
+              r.loadings_bbl_per_day, r.discharges_bbl_per_day, r.avg_laden_speed_kn) for r in rows])
+        await self.conn.commit()
+
+    async def region_stats(self, region: str | None = None, limit: int = 5000) -> list[RegionStats]:
+        if region:
+            cur = await self.conn.execute("SELECT * FROM region_stats WHERE region=? ORDER BY ts DESC LIMIT ?", (region, limit))
+        else:
+            cur = await self.conn.execute("SELECT * FROM region_stats ORDER BY ts DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in await cur.fetchall()]
+        rows.reverse()
+        return [RegionStats(**{**d, "ts": _dt(d["ts"])}) for d in rows]
+
+    # ---- trading ----
+    async def upsert_order(self, o: Order) -> None:
+        await self.conn.execute("INSERT OR REPLACE INTO orders VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                (o.id, _iso(o.ts), o.symbol, o.side, o.qty, o.type, o.limit_price, o.status, o.broker, o.note))
+        await self.conn.commit()
+
+    async def orders(self, limit: int = 500) -> list[Order]:
+        cur = await self.conn.execute("SELECT * FROM orders ORDER BY ts DESC LIMIT ?", (limit,))
+        return [Order(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
+
+    async def add_fill(self, f: Fill) -> None:
+        await self.conn.execute("INSERT INTO fills (order_id,ts,symbol,side,qty,price,commission) VALUES (?,?,?,?,?,?,?)",
+                                (f.order_id, _iso(f.ts), f.symbol, f.side, f.qty, f.price, f.commission))
+        await self.conn.commit()
+
+    async def fills(self, limit: int = 2000) -> list[Fill]:
+        cur = await self.conn.execute("SELECT * FROM fills ORDER BY ts ASC LIMIT ?", (limit,))
+        out = []
+        for r in await cur.fetchall():
+            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); out.append(Fill(**d))
+        return out
+
+    async def add_equity(self, ts: datetime, equity: float, cash: float) -> None:
+        await self.conn.execute("INSERT OR REPLACE INTO equity_curve VALUES (?,?,?)", (_iso(ts), equity, cash))
+        await self.conn.commit()
+
+    async def equity_curve(self, limit: int = 5000) -> list[dict[str, Any]]:
+        cur = await self.conn.execute("SELECT * FROM equity_curve ORDER BY ts DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in await cur.fetchall()]
+        rows.reverse()
+        return rows
+
+    # ---- kv ----
+    async def set_kv(self, key: str, value: str) -> None:
+        await self.conn.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (key, value))
+        await self.conn.commit()
+
+    async def get_kv(self, key: str, default: str | None = None) -> str | None:
+        cur = await self.conn.execute("SELECT value FROM kv WHERE key=?", (key,))
+        r = await cur.fetchone()
+        return r["value"] if r else default
+
+    async def prune(self, keep_days: int = 60) -> None:
+        cutoff = _iso(utcnow() - timedelta(days=keep_days))
+        await self.conn.execute("DELETE FROM positions WHERE ts<?", (cutoff,))
+        await self.conn.execute("DELETE FROM cargo WHERE ts<?", (cutoff,))
+        await self.conn.commit()
+
+
+_db: Database | None = None
+
+
+async def get_db() -> Database:
+    global _db
+    if _db is None:
+        _db = await Database().connect()
+    return _db

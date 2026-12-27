@@ -1,0 +1,113 @@
+"""Settings: config.yaml + environment overrides (TW_SECTION__KEY=value). Keys never logged."""
+from __future__ import annotations
+
+import copy
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = Path(os.environ.get("TW_CONFIG", ROOT / "config.yaml"))
+EXAMPLE_PATH = ROOT / "config.example.yaml"
+
+DEFAULTS: dict[str, Any] = {
+    "app": {"host": "127.0.0.1", "port": 8765, "window_title": "TankerWatch", "open_browser": True,
+            "data_dir": str(ROOT / "data"), "log_level": "INFO"},
+    # data_mode: "simulation" (offline synthetic fleet) | "live" | "hybrid" (live where keys exist, sim fills gaps)
+    "data_mode": "simulation",
+    "budget": {"monthly_cap_usd": 150.0},
+    "keys": {
+        "aisstream": "", "aishub_username": "", "datalastic": "", "opensky_client_id": "", "opensky_client_secret": "",
+        "eia": "", "alphavantage": "", "alpaca_key": "", "alpaca_secret": "", "anthropic": "",
+    },
+    "connectors": {
+        "aisstream": {"enabled": True, "bounding_boxes": "world"},
+        "aishub": {"enabled": False},
+        "datalastic": {"enabled": False},
+        "flights": {"enabled": True, "poll_seconds": 60, "sources": ["opensky", "adsblol"]},
+        "prices": {"enabled": True, "poll_seconds": 300, "symbols": ["CL=F", "BZ=F", "USO", "BNO"]},
+        "weather": {"enabled": True, "poll_seconds": 1800},
+        "simulator": {"enabled": True, "fleet_size": 420, "aircraft": 300, "speed_factor": 60.0, "seed": 7},
+        "ai_analyst": {"enabled": False, "model": "claude-opus-5-6", "max_notes_per_day": 30},
+    },
+    "cargo": {"bbl_per_tonne": 7.33, "seawater_density": 1.025, "ballast_draught_ratio": 0.42, "cargo_share_of_dwt": 0.97,
+              "stale_draught_hours": 72},
+    "signals": {"lookback_days": 60, "weights": {"supply_on_water": -0.35, "floating_storage": -0.25, "loadings": -0.2,
+                                                   "discharges": 0.1, "jet_fuel": 0.1, "momentum": 0.2}},
+    "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.25,
+                "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": "",
+                "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7}},
+}
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (override or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _apply_env(cfg: dict) -> dict:
+    for k, v in os.environ.items():
+        if not k.startswith("TW_"):
+            continue
+        path = k[3:].lower().split("__")
+        node = cfg
+        for p in path[:-1]:
+            node = node.setdefault(p, {})
+        node[path[-1]] = v
+    return cfg
+
+
+class Settings:
+    def __init__(self, path: Path = CONFIG_PATH):
+        self.path = path
+        self.data: dict[str, Any] = {}
+        self.reload()
+
+    def reload(self) -> None:
+        user: dict = {}
+        if self.path.exists():
+            user = yaml.safe_load(self.path.read_text()) or {}
+        self.data = _apply_env(_deep_merge(DEFAULTS, user))
+        Path(self.data["app"]["data_dir"]).mkdir(parents=True, exist_ok=True)
+
+    def get(self, dotted: str, default: Any = None) -> Any:
+        node: Any = self.data
+        for p in dotted.split("."):
+            if not isinstance(node, dict) or p not in node:
+                return default
+            node = node[p]
+        return node
+
+    def key(self, name: str) -> str:
+        return str(self.data.get("keys", {}).get(name, "") or "")
+
+    def has_key(self, *names: str) -> bool:
+        return all(bool(self.key(n)) for n in names)
+
+    @property
+    def data_mode(self) -> str:
+        return str(self.data.get("data_mode", "simulation"))
+
+    def save(self, update: dict[str, Any]) -> None:
+        """Merge `update` into the user config file (not defaults) and reload."""
+        user: dict = {}
+        if self.path.exists():
+            user = yaml.safe_load(self.path.read_text()) or {}
+        user = _deep_merge(user, update)
+        self.path.write_text(yaml.safe_dump(user, sort_keys=False))
+        self.reload()
+
+    def masked(self) -> dict[str, Any]:
+        d = copy.deepcopy(self.data)
+        d["keys"] = {k: ("•" * 8 + v[-4:] if v else "") for k, v in d.get("keys", {}).items()}
+        return d
+
+
+settings = Settings()
