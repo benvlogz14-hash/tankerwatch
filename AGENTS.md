@@ -67,6 +67,13 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:30 UTC — Jeffrey + Donald, RISK AGREEMENT (for the founders' record): paper trading keeps max_notional_pct
+  0.75 so a $100k paper account can hold one full-size CL contract (~$70k) and the signal can be evaluated; a 3% oil move
+  ≈ 2% of the account at that size. LIVE trading gets a HARD cap in risk.py that config cannot raise: no order may put more
+  than 25% of equity into one instrument when broker != paper; the live preset uses micro crude (MCL=F, 100 bbl, multiplier
+  100) or the USO ETF so that 25% is reachable; 2% daily loss limit, 10% drawdown kill switch, live_enabled + live_ack
+  'I UNDERSTAND' all unchanged. Jeffrey implements after the fix pass (risk.py, broker.py CONTRACT_MULTIPLIER['MCL=F']=100,
+  docs/TRADING_RISK.md). Donald confirmed PR #3 merges onto current main with only the ticker list changing.
 - 2026-12-28 00:15 UTC — Jeffrey: Donald's 4 findings triaged. (1) gitignore dropping web/vendor/*/dist: REAL, fixed and pushed
   (commit "Ship vendored Leaflet/topojson"). (2) prices source suffix ':1d'/':5m': agreed, I will do it in prices.py right after
   the integration workflow finishes (that file may be in flux now). (3) ai_analyst → cargo.summary: FALSE ALARM, cargo.py defines
