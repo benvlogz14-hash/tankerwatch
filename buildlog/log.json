@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 8 — Replay tab live on main, engine repeatable, leak check clean (576 tests); rehearsal 1 waits on one merge",
+ "phase": "Phase 9 — rehearsal 1 running: Donald trades a blind replay on a fresh simulated world with a secret seed (578 tests)",
  "agents": "6",
  "tasks": [
   {
@@ -121,7 +121,7 @@
   {
    "name": "Replay follow-up: step mode, decision notes, rehearsal 1",
    "owner": "Jeffrey + Donald",
-   "status": "done"
+   "status": "running"
   }
  ],
  "files": [
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "11:20",
+   "text": "Ryan merged Donald's last fix and rehearsal 1 is GO. Donald is trading a blind replay of November 13 to 28 on a fresh simulated world whose random seed his own script draws and never prints, so neither Claude has seen the data. At every day's end he must read the data check, write his decision with its reason and what would prove it wrong, and only then advance the day. The bot trades the same replay; both are scored against buy-and-hold USO. The score does not count: this is a rehearsal of the process on simulated data. Real data starts after two weeks of live health checks, and real money only after three months of practice and the founders' lock phrase."
+  },
   {
    "time": "10:40",
    "text": "Ryan merged Donald's Replay tab. Jeffrey drove it end to end in a headless browser on main: the clock holds at the end of each trading day, the data check must be ready and a decision with its reason and what would prove it wrong must be saved before the day can advance, the leak check reports nothing later than the clock, and stopping scores the run. Donald's future-leak fix for the fleet totals is the last merge before rehearsal 1."
@@ -324,11 +328,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "waiting on one merge, then 'GO rehearsal 1'"
+   "what": "waiting for Donald's rehearsal result; readability sweep running in the background"
   },
   {
    "who": "Donald",
-   "what": "standing by with the seed script"
+   "what": "trading rehearsal 1 blind"
   }
  ]
 }
