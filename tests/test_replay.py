@@ -18,7 +18,8 @@ import pytest  # noqa: E402
 from tankerwatch import replay  # noqa: E402
 from tankerwatch.config import settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import Fill, Position, PricePoint, Signal, clock_offset, realnow, set_clock_offset, utcnow  # noqa: E402
+from tankerwatch.models import (Fill, Position, PricePoint, Signal, clock_offset, read_cap, read_cap_pin, realnow,  # noqa: E402
+                                set_clock_offset, set_read_cap_pin, utcnow)
 
 T0 = datetime(2026, 3, 1, tzinfo=timezone.utc)      # history: 10 days of hourly bars from here
 DAYS = 10
@@ -43,8 +44,10 @@ def _clean_clock(monkeypatch):
     monkeypatch.setattr(replay, "_active", None)
     monkeypatch.setattr(replay, "_sessions", {})
     monkeypatch.setitem(settings.data["trading"], "live_enabled", False)
+    set_read_cap_pin(None)
     yield
     set_clock_offset(None)
+    set_read_cap_pin(None)
 
 
 class FakeBus:
@@ -802,3 +805,26 @@ def test_session_is_active_before_its_first_publish(seeded: Database, monkeypatc
     s = run(go())
     assert seen and all(rid == s.id and sess is s for rid, sess in seen)
     assert replay.current_id() is None and replay.active() is None
+
+
+def test_step_hold_pins_the_read_cap_at_the_hold_clock(seeded: Database):
+    """Verifier (finding 8, strictly): at every hold (the start included) ``read_cap()`` is pinned at the hold clock,
+    so a row stamped a few ms after 23:59:59 by a driver tick is not readable while the clock holds; the pin is
+    lifted when the replay steps and when it stops."""
+    bus = FakeBus()
+
+    async def go():
+        s = await replay.start_replay(seeded, "2026-03-03", "2026-03-05", None, ["USO"], bus=bus, mode="step",
+                                      tick_real_seconds=0.02)
+        hold0 = datetime(2026, 3, 3, 23, 59, 59, tzinfo=timezone.utc)
+        assert s.waiting and s.clock == hold0 and read_cap_pin() == hold0 and read_cap() == hold0
+        await asyncio.sleep(0.1)                                   # the offset clock drifts; the cap does not
+        assert read_cap() == hold0 and utcnow() > hold0
+        await s.note("donald", "Decision: hold")
+        await s.step()
+        assert await _wait_hold(s)
+        hold1 = datetime(2026, 3, 4, 23, 59, 59, tzinfo=timezone.utc)
+        assert s.clock == hold1 and read_cap_pin() == hold1 and read_cap() == hold1
+        await s.stop("test")
+        assert read_cap_pin() is None and read_cap() > hold1
+    run(go())

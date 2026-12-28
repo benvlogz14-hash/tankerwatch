@@ -871,3 +871,61 @@ def test_bot_submit_checks_r1_and_the_live_lock_before_contacting_the_venue(tmp_
         assert "practice verdict" in str(ei.value) and venue.connects == 0
         await db.close()
     asyncio.run(go())
+
+
+def test_paper_replay_fill_and_equity_are_stamped_with_the_bar(tmp_path, monkeypatch):
+    """Verifier (finding 8, strictly): a replay-book fill and its forced equity snapshot are stamped with the bar
+    they were taken at (``Fill.ts == Fill.bar_ts``), not ``utcnow()``, which drifts a few ms past the hold clock
+    between driver ticks; with the read cap pinned at the hold both rows are readable, nothing later is."""
+    from tankerwatch import models as models_mod
+    from tankerwatch import replay as replay_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        try:
+            pb = PaperBroker(db, 100_000)
+            await pb.connect()
+            monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-stamp")
+            models_mod.set_clock_offset(timedelta(days=-3))               # a replay: the clock sits in the past
+            t0 = utcnow()
+            await pb.mark("USO", 75.00, ts=t0)
+            order = await pb.submit(mk_order(symbol="USO", qty=10))      # decided at the (offset) clock
+            assert order.status == "submitted" and order.replay_id == "rp-stamp"
+            hold = t0 + timedelta(days=1)                                 # the next day's 23:59:59-style hold point
+            models_mod.set_clock_offset(hold - models_mod.realnow())      # the engine moves the clock to the hold ...
+            await asyncio.sleep(0.01)                                     # ... and it drifts a few ms past it
+            assert utcnow() > hold
+            await pb.mark("USO", 76.00, ts=hold)
+            fills = await db.fills(replay_id="rp-stamp")
+            assert len(fills) == 1 and fills[0].ts == hold and fills[0].bar_ts == hold      # the bar, not utcnow()
+            models_mod.set_read_cap_pin(hold)
+            try:
+                assert models_mod.read_cap() == hold
+                def stamps():
+                    return [datetime.fromisoformat(str(r["ts"])).astimezone(timezone.utc)
+                            for r in rows_cache[-1]]
+                rows_cache = [await db.equity_curve(account="bot", replay_id="rp-stamp")]
+                assert rows_cache[-1] and all(ts <= hold for ts in stamps())
+                assert hold in stamps()                                   # the fill's snapshot sits exactly on the hold
+                # a snapshot stamped after the hold (a scheduler tick a few ms later) is not readable while pinned
+                await db.add_equity(hold + timedelta(milliseconds=2), 1.0, 1.0, account="bot", replay_id="rp-stamp")
+                rows_cache.append(await db.equity_curve(account="bot", replay_id="rp-stamp"))
+                assert all(ts <= hold for ts in stamps())
+            finally:
+                models_mod.set_read_cap_pin(None)
+            assert models_mod.read_cap() > hold                           # unpinned: the (drifting) clock again
+            # a practice (non-replay) fill keeps the clock stamp
+            monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+            models_mod.set_clock_offset(None)
+            await pb.mark("USO", 99.00)
+            before = utcnow()
+            o2 = await pb.submit(mk_order(symbol="USO", qty=1))
+            f2 = next(f for f in await db.fills(replay_id=None) if f.order_id == o2.id)
+            assert f2.bar_ts is None and f2.ts >= before
+        finally:
+            await db.close()
+    try:
+        asyncio.run(go())
+    finally:
+        models_mod.set_read_cap_pin(None)
+        models_mod.set_clock_offset(None)
