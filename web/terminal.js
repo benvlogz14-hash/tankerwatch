@@ -216,7 +216,7 @@
       }
       const want = Math.max(1, Math.min(600, Math.round(c.factor || s.factor * c.by)));
       await get('/api/sim/speed', {factor: want});
-      say(`The simulated fleet now runs at ${want} times real speed.`);
+      say(`The simulated fleet now runs at x${want}: ${want} minutes of fleet time each second.`);
     },
     async bot(c) {
       const p = await get('/api/trading/portfolio');

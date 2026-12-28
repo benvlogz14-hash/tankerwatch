@@ -28,7 +28,7 @@
 .tw-sim .map{height:max(230px,calc(100vh - 41rem));overflow:hidden}.tw-sim .plot{height:190px}
 .tw-sim .plot canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .tw-sim .key{display:flex;flex-wrap:wrap;gap:2px 14px}.tw-sim .key span{display:inline-flex;align-items:center;gap:5px}.tw-sim .key i{width:20px;border-top:3px solid}
-.tw-sim table{border-collapse:collapse;width:100%;font-size:.92rem}.tw-sim th{text-align:right;font-weight:bold;background:#C0C0C0;padding:3px 4px}.tw-sim td{text-align:right;padding:3px 4px;border-top:1px solid #DFDFDF;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw-sim table{border-collapse:collapse;width:100%;font-size:.88rem}.tw-sim th{text-align:right;font-weight:bold;background:#C0C0C0;padding:3px 2px}.tw-sim td{text-align:right;padding:3px 2px;border-top:1px solid #DFDFDF;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tw-sim th:first-child,.tw-sim td:first-child{text-align:left}.tw-sim td button{all:unset;cursor:pointer;color:#000080;text-decoration:underline}.tw-sim td button:focus-visible{outline:2px solid #000080}
 .tw-sim tr.on td{background:#000080;color:#fff}.tw-sim tr.on td button{color:#fff}
 .tw-sim pre,.tw-sim ol{margin:0;padding:5px 8px;overflow:auto;font:1rem/1.4 "Courier New","Lucida Console",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -160,9 +160,15 @@
       s.has.research = true; s.dirty = true;
       if (data.event === 'sweep_started') { bench = curve(data.benchmark); log(`Sweep started: ${data.total ?? 'n/a'} runs.`); poll(true); }
       else if (data.event === 'run_done') {
-        const r = addRun(data);
-        log(`Run ${r.id} (${SCENARIOS[r.scenario] || r.scenario || 'unnamed'}): return ${pct(r.ret, true)}, against holding USO ${pct(r.vs, true)}, worst drop ${pct(r.dd)}`);
-      } else if (data.event === 'sweep_done') { log(`Sweep finished: ${data.n ?? 'n/a'} runs.`); loadHistory(s); poll(true); }
+        // fast sweeps batch several runs into one message: this one, and the others under `runs`
+        for (const d of [data, ...(Array.isArray(data.runs) ? data.runs : [])]) {
+          const r = addRun(d);
+          log(`Run ${r.id} (${SCENARIOS[r.scenario] || r.scenario || 'unnamed'}): return ${pct(r.ret, true)}, against holding USO ${pct(r.vs, true)}, worst drop ${pct(r.dd)}`);
+        }
+        if (num(data.done) != null) Object.assign(s.job, {done: data.done, total: data.total, rate_per_min: data.rate_per_min, eta_s: data.eta_s});
+      } else if (data.event === 'finished' || data.event === 'stopped') { log(`Sweep ${data.event}: ${data.done ?? 'n/a'} of ${data.total ?? 'n/a'} runs.`); loadHistory(s); poll(true); }
+      else if (data.event === 'paused' || data.event === 'resumed') { log(`Sweep ${data.event}.`); poll(true); }
+      else if (data.event === 'error') { const t = `The sweep had a problem. ${data.message || ''}`; fail(s, t); log(t); }
     }
   }
 
@@ -413,13 +419,13 @@
     s.fields.disabled = off || on; s.go.disabled = off || on; s.jobPause.disabled = s.jobStop.disabled = off || !on;
     s.jobPause.textContent = on && job.paused ? 'Resume' : 'Pause';
     s.progress.max = total || 1; s.progress.value = done;
-    s.done.textContent = total ? `${done} of ${total}` : 'None yet';
+    s.done.textContent = total ? `${done} of ${total}` : on ? 'Getting ready' : 'None yet';
     s.rate.textContent = on && num(job.rate_per_min) != null ? Math.round(job.rate_per_min) : 'n/a';
     s.eta.textContent = on ? span(num(job.eta_s)) : 'n/a';
 
     const top = board(), count = runs.size;
     s.body.replaceChildren(...(top.length ? top.slice(0, 10).map(r => h('tr', {class: r.id === s.pick ? 'on' : null, title: words(r.params) || null},
-      h('td', {}, h('button', {type: 'button', 'data-run': r.id, onclick: () => { choose(r.id); const b = [...s.body.querySelectorAll('button')].find(x => x.dataset.run === r.id); if (b) b.focus(); }}, r.id.length > 9 ? `${r.id.slice(0, 8)}…` : r.id)),
+      h('td', {}, h('button', {type: 'button', 'data-run': r.id, onclick: () => { choose(r.id); const b = [...s.body.querySelectorAll('button')].find(x => x.dataset.run === r.id); if (b) b.focus(); }}, r.id.length > 7 ? `${r.id.slice(0, 6)}…` : r.id)),
       h('td', {}, pct(r.vs, true)), h('td', {}, pct(r.ret, true)), h('td', {}, pct(r.dd)), h('td', {}, r.sharpe == null ? 'n/a' : r.sharpe.toFixed(2)))) : [h('tr', {}, h('td', {colspan: 5}, 'No runs yet.'))]));
     const ahead = top.filter(r => r.vs > 0).length;
     s.boardNote.textContent = top.length ? `${ahead} of ${top.length} loaded runs beat holding USO. The top of a long list is partly luck.` : '';
