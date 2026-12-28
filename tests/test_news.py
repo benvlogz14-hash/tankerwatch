@@ -87,6 +87,8 @@ def test_store_poll_and_route(tmp_path, monkeypatch):
                 conn = news.NewsConnector()
                 assert await conn.poll(c) == 1
                 assert "GDELT" in conn.status.detail and conn.status.state == "live"
+                await conn.poll(c)
+                assert "GDELT" not in conn.status.detail  # not asked again so soon
             out = await api_news.get_news(hours=48, topic=None, q="")
             assert not out["stale"] and out["lean"]["up"] == 2 and out["stories"][0]["topics"]
             async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))) as c:
