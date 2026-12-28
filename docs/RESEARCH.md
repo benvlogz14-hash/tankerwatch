@@ -153,6 +153,70 @@ The research package touches no existing file. These are the exact calls to add:
    tiles (runs, violations, median vs benchmark, best params) and `/api/research/runs?limit=200` for the
    table; `BRIEF.md` can be shown verbatim in a terminal-style panel.
 
+## Controller (`research/control.py`): start / pause / stop from the API, live progress on the bus
+
+The Simulation screen (SPEC.md "Simulation screen") drives sweeps through `tankerwatch/research/control.py`. It is the
+one import Donald's `api_research.py` needs:
+
+```python
+from tankerwatch.research import control
+
+control.bind(bus, loop, data_dir=None)   # once at start-up: the EventBus and the loop it lives on
+sweep_id = control.start_sweep(grid="default", runs=200, days=120, scenarios="sim,stress", jobs=None)
+control.pause(True) / control.pause(False)   # -> status()
+control.stop()                                # -> status()
+control.status()   # {running, paused, sweep_id, done, total, rate_per_min, eta_s, current: [...], last_error}
+control.summary()            # == knowledge.summary()      (GET /api/research/summary)
+control.recent_runs(limit)   # == knowledge.recent_runs()  (GET /api/research/runs)
+```
+
+* `start_sweep` runs `sweeps.run_sweep` in a background **daemon thread** (the sweep still uses its `spawn` pool
+  internally) and returns at once; it raises `RuntimeError` while a sweep is running (two sweeps would append to the
+  same `runs.jsonl`) and `ValueError` for an unknown grid / scenario kind. Extra keyword arguments (`seed`,
+  `warmup_days`, `fleet_size`, `sim_seeds`) are passed through to `run_sweep` (tests use tiny fleets).
+* **Pause** = finished work is kept and no new run is dispatched (runs already in flight finish and are recorded).
+  **Stop** = the pool is terminated, the `runs.jsonl` lines already appended stay, then `knowledge.build()` runs so
+  BRIEF.md reflects what finished. A sweep that runs to the end rebuilds the knowledge files too.
+* `status().current` lists one short line per in-flight run (`<scenario id> | <profile> lb.. in.. out.. hold.. cap.. sizing`);
+  `rate_per_min` / `eta_s` exclude paused time and are `null` before the first run finishes.
+* Publishing happens from the sweep thread via `loop.call_soon_threadsafe(bus.publish_nowait, "research", payload)`,
+  so `bind()` must receive the loop the bus lives on. Without `bind()` the controller still works, it just logs.
+
+Bus payloads, topic `research` (all `json.dumps`-able; `t` is an ISO day, `v` equity in USD):
+
+| event | fields |
+|---|---|
+| `sweep_started` | `sweep_id, total, grid, days, scenarios, benchmark: [[t, v], ...]` (<= 200 points: buy-and-hold USO proxy of the first scenario frame, starting cash 100 000, whole shares, the sweep's fee + half-spread) |
+| `run_done` | `sweep_id, run_id, scenario, params` (grid keys only), `metrics: {total_return, max_drawdown, sharpe, vs_benchmark, n_trades}, equity: [[t, v], ...]` (<= 200 points), `done, total, rate_per_min, eta_s`. At most **10 per second**: runs finishing faster are batched into the same message under `runs: [{run_id, scenario, params, metrics, equity}, ...]` (the top-level fields are the first run of the batch, `runs` holds the *others*; absent when there is only one) |
+| `paused` / `resumed` / `stopped` / `finished` | `sweep_id, done, total` (`finished`/`stopped` add `rule_violations`) |
+| `error` | `sweep_id, message`; always followed by a terminal `finished`, and `status().last_error` keeps the message |
+
+`sweeps.run_sweep` gained four optional, backward-compatible keyword arguments for this: `on_run(record)` (called
+in the calling thread for every finished run with the `runs.jsonl` record plus an `equity_curve` that is *not* written
+to the file), `on_dispatch(task)`, `pause_event` and `stop_event` (`threading.Event`). The pool is now fed with a
+bounded number of in-flight runs (`2 x jobs`) through `apply_async` instead of `imap_unordered`, so a pause really
+stops new work and a stop loses at most `2 x jobs` runs. `last_sweep.json` carries two new keys, `planned_runs` and
+`stopped`. The CLI and `run_default()` are unchanged.
+
+### Hooks for the integration agent (controller)
+
+1. `tankerwatch/api.py` (or Donald's `api_research.py`) at start-up, after the bus exists and inside the running loop:
+   ```python
+   from .research import control as research_control
+   research_control.bind(bus, asyncio.get_running_loop())      # data_dir defaults to app.data_dir
+   ```
+2. `WS_TOPICS` in `api.py` must include `"research"` so the WebSocket fan-out forwards the payloads above.
+3. Routes: `POST /api/research/sweep {grid, runs, days, scenarios, jobs}` -> `{"sweep_id": control.start_sweep(...)}`
+   (map `RuntimeError` to 409, `ValueError` to 400), `POST /api/research/pause {paused}` -> `control.pause(paused)`,
+   `POST /api/research/stop` -> `control.stop()`, `GET /api/research/status` -> `control.status()`.
+4. The nightly scheduler job should check `control.status()["running"]` before calling `run_default()` (never two
+   sweeps at once), or simply go through `control.start_sweep()` itself.
+
+Tests: `tests/test_research_control.py` (8 tests, ~5 s): helper curves, an end-to-end 6-run sweep with a fake bus
+(benchmark + equity curves, finished, status running -> idle, files, summary/recent_runs), double start raises,
+bad arguments fail before the thread starts, pause blocks dispatch and resume completes, stop on a 201-run pool
+sweep ends early and still leaves `knowledge.json`, idle status shape.
+
 ## Reading the results honestly
 
 * Simulated prices carry the simulator's own supply->price link (weak, 3-7 day lag). A parameter region that

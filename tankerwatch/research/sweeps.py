@@ -25,16 +25,19 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import logging
 import math
 import multiprocessing as mp
 import os
+import queue
 import random
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence, TextIO
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 import numpy as np
 import pandas as pd
@@ -44,6 +47,8 @@ from ..config import ROOT, settings
 from . import LAST_SWEEP_JSON, RUNS_FILE, main_db_path, research_dir
 from .scenarios import (DEFAULT_FLEET_SIZE, DEFAULT_SIM_SEEDS, DEFAULT_WARMUP_DAYS, Scenario, build_scenarios, load_frame,
                         materialize, materialize_task, scenario_from_dict)
+
+log = logging.getLogger(__name__)
 
 # ---- Addendum 3 constants ------------------------------------------------------------------------------------
 INSTRUMENT = "USO"
@@ -389,7 +394,9 @@ def run_one(task: Mapping[str, Any]) -> dict[str, Any]:
     """Worker entry point (top-level for ``spawn``): one parameter point on one cached scenario frame.
 
     ``task`` = ``{"scenario": Scenario.to_dict(), "frame_path": str, "params": dict, "days": int, "git_sha": str}``.
-    Returns the ``runs.jsonl`` record (without the equity curve).
+    Returns the ``runs.jsonl`` record (without the equity curve). With ``task["with_curve"]`` true the record also
+    carries ``"equity_curve"`` (``[[iso_day, equity], ...]``) for live progress consumers; :func:`run_sweep` strips it
+    before writing the line, so the file format is unchanged.
     """
     sc = scenario_from_dict(task["scenario"])
     params = dict(task["params"])
@@ -399,7 +406,7 @@ def run_one(task: Mapping[str, Any]) -> dict[str, Any]:
     res = research_backtest(frame, params, days)
     stored_params = dict(params)
     stored_params["weights"] = weights_for(params)
-    return {
+    rec = {
         "run_id": run_id_for(sc.id, params, days),
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_sha": task.get("git_sha", "unknown"),
@@ -413,6 +420,9 @@ def run_one(task: Mapping[str, Any]) -> dict[str, Any]:
         "costs": res["costs"],
         "elapsed_s": round(time.perf_counter() - t0, 4),
     }
+    if task.get("with_curve"):
+        rec["equity_curve"] = res["equity_curve"]
+    return rec
 
 
 def _progress(stream: Optional[TextIO], done: int, total: int, t0: float) -> None:
@@ -440,13 +450,27 @@ def plan_runs(runs: Optional[int], n_scenarios: int) -> tuple[int, int]:
 def run_sweep(grid: str = "default", runs: Optional[int] = None, scenarios: str | Iterable[str] = "sim,stress,bootstrap",
               days: int = 120, seed: int = 0, jobs: Optional[int] = None, data_dir: Optional[str | Path] = None,
               warmup_days: int = DEFAULT_WARMUP_DAYS, fleet_size: int = DEFAULT_FLEET_SIZE,
-              sim_seeds: int = DEFAULT_SIM_SEEDS, progress: Optional[TextIO] = sys.stderr) -> dict[str, Any]:
+              sim_seeds: int = DEFAULT_SIM_SEEDS, progress: Optional[TextIO] = sys.stderr,
+              on_run: Optional[Callable[[dict[str, Any]], None]] = None,
+              on_dispatch: Optional[Callable[[dict[str, Any]], None]] = None,
+              pause_event: Optional[threading.Event] = None,
+              stop_event: Optional[threading.Event] = None) -> dict[str, Any]:
     """Run a sweep and append one JSON line per run to ``data/research/runs.jsonl``. Returns a summary dict.
 
     ``runs`` (default :data:`DEFAULT_RUNS`) is the *minimum* number of runs: ``ceil(runs / n_scenarios)`` parameter
     points are sampled from the grid with ``seed`` and every point is evaluated on every scenario, so the total is
     rounded up to a multiple of the scenario count (see :func:`plan_runs`).
     ``jobs`` defaults to ``os.cpu_count()``; ``jobs == 1`` runs inline (no pool).
+
+    Live-control hooks (all optional, used by :mod:`tankerwatch.research.control`):
+
+    * ``on_run(record)`` is called in the calling thread for every finished run with the ``runs.jsonl`` record plus
+      an ``"equity_curve"`` key (``[[iso_day, equity], ...]``, not written to the file). Exceptions are logged.
+    * ``on_dispatch(task)`` is called just before a run is handed to a worker (or run inline) with
+      ``{"run_id", "scenario", "params", "days", "index", "total"}``.
+    * while ``pause_event`` is set no new run is dispatched; runs already in flight finish and are recorded.
+    * once ``stop_event`` is set no new run is dispatched, the pool is **terminated** (in-flight runs are lost),
+      records already appended stay in ``runs.jsonl`` and the summary carries ``"stopped": True``.
     """
     t0 = time.perf_counter()
     out_dir = research_dir(data_dir)
@@ -471,6 +495,8 @@ def run_sweep(grid: str = "default", runs: Optional[int] = None, scenarios: str 
     paths: dict[str, str] = {}
     ctx = mp.get_context("spawn")
     pool = ctx.Pool(jobs) if jobs > 1 else None
+    stopped = False
+    tasks: list[dict[str, Any]] = []
     try:
         if pool is not None and len(scs) > 1:
             # plain sims first so stress scenarios reuse the cached base instead of rebuilding it concurrently
@@ -485,41 +511,113 @@ def run_sweep(grid: str = "default", runs: Optional[int] = None, scenarios: str 
                 paths[s.id] = str(materialize(s, cache_dir))
 
         # 2. runs
-        tasks = [{"scenario": s.to_dict(), "frame_path": paths[s.id], "params": p, "days": int(days), "git_sha": sha}
+        tasks = [{"scenario": s.to_dict(), "frame_path": paths[s.id], "params": p, "days": int(days), "git_sha": sha,
+                  "with_curve": on_run is not None}
                  for p, s in itertools.product(points, scs)]
         runs_path = out_dir / RUNS_FILE
         done = 0
         violations = 0
         by_kind: dict[str, int] = {}
         t_runs = time.perf_counter()
+
+        def _stop_requested() -> bool:
+            return stop_event is not None and stop_event.is_set()
+
+        def _paused() -> bool:
+            return pause_event is not None and pause_event.is_set()
+
+        def _dispatching(i: int) -> None:
+            if on_dispatch is None:
+                return
+            task = tasks[i]
+            try:
+                on_dispatch({"run_id": run_id_for(task["scenario"]["id"], task["params"], task["days"]),
+                             "scenario": task["scenario"], "params": task["params"], "days": task["days"],
+                             "index": i, "total": len(tasks)})
+            except Exception:  # noqa: BLE001
+                log.exception("research: on_dispatch hook failed")
+
         with open(runs_path, "a", encoding="utf-8", buffering=1) as fh:   # line-buffered: whole records only
-            if pool is not None:
-                chunk = max(1, len(tasks) // (jobs * 4))
-                results = pool.imap_unordered(run_one, tasks, chunksize=chunk)
-            else:
-                results = map(run_one, tasks)
-            for rec in results:
-                fh.write(json.dumps(rec, separators=(",", ":"), default=str) + "\n")
+
+            def _record(rec: dict[str, Any]) -> None:
+                nonlocal done, violations
+                line = {k: v for k, v in rec.items() if k != "equity_curve"}
+                fh.write(json.dumps(line, separators=(",", ":"), default=str) + "\n")
                 done += 1
                 violations += int(rec["rule_violations"])
                 by_kind[rec["scenario"]["kind"]] = by_kind.get(rec["scenario"]["kind"], 0) + 1
+                if on_run is not None:
+                    try:
+                        on_run(rec)
+                    except Exception:  # noqa: BLE001
+                        log.exception("research: on_run hook failed")
                 if done % PROGRESS_EVERY == 0 or done == len(tasks):
                     _progress(progress, done, len(tasks), t_runs)
+
+            if pool is not None:
+                # bounded in-flight dispatch (instead of imap_unordered, which queues everything at once) so that
+                # pause really stops new work and stop leaves at most ``2 x jobs`` runs unfinished
+                results: queue.Queue = queue.Queue()
+                max_inflight = max(1, jobs * 2)
+                inflight = 0
+                nxt = 0
+                while True:
+                    if not _stop_requested() and not _paused():
+                        while nxt < len(tasks) and inflight < max_inflight:
+                            _dispatching(nxt)
+                            pool.apply_async(run_one, (tasks[nxt],), callback=results.put, error_callback=results.put)
+                            nxt += 1
+                            inflight += 1
+                    # collect whatever has finished (never block when we are about to stop)
+                    try:
+                        res = results.get(timeout=0.0 if _stop_requested() else 0.1)
+                    except queue.Empty:
+                        if inflight == 0:
+                            if _stop_requested() or nxt >= len(tasks):
+                                break
+                            time.sleep(0.05)       # paused with nothing in flight
+                        elif _stop_requested():
+                            break                  # abandon in-flight runs: the pool is terminated below
+                        continue
+                    inflight -= 1
+                    if isinstance(res, BaseException):
+                        raise res
+                    _record(res)
+                    if inflight == 0 and nxt >= len(tasks):
+                        break
+                stopped = _stop_requested() and (nxt < len(tasks) or inflight > 0)
+            else:
+                for i, task in enumerate(tasks):
+                    while _paused() and not _stop_requested():
+                        time.sleep(0.05)
+                    if _stop_requested():
+                        stopped = True
+                        break
+                    _dispatching(i)
+                    _record(run_one(task))
+    except BaseException:
+        stopped = True
+        raise
     finally:
         if pool is not None:
-            pool.close()
+            if stopped:
+                pool.terminate()
+            else:
+                pool.close()
             pool.join()
 
     summary = {
         "ok": True, "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_sha": sha, "grid": grid,
-        "runs": done, "param_points": len(points), "scenarios": [s.to_dict() for s in scs], "runs_by_kind": by_kind,
+        "runs": done, "planned_runs": len(tasks), "stopped": bool(stopped), "param_points": len(points),
+        "scenarios": [s.to_dict() for s in scs], "runs_by_kind": by_kind,
         "days": int(days), "warmup_days": int(warmup_days), "seed": int(seed), "jobs": jobs, "fleet_size": int(fleet_size),
         "rule_violations": violations, "notes": notes, "elapsed_s": round(time.perf_counter() - t0, 2),
         "runs_file": str(runs_path),
     }
     (out_dir / LAST_SWEEP_JSON).write_text(json.dumps(summary, indent=2, default=str))
     if progress is not None:
-        print(f"research: sweep done: {done} runs, {violations} rule violations, {summary['elapsed_s']}s -> {runs_path}",
+        what = "stopped" if stopped else "done"
+        print(f"research: sweep {what}: {done}/{len(tasks)} runs, {violations} rule violations, {summary['elapsed_s']}s -> {runs_path}",
               file=progress, flush=True)
         for n in notes:
             print(f"research: note: {n}", file=progress, flush=True)
