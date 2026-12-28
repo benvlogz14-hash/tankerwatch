@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
 from ..db import Database, _iso
-from ..models import utcnow
+from ..models import read_cap, utcnow
 from .markets import OIL, daily_closes, latest_signal_name
 
 METRICS: dict[str, dict[str, str]] = {
@@ -39,13 +39,21 @@ def _midnight(day: date) -> str:
     return _iso(datetime.combine(day, datetime.min.time(), timezone.utc))
 
 
+def _cap_end(end: str) -> str:
+    """Never read past the (replay) clock: the spans below are ``ts < end``, so ``end`` is clamped to one microsecond
+    past ``read_cap()``. Same ISO form ``db.py`` writes, so the string compare is a time compare; a row stamped exactly
+    at the clock (``...T12:00:00+00:00``) sorts below ``...T12:00:00.000001+00:00`` and stays in, as ``db.py``'s
+    ``ts <= cap`` keeps it (docs/REPLAY.md, "Leak check")."""
+    return min(end, _iso(read_cap() + timedelta(microseconds=1)))
+
+
 def _since(days: int) -> list[tuple[str, str]]:
     today = utcnow().date()
-    return [(_midnight(today - timedelta(days=days)), _midnight(today + timedelta(days=1)))]
+    return [(_midnight(today - timedelta(days=days)), _cap_end(_midnight(today + timedelta(days=1))))]
 
 
 def _only(days: list[str]) -> list[tuple[str, str]]:
-    return [(_midnight(d), _midnight(d + timedelta(days=1))) for d in map(date.fromisoformat, days)]
+    return [(_midnight(d), _cap_end(_midnight(d + timedelta(days=1)))) for d in map(date.fromisoformat, days)]
 
 
 async def _region_buckets(db: Database, metrics: list[str], spans: list[tuple[str, str]], width: int) -> dict[str, dict[str, float]]:

@@ -33,8 +33,8 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .bus import bus
 from .config import ROOT, redact_secrets, settings
-from .db import Database, get_db
-from .models import Order, clock_offset, realnow, utcnow
+from .db import Database, _iso, get_db
+from .models import Order, clock_offset, read_cap, realnow, utcnow
 from .scheduler import Scheduler
 
 log = logging.getLogger("tankerwatch.api")
@@ -293,9 +293,24 @@ def create_app() -> FastAPI:
         }
 
     # ----------------------------------------------------------------- vessels
+    def _blind_upto() -> Any:
+        """``read_cap()`` while the app clock is behind real time (a replay), else ``None``: display reads of the
+        trading ledger pass it so orders and fills placed after the replay clock stay out of sight (docs/REPLAY.md).
+        The broker's own rebuild never uses it."""
+        return read_cap() if clock_offset() < timedelta(0) else None
+
+    def _blind_statics(v: Any) -> Any:
+        """Vessel statics are reference data and deliberately uncapped (docs/REPLAY.md), but ``destination``, ``eta``
+        and ``updated_at`` describe the voyage *now*: while the app clock is behind real time (a replay) they are
+        hidden / capped so the Tracker never shows where a ship is heading after the replay clock."""
+        if v is None or clock_offset() >= timedelta(0):
+            return v
+        cap = read_cap()
+        return v.model_copy(update={"destination": None, "eta": None, "updated_at": min(v.updated_at, cap)})
+
     async def _vessel_rows(db: Database, max_age_hours: float = 48) -> list[dict[str, Any]]:
         positions = await db.latest_positions(max_age_hours=max_age_hours)
-        statics = {v.mmsi: v for v in await db.list_vessels(limit=20000)}
+        statics = {v.mmsi: _blind_statics(v) for v in await db.list_vessels(limit=20000)}
         cargo = await db.latest_cargo()
         rows = []
         for p in positions:
@@ -347,8 +362,10 @@ def create_app() -> FastAPI:
     @app.get("/api/vessels/{mmsi}")
     async def api_vessel(request: Request, mmsi: int) -> Any:
         db = db_of(request)
-        static = await db.get_vessel(mmsi)
-        cur = await db.conn.execute("SELECT * FROM positions WHERE mmsi=? ORDER BY id DESC LIMIT 1", (mmsi,))
+        static = _blind_statics(await db.get_vessel(mmsi))
+        # newest position as of the (replay) clock: never a fix after read_cap() (docs/REPLAY.md)
+        cur = await db.conn.execute("SELECT * FROM positions WHERE mmsi=? AND ts<=? ORDER BY ts DESC, id DESC LIMIT 1",
+                                    (mmsi, _iso(read_cap())))
         r = await cur.fetchone()
         pos = db._row_pos(r) if r else None
         cargo = (await db.latest_cargo()).get(mmsi)
@@ -629,7 +646,7 @@ def create_app() -> FastAPI:
     async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ) -> Any:
         """Orders of one account, newest first, with ``kind`` (``trim`` = R3 auto-trim, ``signal``, ``manual``),
         ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``)."""
-        rows = dump(await db_of(request).orders(limit=limit, account=account.lower()))
+        rows = dump(await db_of(request).orders(limit=limit, account=account.lower(), upto=_blind_upto()))
         for row in rows:
             row["kind"] = _order_kind(row)
             row["trim"] = row["kind"] == "trim"
@@ -639,7 +656,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/trading/fills")
     async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ) -> Any:
-        return dump(await db_of(request).fills(limit=limit, account=account.lower()))
+        return dump(await db_of(request).fills(limit=limit, account=account.lower(), upto=_blind_upto()))
 
     @app.get("/api/trading/equity")
     async def api_equity(request: Request, limit: int = Query(5000, ge=1, le=100000), account: str = AccountQ) -> Any:

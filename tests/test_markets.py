@@ -160,3 +160,35 @@ def test_sim_feed_moves_equities_with_oil(tmp_path):
         assert xom.close / xom.open == pytest.approx(1.1 ** 0.45, rel=0.01)
         assert (await db.latest_price("XOM")).close == pytest.approx(xom.close)
     with_db(tmp_path, go)
+
+
+def test_replay_clock_has_no_five_minute_grace(tmp_path):
+    """Outside a replay a bar up to 5 min ahead of the clock is feed slack; inside one (clock behind real time) nothing
+    after the clock is read: quotes, price_range, daily_closes and the signal name (docs/REPLAY.md, "Leak check")."""
+    from tankerwatch.models import set_clock_offset
+
+    async def go(db):
+        clock = utcnow().replace(microsecond=0) - timedelta(days=5)
+        rows = [PricePoint(symbol="CL=F", ts=clock - timedelta(minutes=10), close=70.0, source="sim:5m"),
+                PricePoint(symbol="CL=F", ts=clock, close=71.0, source="sim:5m"),
+                PricePoint(symbol="CL=F", ts=clock + timedelta(minutes=2), close=99.0, source="sim:5m")]
+        for back in range(1, 15):
+            rows.append(PricePoint(symbol="CL=F", ts=(clock - timedelta(days=back)).replace(hour=0, minute=0, second=0), close=60.0 + back,
+                                   open=60.0, high=61.0, low=59.0, source="sim:1d"))
+        await db.add_prices(rows)
+        await db.add_signal(Signal(ts=clock - timedelta(hours=1), name="old", value=1.0, direction="long"))
+        await db.add_signal(Signal(ts=clock + timedelta(minutes=1), name="future", value=1.0, direction="short"))
+        try:
+            set_clock_offset(clock - utcnow())
+            assert mk._upto() <= utcnow()
+            q = (await mk.quotes(db, ["CL=F"]))[0]
+            assert q["last"] == 71.0 and q["ts"] <= clock.isoformat()
+            assert (await mk.daily_closes(db, "CL=F", 45))[-1][1] == 71.0
+            for rng in mk.RANGES:
+                bars = (await mk.price_range(db, "CL=F", rng))["bars"]
+                assert bars and bars[-1]["t"] <= clock.timestamp() * 1000, rng
+                assert all(b["c"] != 99.0 for b in bars), rng
+            assert await mk.latest_signal_name(db) == "old"
+        finally:
+            set_clock_offset(None)
+    with_db(tmp_path, go)

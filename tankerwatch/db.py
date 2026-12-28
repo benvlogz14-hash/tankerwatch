@@ -558,13 +558,17 @@ class Database:
         return Order(**d)
 
     async def orders(self, limit: int = 500, account: str | None = DEFAULT_ACCOUNT,
-                     replay_id: str | None = None) -> list[Order]:
-        """Newest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session."""
+                     replay_id: str | None = None, upto: datetime | None = None) -> list[Order]:
+        """Newest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session; ``upto``
+        hides orders after that time (the Paper Desk during a replay). The ledger itself is never capped (the paper
+        broker rebuilds every book from all of it), so ``upto`` is opt-in for display reads only."""
         where, params = [], []
         if account is not None:
             where.append("account=?"); params.append(account)
         if replay_id is not None:
             where.append("replay_id=?"); params.append(replay_id)
+        if upto is not None:
+            where.append("ts<=?"); params.append(_iso(upto))
         sql = "SELECT * FROM orders" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts DESC LIMIT ?"
         cur = await self.conn.execute(sql, (*params, limit))
         return [self._row_order(r) for r in await cur.fetchall()]
@@ -585,13 +589,16 @@ class Database:
                 pass
 
     async def fills(self, limit: int = 2000, account: str | None = DEFAULT_ACCOUNT,
-                    replay_id: str | None = None) -> list[Fill]:
-        """Oldest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session."""
+                    replay_id: str | None = None, upto: datetime | None = None) -> list[Fill]:
+        """Oldest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session; ``upto``
+        hides fills after that time (display reads during a replay; see :meth:`orders`)."""
         where, params = [], []
         if account is not None:
             where.append("account=?"); params.append(account)
         if replay_id is not None:
             where.append("replay_id=?"); params.append(replay_id)
+        if upto is not None:
+            where.append("ts<=?"); params.append(_iso(upto))
         sql = "SELECT * FROM fills" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts ASC, id ASC LIMIT ?"
         cur = await self.conn.execute(sql, (*params, limit))
         out = []
@@ -620,11 +627,14 @@ class Database:
         await self.conn.commit()
 
     async def equity_curve(self, limit: int = 5000, account: str | None = DEFAULT_ACCOUNT) -> list[dict[str, Any]]:
+        """Equity snapshots, oldest first, never after :func:`read_cap`: the Paper Desk's curve during a replay must
+        not draw the account's equity over days the trader has not seen. (The broker rebuilds books from *fills*,
+        which stay uncapped; replay scoring uses :meth:`equity_between`.)"""
         if account is None:
-            cur = await self.conn.execute("SELECT * FROM equity_curve ORDER BY ts DESC LIMIT ?", (limit,))
+            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE ts<=? ORDER BY ts DESC LIMIT ?", (_cap(), limit))
         else:
-            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE account=? ORDER BY ts DESC LIMIT ?",
-                                          (account, limit))
+            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE account=? AND ts<=? ORDER BY ts DESC LIMIT ?",
+                                          (account, _cap(), limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return rows
