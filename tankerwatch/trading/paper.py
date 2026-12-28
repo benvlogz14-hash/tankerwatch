@@ -786,7 +786,10 @@ class PaperBroker:
     async def _record_equity(self, book: _Book, force: bool = False, ts: Optional[datetime] = None) -> None:
         """Equity snapshot of ``book`` stamped ``ts`` (the bar the mark came from) or the clock; throttled unless ``force``."""
         now = _utc(ts) if ts is not None else utcnow()
-        if not force and book.last_equity_ts and now - book.last_equity_ts < self.EQUITY_THROTTLE:
+        # A replay marks several symbols at one bar instant. The first (say BNO) snapshots the book with yesterday's
+        # USO price, so later marks at the same instant must replace that row, not be throttled away.
+        last = book.last_equity_ts
+        if not force and last and now != last and now - last < self.EQUITY_THROTTLE:
             return
         book.last_equity_ts = now
         marks = self._marks_for(book.replay_id)
