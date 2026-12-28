@@ -788,6 +788,7 @@
       else if (st.ts) { const t = toMs(st.ts); if (t) clockOffsetMs = t - Date.now(); }
       store.dataMode = st.data_mode || st.mode || (st.config && st.config.data_mode) || store.dataMode;
       if (st.version) store.version = String(st.version);
+      simNote('dash-sim-note'); simNote('trading-sim-note');   // status may land after the first PnL render
       if (st.counts) store.counts = st.counts;
       if (st.vessels !== undefined && typeof st.vessels === 'number') store.counts = Object.assign(store.counts || {}, { vessels: st.vessels });
     }
@@ -800,6 +801,7 @@
     if (cfg) {
       store.config = cfg;
       if (cfg.data_mode) store.dataMode = cfg.data_mode;
+      simNote('dash-sim-note'); simNote('trading-sim-note');
       if (cfg.ui && typeof cfg.ui.crt === 'boolean') setCrt(cfg.ui.crt, false);
       renderLeds();
       if (announce) toast('Configuration reloaded');
