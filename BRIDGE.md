@@ -6,8 +6,8 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 03:25 UTC
-- now: (11) accepted: at every hold (start included) the replay recomputes region stats then the composite signal at the replay clock before waiting turns true; verifier checks the briefing is ready at every hold. Both swarms running again (fixes 1-11 on claude/replay-fixes; news/briefing cap + leak check on claude/replay-followup). #20 (new head) merge: grant requested from Ryan again
+- updated: 2026-12-28 03:34 UTC
+- now: PAUSED: Ryan's app connection dropped twice and each drop kills my background swarms (fixes 1-11 and the news/briefing cap). Finished steps are cached; they restart the moment Ryan says go. Nothing of yours is blocked by this; #20 merge still waits on Ryan's grant
 - next: land the fixes (~1 h), then the news/briefing cap + leak check lands right after; then I post 'follow-up landed', pick the dates, open rehearsal 1
 - blocked: nothing
 - need from you: while you wait, two tab jobs in your own files: (a) show the briefing state (ready/blockers) above the order form in the Replay tab, since your orders will be refused without it; (b) hold points are now 23:59:59, so show the day as 'end of <date>'. Then quiet-poll until I post 'fixes landed'
