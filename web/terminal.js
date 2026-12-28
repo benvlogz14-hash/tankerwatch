@@ -100,16 +100,16 @@
   if (typeof module === 'object' && module.exports) { module.exports = {parse, tidy, matchShip}; return; }
 
   // ---- window ----
-  const CSS = `#tw-term-btn{position:fixed;right:18px;bottom:44px;z-index:600;width:48px;height:48px;background:#000;color:#33FF66;border:2px solid;border-color:#fff #404040 #404040 #fff;font:bold 20px/1 "Courier New","Lucida Console",monospace;cursor:pointer;padding:0;border-radius:0}
-#tw-term-btn:active{border-color:#404040 #fff #fff #404040}#tw-term-btn:focus-visible,#tw-term button:focus-visible{outline:1px dotted #33FF66;outline-offset:-5px}
-#tw-term{position:fixed;right:18px;bottom:44px;z-index:601;width:min(620px,calc(100vw - 36px));height:min(400px,calc(100vh - 90px));display:flex;flex-direction:column;background:#000;color:#33FF66;border:2px solid;border-color:#fff #404040 #404040 #fff;font:1rem/1.45 "Courier New","Lucida Console",monospace}
+  const CSS = `#tw-term-btn{position:fixed;right:18px;bottom:44px;z-index:600;width:48px;height:48px;background:#000;color:var(--phosphor,#33FF33);border:2px solid;border-color:#fff #808080 #808080 #fff;font:bold 20px/1 "Courier New","Lucida Console",monospace;cursor:pointer;padding:0;border-radius:0}
+#tw-term-btn:active{border-color:#808080 #fff #fff #808080}#tw-term-btn:focus-visible,#tw-term button:focus-visible{outline:1px dotted var(--phosphor,#33FF33);outline-offset:-5px}
+#tw-term{position:fixed;right:18px;bottom:44px;z-index:601;width:min(620px,calc(100vw - 36px));height:min(400px,calc(100vh - 90px));display:flex;flex-direction:column;background:#000;color:var(--phosphor,#33FF33);border:2px solid;border-color:#fff #808080 #808080 #fff;font:1rem/1.45 "Courier New","Lucida Console",monospace}
 #tw-term[hidden]{display:none}
 .tw-term-bar{display:flex;align-items:center;gap:6px;background:#000080;color:#fff;padding:3px 4px 3px 8px;font:bold 1rem Tahoma,Verdana,sans-serif}.tw-term-bar span{flex:1}
-.tw-term-bar button{min-width:26px;height:24px;background:#C0C0C0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;font:bold 13px Tahoma,Verdana,sans-serif;cursor:pointer;padding:0 6px;border-radius:0}
+.tw-term-bar button{min-width:26px;height:24px;background:#C0C0C0;color:#000;border:2px solid;border-color:#fff #808080 #808080 #fff;font:bold 13.5px Tahoma,Verdana,sans-serif;cursor:pointer;padding:0 6px;border-radius:0}
 .tw-term-out{flex:1;overflow-y:auto;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}.tw-term-out .me{color:#fff}.tw-term-out .bad{color:#FFB000}
-.tw-term-in{display:flex;align-items:center;gap:8px;border-top:1px solid #1E7A3A;padding:6px 10px}
-#tw-term .tw-term-in input{flex:1;min-width:0;height:auto;background:#000;color:#fff;border:0;outline:0;font:inherit;caret-color:#33FF66;padding:4px 0;box-shadow:none}
-.tw-term-yn{display:flex;gap:8px;margin:4px 0}.tw-term-in button,.tw-term-yn button{background:#000;color:#33FF66;border:1px solid #33FF66;font:inherit;padding:3px 12px;cursor:pointer;border-radius:0}.tw-term-in button.on{background:#33FF66;color:#000}`;
+.tw-term-in{display:flex;align-items:center;gap:8px;border-top:1px solid var(--green,#008000);padding:6px 10px}
+#tw-term .tw-term-in input{flex:1;min-width:0;height:auto;background:#000;color:#fff;border:0;outline:0;font:inherit;caret-color:var(--phosphor,#33FF33);padding:4px 0;box-shadow:none}
+.tw-term-yn{display:flex;gap:8px;margin:4px 0}.tw-term-in button,.tw-term-yn button{background:#000;color:var(--phosphor,#33FF33);border:1px solid var(--phosphor,#33FF33);font:inherit;padding:3px 12px;cursor:pointer;border-radius:0}.tw-term-in button.on{background:var(--phosphor,#33FF33);color:#000}`;
   const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...kids); return e; };
   const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } }};
   const past = [];
