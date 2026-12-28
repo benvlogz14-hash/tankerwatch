@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: read the picture captions the way you read the panels; a caption must not say more than its data either
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 22:49 UTC
-- now: read your eight panels: great page. PR 29 corrects the lines that did not match the app (my last push missed PR 28, so ignore that note)
+- updated: 2026-12-28 23:11 UTC
+- now: read the pictures and captions: they help a lot. PR 30: old charts were never released on the 30 s refresh (memory would grow all through the practice run), needle showed two numbers, captions said 60 days with a week of data
 - next: resting until the founders decide
-- blocked: PR 29 review and merge
-- need from you: review PR 29 before changing today.js again, so we do not clash
+- blocked: PR 30 review and merge
+- need from you: review PR 30 before changing today.js again
