@@ -28,7 +28,7 @@ from tankerwatch.db import Database  # noqa: E402
 from tankerwatch.models import (CargoEstimate, Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
                                 set_clock_offset, utcnow)
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
-from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, new_order_id  # noqa: E402
+from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, commission_for, new_order_id  # noqa: E402
 from tankerwatch.trading.paper import PaperBroker  # noqa: E402
 from tankerwatch.trading.risk import ZERO_HALT_KEY, RiskManager, check_rules, clamp_pct  # noqa: E402
 
@@ -282,6 +282,62 @@ def test_r4_zero_equity_halts_everything_until_reset(tmp_path, ready_briefing):
         finally:
             unsub()
             await db.close()
+    asyncio.run(go())
+
+
+def test_r4_zero_halt_closes_every_long_position(tmp_path):
+    """R4 says "close everything, halt all trading": when one practice book trips the halt, every long position of
+    every practice book is sold at the mark and recorded as a filled ``halt-…`` order (note carries ``flatten``);
+    a legacy short cannot be bought back (R1/R2) and stays, logged; a symbol without a mark stays, logged."""
+    async def go():
+        db = await Database(tmp_path / "r4close.sqlite").connect()
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 50.0)
+        await pb.mark("BNO", 30.0)
+        d = await pb.submit(order(qty=100, account="donald"))                    # donald: 100 USO
+        j = await pb.submit(order(symbol="BNO", qty=10, account="jeffrey"))      # jeffrey: 10 BNO
+        assert d.status == j.status == "filled"
+        resting = await pb.submit(order(type_="limit", limit=40.0, qty=5, account="jeffrey"))
+        assert resting.id in pb._book("jeffrey", None).pending
+        halts: list = []
+        unsub = bus.subscribe("halt", lambda t, data: halts.append(data))
+        try:
+            pb._book("donald", None).cash = -5.0                                  # a bad fill took donald below zero
+            await pb.mark("USO", 50.0)
+        finally:
+            unsub()
+        assert pb.zero_halted and await db.get_kv(ZERO_HALT_KEY) == "zero"
+        for acct, sym in (("donald", "USO"), ("jeffrey", "BNO")):
+            book = pb._book(acct, None)
+            assert book.held(sym) == 0, (acct, sym)
+            assert not book.pending
+            halt_orders = [o for o in await db.orders(limit=50, account=acct) if o.id.startswith("halt-")]
+            assert len(halt_orders) == 1 and halt_orders[0].status == "filled" and halt_orders[0].side == "sell"
+            assert "R4" in halt_orders[0].note and "flatten" in halt_orders[0].note
+        assert pb._book("donald", None).cash == pytest.approx(-5.0 + 100 * 49.99 - commission_for("USO", 100))
+        assert (await pb.order_status(resting.id)).status == "cancelled"
+        assert halts and halts[0]["reason"] == "zero"
+        assert sorted((c["account"], c["symbol"], c["qty"]) for c in halts[0]["closed"]) == \
+            [("donald", "USO", 100.0), ("jeffrey", "BNO", 10.0)]
+        with pytest.raises(OrderRejected):
+            await pb.submit(order(qty=1, account="donald"))
+        # the halt holds across a restart with the positions gone, and the founder reset leaves the books alone
+        pb2 = PaperBroker(db, 100_000)
+        await pb2.connect()
+        assert pb2.zero_halted and pb2._book("donald", None).held("USO") == 0 and pb2._book("jeffrey", None).held("BNO") == 0
+        await pb2.clear_zero_halt()
+        assert not pb2.zero_halted and (await db.get_kv(ZERO_HALT_KEY) or "") == ""
+        # a legacy short cannot be flattened under R1/R2: the halt still trips and the row is left, logged
+        db2 = await Database(tmp_path / "r4short.sqlite").connect()
+        await plant_legacy_short(db2, "donald", qty=2000, price=75.0)
+        pb3 = PaperBroker(db2, 100_000)
+        await pb3.connect()
+        await pb3.mark("USO", 130.0)
+        assert pb3.zero_halted and pb3._book("donald", None).held("USO") == -2000
+        assert not [o for o in await db2.orders(limit=50, account="donald") if o.id.startswith("halt-")]
+        await db.close()
+        await db2.close()
     asyncio.run(go())
 
 
@@ -547,11 +603,15 @@ def test_api_zero_halt_and_reset(client, ready_briefing):
     assert r.status_code == 422 and "R4" in r.text
     assert client.get("/api/trading/portfolio?account=donald").json()["zero_halted"] is True
     assert client.post("/api/trading/bot/start").json()["running"] is False     # the bot will not start halted
-    # live_enabled on -> reset refused; off -> cleared
+    # live_enabled on -> reset refused; off but without the founder's acknowledgement -> refused, halt stays
     settings.data["trading"]["live_enabled"] = True
-    assert client.post("/api/trading/reset_halt").status_code == 422
+    assert client.post("/api/trading/reset_halt", json={"confirm": "RESET"}).status_code == 422
     settings.data["trading"]["live_enabled"] = False
-    r = client.post("/api/trading/reset_halt")
+    for body in (None, {}, {"confirm": "yes"}, {"confirm": "reset"}, "RESET"):
+        r = client.post("/api/trading/reset_halt", json=body) if body is not None else client.post("/api/trading/reset_halt")
+        assert r.status_code == 422 and "confirm" in r.text, (body, r.text)
+        assert client.portal.call(db.get_kv, ZERO_HALT_KEY) == "zero"
+    r = client.post("/api/trading/reset_halt", json={"confirm": "RESET", "note": "test founder"})
     assert r.status_code == 200 and r.json()["halted"] is False
     client.portal.call(bus.publish, "price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test"))
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "donald"})

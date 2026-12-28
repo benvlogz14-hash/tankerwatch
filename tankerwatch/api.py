@@ -176,6 +176,10 @@ def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+#: The acknowledgement POST /api/trading/reset_halt requires in its body (R4: a founder resets, UI button + confirm).
+RESET_HALT_CONFIRM = "RESET"
+
+
 class OrderRequest(BaseModel):
     symbol: str = Field(default_factory=lambda: str(settings.get("trading.instrument", "CL=F")))
     side: str = Field(pattern="^(buy|sell)$")
@@ -909,13 +913,28 @@ def create_app() -> FastAPI:
 
     @app.post("/api/trading/reset_halt")
     async def api_trading_reset_halt(request: Request) -> Any:
-        """R4: a founder clears the zero halt (kv ``trading:halted``). Paper only: refused with 422 while
-        ``trading.live_enabled`` is on. The bot stays stopped until it is started again."""
+        """R4: a founder clears the zero halt (kv ``trading:halted``). The body must carry the acknowledgement
+        ``{"confirm": "RESET"}`` (the Paper Desk button sends it after its confirm dialog; an empty body or any
+        other value is 422 and the halt stays) and may carry a ``note`` (<= 200 chars) that is logged with the
+        caller's address. Paper only: refused with 422 while ``trading.live_enabled`` is on. The bot stays
+        stopped until it is started again."""
         live = settings.get("trading.live_enabled", False)
         live = live if isinstance(live, bool) else str(live).strip().lower() in ("1", "true", "yes")
         if live:
             raise HTTPException(422, "reset_halt is paper-only: trading.live_enabled is true (R4/R7); "
                                      "turn live trading off in config first")
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001  (empty or non-JSON body)
+            body = None
+        if not isinstance(body, dict) or body.get("confirm") != RESET_HALT_CONFIRM:
+            raise HTTPException(422, f'reset_halt needs a founder\'s acknowledgement: send {{"confirm": "{RESET_HALT_CONFIRM}"}} '
+                                     f"(optional \"note\"); the zero halt (R4) stays set")
+        note = str(body.get("note") or "")[:200]
+        who = request.client.host if request.client else "unknown"
+        log.warning("R4 zero halt reset requested by %s%s", who, f": {note}" if note else "")
+        await bus.publish("log", {"ts": utcnow().isoformat(), "level": "warn", "source": "paper",
+                                  "text": f"zero halt (R4) reset by a founder from {who}{': ' + note if note else ''}"})
         bot = bot_or_none(request)
         db = db_of(request)
         try:
