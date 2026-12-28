@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 11 — making it easy: Today screen, help on every screen; 621 tests",
+ "phase": "Phase 11 — making it easy: Today explains everything on one page; 622 tests",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "22:46",
+   "text": "Ryan wanted every number on one page, explained. Today now has a long version under the short one: eight panels that walk through the ships (how many, how full, how fast, where), the oil (on the water, parked, going on, coming off, and what each means), the signal with each of its six measurements in plain words and which way it pushed, the prices and which ones the bot may touch, the bot's money with its rules and its last trades in English, Jeffrey and Donald, every data feed and whether it is real yet, and which clock you are looking at. Donald read the first version against the running app, found five lines that could say more than the data supports, fixed them with a browser test, and his fix is merged into the long page. 622 tests."
+  },
   {
    "time": "22:30",
    "text": "Ryan said the app looks great but is hard to use. Fair. TankerWatch now opens on a TODAY screen: five lines in everyday words (how much oil is on ships, what the ships say about prices and why, what the bot did with its practice money, how Jeffrey and Donald stand, and whether the data is real yet), each with one button to the screen that proves it. Every screen got a ? that explains it in two sentences and shows itself once the first time you open it, plus a Words box for laden, ballast, draught, bbl and the rest. A big button asks the Terminal in plain words. The page only reads; it cannot trade. A demo snapshot of the whole app also went up as an artifact so Ryan can click through it on his phone."
