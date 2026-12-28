@@ -38,7 +38,7 @@ from tankerwatch.models import PricePoint, RegionStats, Signal, utcnow  # noqa: 
 
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>TankerWatch preview</title>
 <link rel="stylesheet" href="/markets-compare.css">
-<style>body{margin:0;background:#008080;padding:14px;height:100vh;box-sizing:border-box}
+<style>html{font-size:13.5px}body{margin:0;background:#008080;padding:14px;height:100vh;box-sizing:border-box}
 .win{height:100%;display:flex;flex-direction:column;background:#C0C0C0;border:2px solid;border-color:#fff #808080 #808080 #fff}
 .bar{background:linear-gradient(90deg,#000080,#1084D0);color:#fff;font:bold 13px Tahoma,Verdana,sans-serif;padding:5px 8px}
 nav{padding:4px 8px}nav a{font:13.5px Tahoma,Verdana,sans-serif;color:#000;margin-right:14px}#screen{flex:1;min-height:0}</style>

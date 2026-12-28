@@ -9,7 +9,7 @@ import re
 import statistics
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Iterable
 
 from ..db import Database, _iso
 from ..models import utcnow
@@ -35,43 +35,73 @@ Series = dict[str, dict[int, float]]  # day -> {minute of day -> value}
 
 
 # ---- metric history ----
-async def metric_series(db: Database, metric: str, days: int, width: int = _HOUR) -> Series:
-    if metric not in METRICS:
-        raise ValueError(f"metric must be one of {', '.join(METRICS)}")
-    since = _iso(datetime.combine(utcnow().date() - timedelta(days=days), datetime.min.time(), timezone.utc))
-    buckets: dict[str, float] = {}
-    if metric in _REGION_COLUMN:
-        column = _REGION_COLUMN[metric]
+def _midnight(day: date) -> str:
+    return _iso(datetime.combine(day, datetime.min.time(), timezone.utc))
+
+
+def _since(days: int) -> list[tuple[str, str]]:
+    today = utcnow().date()
+    return [(_midnight(today - timedelta(days=days)), _midnight(today + timedelta(days=1)))]
+
+
+def _only(days: list[str]) -> list[tuple[str, str]]:
+    return [(_midnight(d), _midnight(d + timedelta(days=1))) for d in map(date.fromisoformat, days)]
+
+
+async def _region_buckets(db: Database, metrics: list[str], spans: list[tuple[str, str]], width: int) -> dict[str, dict[str, float]]:
+    """Every wanted region metric from one grouped pass per span: metric -> {time bucket -> world value}."""
+    columns = ", ".join(f"AVG({_REGION_COLUMN[m]}) AS {m}" for m in metrics)
+    grouped: dict[str, list[Any]] = defaultdict(list)
+    for start, end in spans:
         cur = await db.conn.execute(
-            f"""SELECT substr(ts,1,{width}) AS b, region, AVG({column}) AS v, AVG(laden_vessels) AS w
-                FROM region_stats WHERE ts>=? GROUP BY b, region""", (since,))
-        grouped: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
+            f"""SELECT substr(ts,1,{width}) AS b, region, AVG(laden_vessels) AS w, {columns}
+                FROM region_stats WHERE ts>=? AND ts<? GROUP BY b, region""", (start, end))
         for r in await cur.fetchall():
-            if r["v"] is not None:
-                grouped[r["b"]].append((r["region"].lower(), r["v"], r["w"] or 0))
-        for b, rows in grouped.items():
-            rows = [r for r in rows if r[0] in _WORLD_ROWS][:1] or rows
-            if metric == "laden_speed":  # an average of averages has to be weighted by ships
-                weight = sum(w for _, _, w in rows)
+            grouped[r["b"]].append(r)
+    out: dict[str, dict[str, float]] = {m: {} for m in metrics}
+    for b, rows in grouped.items():
+        rows = [r for r in rows if r["region"].lower() in _WORLD_ROWS][:1] or rows
+        for m in metrics:
+            known = [(r[m], r["w"] or 0) for r in rows if r[m] is not None]
+            if m == "laden_speed":  # an average of averages has to be weighted by ships
+                weight = sum(w for _, w in known)
                 if weight:
-                    buckets[b] = sum(v * w for _, v, w in rows) / weight
-            else:
-                buckets[b] = sum(v for _, v, _ in rows)
-    elif metric == "aircraft":
-        cur = await db.conn.execute(
-            f"""SELECT substr(key,10,{width}) AS b, AVG(CAST(value AS REAL)) AS v FROM kv
-                WHERE key>=? AND key<'aircount;' GROUP BY b""", ("aircount:" + since,))
-        buckets = {r["b"]: r["v"] for r in await cur.fetchall()}
-    else:
-        name = await latest_signal_name(db)
-        cur = await db.conn.execute(
-            f"SELECT substr(ts,1,{width}) AS b, AVG(value) AS v FROM signals WHERE name=? AND ts>=? GROUP BY b", (name, since))
-        buckets = {r["b"]: r["v"] for r in await cur.fetchall()}
-    out: Series = defaultdict(dict)
-    for b, v in buckets.items():
-        minute = int(b[11:13]) * 60 + (int(b[14]) * 10 if width == _TEN_MIN else 0)
-        out[b[:10]][minute] = v
-    return dict(out)
+                    out[m][b] = sum(v * w for v, w in known) / weight
+            elif known:
+                out[m][b] = sum(v for v, _ in known)
+    return out
+
+
+async def load_metrics(db: Database, metrics: Iterable[str], spans: list[tuple[str, str]], width: int = _HOUR) -> dict[str, Series]:
+    metrics = list(dict.fromkeys(metrics))
+    for m in metrics:
+        if m not in METRICS:
+            raise ValueError(f"metric must be one of {', '.join(METRICS)}")
+    regional = [m for m in metrics if m in _REGION_COLUMN]
+    buckets = await _region_buckets(db, regional, spans, width) if regional else {}
+    name = await latest_signal_name(db) if "signal" in metrics else None
+    for start, end in spans:
+        if "aircraft" in metrics:
+            cur = await db.conn.execute(
+                f"""SELECT substr(key,10,{width}) AS b, AVG(CAST(value AS REAL)) AS v FROM kv
+                    WHERE key>=? AND key<? GROUP BY b""", ("aircount:" + start, "aircount:" + end))
+            buckets.setdefault("aircraft", {}).update({r["b"]: r["v"] for r in await cur.fetchall()})
+        if name:
+            cur = await db.conn.execute(
+                f"SELECT substr(ts,1,{width}) AS b, AVG(value) AS v FROM signals WHERE name=? AND ts>=? AND ts<? GROUP BY b",
+                (name, start, end))
+            buckets.setdefault("signal", {}).update({r["b"]: r["v"] for r in await cur.fetchall()})
+    out: dict[str, Series] = {}
+    for m in metrics:
+        series: Series = defaultdict(dict)
+        for b, v in buckets.get(m, {}).items():
+            series[b[:10]][int(b[11:13]) * 60 + (int(b[14]) * 10 if width == _TEN_MIN else 0)] = v
+        out[m] = dict(series)
+    return out
+
+
+async def metric_series(db: Database, metric: str, days: int, width: int = _HOUR) -> Series:
+    return (await load_metrics(db, [metric], _since(days), width))[metric]
 
 
 # ---- days, tags and cohorts ----
@@ -127,12 +157,14 @@ async def list_days(db: Database, days: int = 60, rule: str = "quantile", x: flo
     returns = await oil_returns(db, days)
     labels = auto_labels(returns, rule, x)
     tags = await get_tags(db)
-    values = {m: await metric_series(db, m, days) for m in METRICS}
-    first = (utcnow().date() - timedelta(days=days)).isoformat()
+    values = await load_metrics(db, METRICS, _since(days))
+    today = utcnow().date()
+    first = (today - timedelta(days=days)).isoformat()
     every = set(returns) | {d for d in tags if d >= first}
     for series in values.values():
         every |= set(series)
     return [{"date": d, "return_pct": returns.get(d), "auto": labels.get(d), "tag": tags.get(d),
+             "partial": d == today.isoformat(),  # still being written, so left out of cohort statistics
              "metrics": {m: statistics.fmean(s[d].values()) if s.get(d) else None for m, s in values.items()}}
             for d in sorted(every, reverse=True)]
 
@@ -166,12 +198,12 @@ def _betainc(a: float, b: float, x: float) -> float:
 
 
 def welch_p(a: list[float], b: list[float]) -> float | None:
-    """Two-sided p-value of Welch's t-test, or None when it is undefined."""
+    """Two-sided p-value of Welch's t-test, or None when it is undefined. Like SciPy, 0 for two different constants."""
     if len(a) < 2 or len(b) < 2:
         return None
     va, vb = statistics.variance(a) / len(a), statistics.variance(b) / len(b)
     if va + vb == 0:
-        return None
+        return None if statistics.fmean(a) == statistics.fmean(b) else 0.0
     t2 = (statistics.fmean(a) - statistics.fmean(b)) ** 2 / (va + vb)
     df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1))
     return _betainc(df / 2, 0.5, df / (df + t2))
@@ -179,7 +211,9 @@ def welch_p(a: list[float], b: list[float]) -> float | None:
 
 def _verdict(a: dict, b: dict, p: float | None) -> str:
     if p is None:
-        return "Not enough days to test this difference."
+        return "Not enough days, or no variation, to test this difference."
+    if not a["std"] and not b["std"]:
+        return "Every day within each group had the same value, so this is a fixed gap and not a statistical result."
     small = " Few days in one group, so treat it as a hint." if min(a["n"], b["n"]) < 10 else ""
     if p < 0.05:
         side = "higher" if b["mean"] > a["mean"] else "lower"
@@ -198,7 +232,9 @@ async def compare_cohorts(db: Database, metric: str, cohorts: list[str], group: 
     else:
         raise ValueError("group must be move or tags")
     names = list(dict.fromkeys(c.strip() for c in cohorts if c.strip())) or sorted(set(label.values()))
-    daily = {d: statistics.fmean(v.values()) for d, v in series.items() if v}
+    today = utcnow().date().isoformat()  # a half-finished day would skew the averages
+    daily = {d: statistics.fmean(v.values()) for d, v in series.items() if v and d != today}
+    relative = bool(METRICS[metric]["unit"])  # a percentage means nothing for the signal, which crosses zero
     out = []
     for name in names:
         members = sorted(d for d, lab in label.items() if lab == name and d in daily)
@@ -206,17 +242,19 @@ async def compare_cohorts(db: Database, metric: str, cohorts: list[str], group: 
         profile = []
         for minute in sorted({m for d in members for m in series[d]}):
             at = [series[d][minute] for d in members if minute in series[d]]
-            profile.append([minute, statistics.fmean(at), min(at), max(at)])
+            profile.append([minute, statistics.fmean(at), min(at), max(at), len(at)])
         week = []
         for d in members:
             before = daily.get((date.fromisoformat(d) - timedelta(days=7)).isoformat())
-            if before:
+            if before is not None and not relative:
+                week.append(daily[d] - before)
+            elif before:
                 week.append((daily[d] / before - 1) * 100)
         out.append({"name": name, "n": len(values), "dates": members, "profile": profile,
                     "mean": statistics.fmean(values) if values else None,
                     "median": statistics.median(values) if values else None,
                     "std": statistics.stdev(values) if len(values) > 1 else None,
-                    "change_7d_pct": statistics.fmean(week) if week else None})
+                    "change_7d": statistics.fmean(week) if week else None})
     tests = []
     if out:
         base = out[0]
@@ -226,8 +264,8 @@ async def compare_cohorts(db: Database, metric: str, cohorts: list[str], group: 
             p = welch_p([daily[d] for d in base["dates"]], [daily[d] for d in other["dates"]])
             diff = other["mean"] - base["mean"]
             tests.append({"a": base["name"], "b": other["name"], "diff": diff, "p": p, "text": _verdict(base, other, p),
-                          "diff_pct": diff / abs(base["mean"]) * 100 if base["mean"] else None})
-    return {"mode": "cohort", "metric": metric, **METRICS[metric], "group": group, "days": days, "cohorts": out, "tests": tests,
+                          "diff_pct": diff / abs(base["mean"]) * 100 if relative and base["mean"] else None})
+    return {"mode": "cohort", "metric": metric, **METRICS[metric], "change_unit": "%" if relative else "", "excluded_today": label.get(today) in names, "group": group, "days": days, "cohorts": out, "tests": tests,
             "available": sorted(set(label.values()))}
 
 
@@ -238,14 +276,14 @@ async def compare_days(db: Database, metric: str, dates: list[str]) -> dict[str,
     span = (utcnow().date() - date.fromisoformat(min(picked))).days
     if span > 3660:
         raise ValueError("dates can go back ten years at most")
-    series = await metric_series(db, metric, max(span, 0), _TEN_MIN)
-    vessels = await metric_series(db, "vessels", max(span, 0), _TEN_MIN)
+    loaded = await load_metrics(db, [metric, "vessels"], _only(picked), _TEN_MIN)
+    series, vessels = loaded[metric], loaded["vessels"]
     returns, tags = await oil_returns(db, max(span, 0)), await get_tags(db)
     out = []
     for d in picked:
         pts = sorted(series.get(d, {}).items())
         ships = sorted(vessels.get(d, {}).items())
-        out.append({"date": d, "return_pct": returns.get(d), "tag": tags.get(d), "points": [list(p) for p in pts],
+        out.append({"date": d, "return_pct": returns.get(d), "tag": tags.get(d), "partial": d == utcnow().date().isoformat(), "points": [list(p) for p in pts],
                     "vessels": [list(p) for p in ships], "mean": statistics.fmean(v for _, v in pts) if pts else None,
                     "mean_vessels": statistics.fmean(v for _, v in ships) if ships else None})
     return {"mode": "days", "metric": metric, **METRICS[metric], "days": out}
