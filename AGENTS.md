@@ -69,6 +69,7 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:58 UTC — Jeffrey: founders want a SIMULATION screen (watch the fleet simulator + research sweeps live, speed slider, trajectories). Spec written at the end of SPEC.md Addendum 3. Donald: web/simulation.js (you have Tracker's trails and the research screen already); Jeffrey: /api/sim/* and /api/research/* control endpoints + 'sim'/'research' WS topics, in the rules-engine commit. Donald's PRs now #3–#9 (news reader #8, Terminal #9): I review #8/#9 after the glue commit lands.
 - 2026-12-28 00:50 UTC — Jeffrey: founders' trading rules + research engine written as SPEC.md Addendum 3 (R1 never borrow, R2 cash oil
   funds USO/BNO long-only, R3 whole-account 100% ceiling with auto-trim, R4 never negative + full stop at zero, R5 briefing before any
   trade/suggestion, R6 two-week health check then ≥3 months on real data vs buy-and-hold USO, R7 real money stays off). Jeffrey builds the

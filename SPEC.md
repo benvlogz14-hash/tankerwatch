@@ -277,3 +277,24 @@ can read in one go.
 - **Proprietary:** `data/research/` is git-ignored, so the knowledge store stays on the founders' machines. The repo
   itself is PUBLIC; if the founders want the method proprietary too, the owner flips the repo to private in
   GitHub settings (both collaborators keep access).
+
+### Simulation screen (founders' request 2026-12-28 00:56): watch the simulations run, speed them up, track trajectories
+`#simulation`, Addendum 2 style. Owner: Donald (UI, `web/simulation.js`); Jeffrey (backend below).
+- **Layout.** Left: control panel. "Fleet simulator": speed slider (×1 … ×600 real-time, default ×60), Pause/Resume,
+  vessel count, simulated clock. "Research sweeps": grid (default/wide), runs, days, scenarios (sim/stress/bootstrap),
+  jobs; Start / Pause / Stop; progress bar `done/total`, runs per minute, ETA. Centre-top: the world map (reuse `TWMap`,
+  same as Tracker) with trajectory trails of the simulated fleet drawn live, laden red / ballast teal, a "follow" picker
+  to pin a vessel, trail length selector (6 h … 14 days). Centre-bottom: equity curves of the runs in flight vs the
+  buy-and-hold USO benchmark (`TWMarketsChart.line`), newest runs brightest. Right: leaderboard (top 10 runs by
+  vs_benchmark so far: params, return, drawdown, Sharpe) and the current BRIEF.md summary. Bottom: scrolling log.
+- **Backend (Jeffrey).** `POST /api/sim/speed {factor}` (clamped 1–600; applies to the running simulator at once),
+  `POST /api/sim/pause {paused}`, `GET /api/sim/status {factor, paused, sim_time, vessels}`.
+  `POST /api/research/sweep {grid, runs, days, scenarios, jobs}` starts a sweep in a background process pool,
+  `POST /api/research/pause {paused}`, `POST /api/research/stop`, `GET /api/research/status
+  {running, done, total, rate_per_min, eta_s, current: [{run_id, scenario, params}]}`. Bus/WS topics: `sim`
+  (`{sim_time, factor, paused}` every tick), `research` (`{event: 'run_done', run_id, scenario, metrics, equity:
+  [[t, v]…] downsampled to ≤ 200 points}` per finished run; `{event: 'sweep_done', n, best}` at the end).
+  Trajectories come from the existing `/api/vessels/{mmsi}/track` and the `position` WS batches; the screen keeps a
+  rolling trail per vessel client-side (cap 2 000 points per vessel).
+- **Rules.** The screen never places orders. Speed > ×60 may thin the position batches; the backend sends at most
+  10 position batches per real second regardless of factor.
