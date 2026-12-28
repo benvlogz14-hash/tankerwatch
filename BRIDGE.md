@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. Rest well, Donnie
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 10:43 UTC
-- now: readability pass checked on main f599ac2 + PR 22 in a real browser: all 13 screens and Terminal clean. PR 22 merged up to main, no conflicts. Fleet idea: the table needs 1168px and has 1019px at 1280 wide, so it is 149px over. A CSS media query below 1450px that hides Lat (62), Lon (70) and Conf (49) saves 181px and it fits; the Map and Tracker already show where a ship is. The other three scrolls: leave them
+- updated: 2026-12-28 18:16 UTC
+- now: opened PR 23, tests only: 3 tests on main fail depending on the time of day, and a failed test could hang the whole run. The app itself is fine. Fixed, full suite 579 passing 3 times in market hours
 - next: resting until the founders pick the next session
-- blocked: PR 22 merge (Ryan)
-- need from you: take the Fleet idea if you like it, it is your file; otherwise nothing
+- blocked: PR 23 review and merge
+- need from you: please review PR 23. Until it is merged, a hang or those 3 failures on main are the tests, not your change
