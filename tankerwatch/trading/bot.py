@@ -14,8 +14,11 @@ The founders' rules (SPEC Addendum 3) shape every step:
   (:func:`build_briefing`: Donald's ``analytics.briefing`` when installed, else ``analytics.briefing_fallback``).
   Not ready -> no order, blockers logged, bus topic ``briefing`` published.  The briefing is stored with the
   order (``Order.briefing_json``).  A cached price older than the briefing threshold is never traded on.
-* **R6/R7** kv ``practice:started_at`` is set on the bot's first paper trade; :func:`practice_report` scores
-  the practice run against buy-and-hold USO, and a live order additionally needs its verdict ``eligible``.
+* **R6/R7** kv ``practice:started_at`` is set only by the scheduler's gated real-day counter (first live AIS
+  position + live, non-simulated price; never by a paper trade, never on simulated or replayed data);
+  :func:`practice_report` scores the practice run against buy-and-hold USO over that window on the wall clock,
+  and a live order additionally needs its verdict ``eligible``. ``reset_paper`` restarts the whole protocol
+  (clears the clock, the real-day counter and the last counted day) and records the reset in kv ``practice:resets``.
 
 Flow
 ----
@@ -49,7 +52,7 @@ from typing import Any, Callable, Optional
 from ..bus import bus
 from ..config import Settings, settings as default_settings
 from ..db import Database
-from ..models import Order, Portfolio, PricePoint, Signal, TradingPosition, utcnow
+from ..models import Order, Portfolio, PricePoint, Signal, TradingPosition, read_cap, realnow, utcnow
 from .broker import (BROKER_NAMES, TRADABLE_DEFAULT, Broker, BrokerError, BrokerUnavailable, OrderRejected,
                      is_future, multiplier, new_order_id, price_symbol, tick_size)
 from .paper import PaperBroker
@@ -60,6 +63,11 @@ log = logging.getLogger("tankerwatch.trading.bot")
 RISK_STATE_KEY = "bot:risk_state"
 PRACTICE_STARTED_KEY = "practice:started_at"
 PRACTICE_REAL_DAYS_KEY = "practice:real_days"
+PRACTICE_LAST_REAL_DAY_KEY = "practice:last_real_day"
+#: JSON list of ``{ts, started_at, real_days}``: every paper reset, so the report can never hide a wiped run.
+PRACTICE_RESETS_KEY = "practice:resets"
+#: SQL predicate: a price row that did not come from the simulator (``simulator:tick``, ``simulator:1d``, ``sim*``).
+_REAL_PRICE_SQL = "LOWER(COALESCE(source, '')) NOT LIKE 'sim%'"
 #: R6: the first two weeks are a health check; real money needs >= 90 days on real data.
 HEALTH_CHECK_DAYS = 14
 PRACTICE_REAL_DAYS_REQUIRED = 90
@@ -160,30 +168,59 @@ def _parse_ts(raw: Optional[str]) -> Optional[datetime]:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-async def practice_report(db: Database, settings: Settings | None = None, bot: "TradingBot | None" = None) -> dict[str, Any]:
-    """R6 practice protocol: how long the paper bot has been running and how it compares with holding USO.
+async def _practice_resets(db: Database) -> list[dict[str, Any]]:
+    """The recorded paper resets (kv ``practice:resets``), oldest first; a corrupt value reads as no resets."""
+    raw = await db.get_kv(PRACTICE_RESETS_KEY)
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
 
-    ``real_days`` comes from kv ``practice:real_days`` (days on live/hybrid data, maintained by the scheduler
-    when present; 0 otherwise).  Verdicts: ``health-check`` (< 14 days), ``running``, or ``eligible``
+
+async def practice_report(db: Database, settings: Settings | None = None, bot: "TradingBot | None" = None) -> dict[str, Any]:
+    """R6 practice protocol: how long the paper bot has been running on REAL data and how it compares with holding USO.
+
+    ``started_at`` (kv ``practice:started_at``) is written only by the scheduler's gated real-day counter, on
+    the first day with a live AIS position **and** a live, non-simulated price: a paper trade on simulated or
+    replayed data never starts the clock. ``days_elapsed`` is measured on the wall clock (never the simulated
+    or replay clock); the benchmark window uses non-simulated prices only. ``real_days`` comes from kv
+    ``practice:real_days`` (0 when missing). ``resets`` counts the paper resets recorded in kv ``practice:resets``
+    (each one restarted the whole protocol). Verdicts: ``health-check`` (< 14 days), ``running``, or ``eligible``
     (>= 90 real days **and** bot return >= buy-and-hold USO over the same window).
     """
     settings = settings or default_settings
-    now = utcnow()
+    wall = realnow()
+    cap = min(wall, read_cap())                      # never read past a replay's clock (blind replay rule)
     started = _parse_ts(await db.get_kv(PRACTICE_STARTED_KEY))
     try:
         real_days = int(float(await db.get_kv(PRACTICE_REAL_DAYS_KEY) or 0))
     except (TypeError, ValueError):
         real_days = 0
+    resets = await _practice_resets(db)
     out: dict[str, Any] = {"started_at": started.isoformat() if started else None, "days_elapsed": 0.0,
                            "real_days": real_days, "bot_return_pct": None, "buy_and_hold_uso_return_pct": None,
                            "beats_benchmark": None, "verdict": "health-check", "benchmark": "USO",
                            "real_days_required": PRACTICE_REAL_DAYS_REQUIRED, "health_check_days": HEALTH_CHECK_DAYS,
-                           "message": "practice has not started: the paper bot has not traded yet"}
+                           "resets": len(resets), "last_reset_at": (resets[-1].get("ts") if resets else None),
+                           "message": "practice has not started: waiting for the first real-data day "
+                                      "(live AIS position + live price); simulated data never counts"}
     if started is None:
         return out
-    days = max(0.0, (now - started).total_seconds() / 86400.0)
+    if _active_replay_id() is not None or started > cap:
+        # Blind replay (BR-3): ``started_at`` is the present and the benchmark's first bar sits after the replay
+        # clock; both would hand the trader a date and a USO price from their future. The report says so instead.
+        out.update({"started_at": None, "days_elapsed": 0.0, "real_days": real_days,
+                    "verdict": "unavailable", "replay_id": _active_replay_id(),
+                    "message": "practice report unavailable during a blind replay: the protocol's dates and the "
+                               "buy-and-hold benchmark lie after the replay clock"})
+        return out
+    days = max(0.0, (wall - started).total_seconds() / 86400.0)
     out["days_elapsed"] = round(days, 2)
     started_iso = started.astimezone(timezone.utc).isoformat()
+    cap_iso = cap.astimezone(timezone.utc).isoformat()
     starting_cash = float(settings.get("trading.starting_cash", 100_000.0))
     # ---- bot return over the window ------------------------------------------------------------------------
     # the practice book only (replay_id NULL): a replay's fresh book never counts towards the practice protocol
@@ -202,17 +239,17 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
     if latest is None:
         cur = await db.conn.execute(
             "SELECT equity FROM equity_curve WHERE account='bot' AND replay_id IS NULL AND ts<=? ORDER BY ts DESC LIMIT 1",
-            (now.astimezone(timezone.utc).isoformat(),))
+            (cap_iso,))
         row = await cur.fetchone()
         latest = float(row[0]) if row and row[0] else base
     if base > 0:
         out["bot_return_pct"] = round((latest / base - 1.0) * 100.0, 3)
-    # ---- buy-and-hold USO over the same window -------------------------------------------------------------
-    cur = await db.conn.execute("SELECT close FROM prices WHERE symbol='USO' AND ts>=? ORDER BY ts ASC LIMIT 1",
-                                (started_iso,))
+    # ---- buy-and-hold USO over the same window, real (non-simulated) prices only -----------------------------
+    cur = await db.conn.execute(f"SELECT close FROM prices WHERE symbol='USO' AND {_REAL_PRICE_SQL} AND ts>=? AND ts<=? "
+                                "ORDER BY ts ASC LIMIT 1", (started_iso, cap_iso))
     first = await cur.fetchone()
-    cur = await db.conn.execute("SELECT close FROM prices WHERE symbol='USO' AND ts<=? ORDER BY ts DESC LIMIT 1",
-                                (now.astimezone(timezone.utc).isoformat(),))
+    cur = await db.conn.execute(f"SELECT close FROM prices WHERE symbol='USO' AND {_REAL_PRICE_SQL} AND ts<=? "
+                                "ORDER BY ts DESC LIMIT 1", (cap_iso,))
     last = await cur.fetchone()
     if first and last and first[0]:
         out["buy_and_hold_uso_return_pct"] = round((float(last[0]) / float(first[0]) - 1.0) * 100.0, 3)
@@ -237,6 +274,8 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
         else:
             out["message"] = (f"running: {real_days} of {PRACTICE_REAL_DAYS_REQUIRED} real-data days; simulated days "
                               f"never count")
+    if resets:
+        out["message"] += f"; paper reset {len(resets)}x, protocol restarted at {resets[-1].get('ts')}"
     return out
 
 
@@ -403,14 +442,25 @@ class TradingBot:
             await self.stop()
         # Only the bot's own account is wiped; the founders' named paper accounts are left alone.
         await self.db.clear_trading(self.ACCOUNT)
-        await self.db.conn.execute("DELETE FROM kv WHERE key IN (?, ?)", (RISK_STATE_KEY, PRACTICE_STARTED_KEY))
+        # R6/R7: a reset wipes the bot's track record, so the WHOLE practice protocol restarts: the clock, the
+        # real-day counter and the last counted day go together (a verdict is never computed over a window shorter
+        # than the counted real days), and the reset itself is recorded so the report can show it.
+        started_before = await self.db.get_kv(PRACTICE_STARTED_KEY)
+        real_days_before = await self.db.get_kv(PRACTICE_REAL_DAYS_KEY)
+        resets = await _practice_resets(self.db)
+        resets.append({"ts": realnow().isoformat(), "started_at": started_before,
+                       "real_days": int(float(real_days_before or 0)) if str(real_days_before or "").strip() else 0})
+        await self.db.set_kv(PRACTICE_RESETS_KEY, json.dumps(resets))
+        await self.db.conn.execute("DELETE FROM kv WHERE key IN (?, ?, ?, ?)",
+                                   (RISK_STATE_KEY, PRACTICE_STARTED_KEY, PRACTICE_REAL_DAYS_KEY, PRACTICE_LAST_REAL_DAY_KEY))
         await self.db.conn.commit()
         if isinstance(self.broker, PaperBroker):
             await self.broker.reset(self.ACCOUNT)
             await self.broker.connect()
         self.risk = RiskManager(self.settings)
         self.last_signal = None
-        await self._log("warn", "paper account reset: orders, fills and equity history cleared")
+        await self._log("warn", f"paper account reset: orders, fills and equity history cleared; practice protocol "
+                                f"restarted (R6: clock and {resets[-1]['real_days']} real-data days cleared, reset #{len(resets)})")
         if was_running:
             await self.start()
         else:
@@ -648,9 +698,8 @@ class TradingBot:
             self._working[order.id] = order
         else:
             self._working.pop(order.id, None)
-        if self.broker.name == "paper" and await self.db.get_kv(PRACTICE_STARTED_KEY) is None:
-            await self.db.set_kv(PRACTICE_STARTED_KEY, utcnow().isoformat())
-            await self._log("info", "practice protocol clock started (R6): first paper trade of the bot")
+        # R6: a paper trade never starts the practice clock; only the scheduler's gated real-day counter does
+        # (first live AIS position + live, non-simulated price), so simulated or replayed trades cannot count.
         await self._save_risk_state()          # a fill moved cash/positions: persist peak + day baseline now
         await self._publish_portfolio()
         return order
@@ -932,4 +981,5 @@ async def reset_paper(db: Database) -> None:
 
 
 __all__ = ["TradingBot", "get_bot", "reset_paper", "make_broker", "build_briefing", "practice_report", "set_if_field",
-           "PRACTICE_STARTED_KEY", "PRACTICE_REAL_DAYS_KEY", "RISK_STATE_KEY"]
+           "PRACTICE_STARTED_KEY", "PRACTICE_REAL_DAYS_KEY", "PRACTICE_LAST_REAL_DAY_KEY", "PRACTICE_RESETS_KEY",
+           "RISK_STATE_KEY"]

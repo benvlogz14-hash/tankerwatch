@@ -1520,14 +1520,22 @@ class SimulatorConnector(Connector):
                                  prev.isoformat(timespec="minutes"), (prev - real).total_seconds() / 86400)
                 except ValueError:
                     pass
-            set_clock_offset(self.sim_time - realnow())
-            await self.emit_all_statics()
-            await self._persist_and_publish(self.snapshot(self.sim_time), [])   # full AIS sweep: every ship at t0
-            await self.emit_aircraft()
-            await self._set("live", f"{len(self.fleet)} tankers, {len(self.aircraft_fleet)} aircraft, x{self.speed_factor:g} time")
+            if self.owns_clock:
+                set_clock_offset(self.sim_time - realnow())
+                await self.emit_all_statics()
+                await self._persist_and_publish(self.snapshot(self.sim_time), [])   # full AIS sweep: every ship at t0
+                await self.emit_aircraft()
+                await self._set("live", f"{len(self.fleet)} tankers, {len(self.aircraft_fleet)} aircraft, x{self.speed_factor:g} time")
+            else:
+                # (Re)started while a replay owns the clock (BR-2): touching the offset or sweeping the fleet would
+                # jump every reader to the simulated present and write present-day rows into the blind window.
+                # Stand still until reclaim_clock().
+                log.warning("simulator: started while a replay owns the clock; standing still until it is handed back")
+                await self._set("live", f"{len(self.fleet)} tankers, paused: a replay owns the clock")
             await self._loop(db)
         finally:
-            set_clock_offset(None)
+            if self.owns_clock:
+                set_clock_offset(None)
 
     async def _loop(self, db: Database) -> None:
         last_air = last_price = last_clock = time.monotonic()

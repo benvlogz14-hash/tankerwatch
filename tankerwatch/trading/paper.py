@@ -47,9 +47,12 @@ that exists; ``on_replay_end(db, replay_id)`` is the module-level entry point fo
 Zero halt (R4)
 --------------
 If a *practice* book's equity reaches zero or its cash goes negative for any reason (bug, bad fill, legacy
-short position marked against it), the broker cancels every resting order, sets kv ``trading:halted = 'zero'``,
-publishes bus topic ``halt`` and refuses every new order in every book until a founder clears it
-(``POST /api/trading/reset_halt`` -> :meth:`clear_zero_halt`).  The same condition in a *replay* book halts the
+short position marked against it), the broker sets kv ``trading:halted = 'zero'``, cancels every resting order,
+**closes every long position of every practice book** (a market sell at the current mark, recorded as a filled
+``halt-…`` order with note ``zero halt (R4): flatten, position closed``; a legacy short cannot be bought back under R1/R2
+and a symbol without a mark is left and logged), publishes bus topic ``halt`` and refuses every new order in
+every book until a founder clears it (``POST /api/trading/reset_halt`` with ``{"confirm": "RESET"}`` ->
+:meth:`clear_zero_halt`).  The same condition in a *replay* book halts the
 **replay** (its resting orders are cancelled, ``halt`` is published with the ``replay_id`` and the session is
 stopped with reason ``zero``); the practice accounts and the kv flag are left alone.
 
@@ -64,6 +67,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -85,6 +89,19 @@ DEFAULT_ACCOUNTS: tuple[str, ...] = ("bot", "jeffrey", "donald")
 REPLAY_ENDED_NOTE = "replay ended"
 #: Order statuses that count as resting.
 RESTING_STATUSES: tuple[str, ...] = ("new", "submitted", "partial")
+
+#: Note on a limit order cancelled because its limit price is unusable (NULL in SQLite, NaN, inf, <= 0).
+BAD_LIMIT_NOTE = "cancelled: limit_price is not a positive finite number"
+
+
+def limit_of(order: Order) -> Optional[float]:
+    """``order.limit_price`` as a positive finite float, or ``None`` when it is missing, NULL, NaN, inf or <= 0."""
+    try:
+        lim = float(order.limit_price)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return lim if math.isfinite(lim) and lim > 0 else None
+
 
 #: Every PaperBroker alive in the process (the replay-end hook cancels resting replay orders in all of them).
 _instances: "weakref.WeakSet[PaperBroker]" = weakref.WeakSet()
@@ -300,8 +317,19 @@ class PaperBroker:
             rid = getattr(f, "replay_id", None) or getattr(o, "replay_id", None)
             self._apply_fill(self._book(account, rid), f)
         for o in orders.values():
-            if o.status in RESTING_STATUSES:
-                self._book(o.account, getattr(o, "replay_id", None)).pending[o.id] = o
+            if o.status not in RESTING_STATUSES:
+                continue
+            if o.type == "limit" and limit_of(o) is None:
+                # a resting limit whose price is NULL/NaN (a poison order from before validation) would make
+                # every mark() of its symbol raise; cancel it on the ledger instead of loading it (R3/R4 depend
+                # on mark() running every tick)
+                o.status = "cancelled"
+                o.note = (o.note + " | " if o.note else "") + BAD_LIMIT_NOTE
+                await self.db.upsert_order(o)
+                log.warning("paper order %s (%s %s %g %s) dropped at startup: %s", o.id, o.account, o.side,
+                            float(o.qty or 0), o.symbol, BAD_LIMIT_NOTE)
+                continue
+            self._book(o.account, getattr(o, "replay_id", None)).pending[o.id] = o
         self.zero_halted = (await self.db.get_kv(ZERO_HALT_KEY) or "") == ZERO_HALT_VALUE
         if self.zero_halted:
             self.zero_halt_detail = ZERO_HALT_MSG
@@ -367,7 +395,10 @@ class PaperBroker:
                 raise OrderRejected(f"no price for {sym} yet; a market order needs a current mark (R1 cash check)")
             fill_price = self._slipped(order, mark)
         else:
-            fill_price = float(order.limit_price)
+            lim = limit_of(order)
+            if lim is None:
+                raise OrderRejected(f"limit order needs a positive finite limit_price, got {order.limit_price!r}")
+            fill_price = lim
         ok, reason = self._rules(book, sym, order.side, float(order.qty), fill_price)
         if not ok:
             raise OrderRejected(reason)
@@ -522,9 +553,15 @@ class PaperBroker:
                         continue        # this bar was already visible when the order was decided
                     book.pending.pop(oid, None)
                     await self._fill(book, order, self._slipped(order, price), bar_ts=bar_ts)
-                elif self._crosses(order, price):
+                    continue
+                lim = limit_of(order)
+                if lim is None:
+                    # never abort the whole mark loop (R3 trim, R4 zero-halt, equity snapshots) over one bad order
+                    await self.cancel(oid, BAD_LIMIT_NOTE)
+                    continue
+                if self._crosses(order, price):
                     book.pending.pop(oid, None)
-                    await self._fill(book, order, float(order.limit_price), bar_ts=bar_ts)
+                    await self._fill(book, order, lim, bar_ts=bar_ts)
             if book.replay_id == rid:
                 # a replay book's snapshot is stamped with the replayed bar (== the clock, never ms past a hold);
                 # a practice book keeps the clock: backfilled history is published with stamps far in the past
@@ -566,7 +603,8 @@ class PaperBroker:
                 return
 
     async def trigger_zero_halt(self, detail: str) -> None:
-        """Enter the zero halt: kv flag, every resting order cancelled, ``halt`` published, orders refused."""
+        """Enter the zero halt (R4 "close everything, halt all trading"): kv flag, every resting order cancelled,
+        every long position of every practice book sold at the mark, ``halt`` published, orders refused."""
         self.zero_halted = True
         self.zero_halt_detail = f"{ZERO_HALT_MSG} [{detail}]"
         log.error("ZERO HALT (R4): %s", detail)
@@ -577,10 +615,49 @@ class PaperBroker:
         for book in list(self._books.values()):
             for oid in list(book.pending):
                 await self.cancel(oid)
+        closed = await self._flatten_practice_books()
         await bus.publish("halt", {"reason": ZERO_HALT_VALUE, "detail": detail, "ts": utcnow().isoformat(),
-                                   "accounts": sorted({b.account for b in self._books.values()})})
+                                   "accounts": sorted({b.account for b in self._books.values()}), "closed": closed})
         await bus.publish("log", {"ts": datetime.now(timezone.utc).isoformat(), "level": "error", "source": "paper",
-                                  "text": f"ZERO HALT (R4): {detail}; all trading stopped until reset_halt"})
+                                  "text": f"ZERO HALT (R4): {detail}; {len(closed)} position(s) closed; "
+                                          f"all trading stopped until reset_halt"})
+
+    async def _flatten_practice_books(self) -> list[dict[str, Any]]:
+        """R4 "close everything": sell every long position of every *practice* book at its current mark (one
+        tick of slippage, normal commission) and record each sale as a filled ``halt-…`` market order so the
+        ledger shows why the position disappeared. Returns one ``{account, symbol, qty, price}`` per sale.
+        A short left by a legacy row cannot be bought back (R1/R2 refuse it) and a symbol without a mark cannot
+        be priced: both are logged and left for the founders; the halt itself holds regardless."""
+        marks = self._marks_for(None)
+        closed: list[dict[str, Any]] = []
+        for book in list(self._books_in(None)):
+            for sym, pos in list(book.positions.items()):
+                qty = float(pos.qty)
+                if qty <= 0:
+                    if qty < 0:
+                        log.error("ZERO HALT (R4): account '%s' is short %g %s; cannot be bought back (R1/R2), left open",
+                                  book.account, -qty, sym)
+                    continue
+                mark = marks.get(sym)
+                if mark is None:
+                    mark = await self._mark_from_db(sym, marks)
+                if mark is None or mark <= 0:
+                    log.error("ZERO HALT (R4): no mark for %s; %g held by '%s' left open", sym, qty, book.account)
+                    continue
+                order = Order(id=new_order_id("halt"), ts=utcnow(), symbol=sym, side="sell", qty=qty, type="market",
+                              status="submitted", broker=self.name, account=book.account,
+                              note="zero halt (R4): flatten, position closed")
+                price = self._slipped(order, mark)
+                try:
+                    await self.db.upsert_order(order)
+                    await self._fill(book, order, price)
+                except Exception as e:  # noqa: BLE001
+                    log.error("ZERO HALT (R4): could not close %g %s of '%s': %s", qty, sym, book.account, e)
+                    continue
+                if order.status == "filled":
+                    closed.append({"account": book.account, "symbol": sym, "qty": qty, "price": price})
+                    log.error("ZERO HALT (R4): closed %g %s of '%s' at %.4f", qty, sym, book.account, price)
+        return closed
 
     async def halt_replay(self, replay_id: str, detail: str) -> None:
         """R4 inside a replay book: cancel that replay's resting orders, publish ``halt`` with the ``replay_id``
@@ -621,7 +698,8 @@ class PaperBroker:
             log.warning("could not stop replay %s after the zero halt: %s", replay_id, e)
 
     async def clear_zero_halt(self) -> None:
-        """Founder action (``POST /api/trading/reset_halt``): clear the flag; books are left as they are."""
+        """Founder action (``POST /api/trading/reset_halt`` with ``{"confirm": "RESET"}``): clear the flag; books
+        are left as the halt left them (positions already closed, cash as it stands)."""
         self.zero_halted = False
         self.zero_halt_detail = ""
         await self.db.set_kv(ZERO_HALT_KEY, "")
@@ -720,7 +798,9 @@ class PaperBroker:
     # ------------------------------------------------------------------ internals
     @staticmethod
     def _crosses(order: Order, mark: float) -> bool:
-        lim = float(order.limit_price)  # type: ignore[arg-type]
+        lim = limit_of(order)
+        if lim is None:
+            return False                # a limit order without a usable limit never fills (see BAD_LIMIT_NOTE)
         return mark <= lim if order.side == "buy" else mark >= lim
 
     @staticmethod

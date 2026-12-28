@@ -51,3 +51,12 @@ def test_never_borrow_and_never_below_zero():
     assert "only closes" in why("CL=F", "sell", 2, oil, 71.4)
     assert "No borrowing" in why("USO", "buy", 1, [], 73, 0)
     assert "Waiting" in why("USO", "buy", 1, [], None)
+
+
+def test_reset_halt_button_confirms_and_sends_the_acknowledgement():
+    """R4: the zero halt is cleared from the Paper Desk by a founder through a confirm dialog, and the request
+    carries the acknowledgement the server insists on; the button exists only while an account is zero-halted."""
+    src = JS.read_text(encoding="utf-8")
+    assert "'/api/trading/reset_halt'" in src and "{confirm: 'RESET'" in src
+    assert "window.TW.confirm('Reset zero halt'" in src
+    assert "zero_halted" in src and "s.resetHalt.hidden = !zero" in src

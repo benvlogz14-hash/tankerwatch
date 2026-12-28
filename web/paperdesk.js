@@ -106,6 +106,7 @@
     s.position = h('div');
     s.bot = h('button', {type: 'button', onclick: toggleBot});
     s.botText = h('span', {class: 'muted'});
+    s.resetHalt = h('button', {type: 'button', hidden: true, onclick: resetHalt}, 'Reset zero halt');
     s.fillRows = h('tbody');
     el.replaceChildren(h('section', {class: 'tw-pd', 'aria-label': 'Paper Desk'},
       h('div', {class: 'tw-pd-row'}, h('span', {class: 'tw-pd-tag'}, 'PRACTICE MONEY'), h('span', {class: 'muted'}, 'No order from this card can reach a real broker.')),
@@ -113,7 +114,7 @@
       h('div', {class: 'tw-pd-row'}, h('label', {}, 'Instrument', s.symbol), h('label', {}, 'Quantity', s.qty), s.buy, s.sell),
       s.preview, s.msg, s.position,
       h('div', {class: 'tw-pd-x'}, h('table', {}, h('thead', {}, h('tr', {}, ['Time (UTC)', 'Trade', 'Price', 'Fee'].map((t, i) => h('th', {class: i > 1 ? 'num' : null}, t)))), s.fillRows)),
-      h('div', {class: 'tw-pd-row'}, s.bot, s.botText)));
+      h('div', {class: 'tw-pd-row'}, s.bot, s.resetHalt, s.botText)));
 
     const say = (text, bad) => { s.msg.textContent = text; s.msg.classList.toggle('bad', !!bad); };
     const held = () => { const p = rows(s.portfolio, 'positions').find(x => x.symbol === s.symbol.value); return p ? p.qty : 0; };
@@ -147,6 +148,8 @@
       s.bot.disabled = s.busy || !b || !isPaper(b);
       s.bot.textContent = b && b.bot_running ? 'Stop bot' : 'Start bot';
       s.botText.textContent = !b ? '' : b.halted ? `Bot halted: ${b.halt_reason || 'risk limit reached'}` : `Bot is ${b.bot_running ? 'running' : 'stopped'}.${s.botNote ? ` Last decision: ${s.botNote}` : ''}`;
+      const zero = !!(b && b.zero_halted) || !!(p && p.zero_halted);  // R4: only a founder clears it, from here, after confirming
+      s.resetHalt.hidden = !zero; s.resetHalt.disabled = s.busy || !zero;
     }
 
     async function load() {
@@ -186,6 +189,17 @@
       if (s.busy || !isPaper(s.botState)) return;
       s.busy = true; draw();
       try { await call(`/api/trading/bot/${s.botState.bot_running ? 'stop' : 'start'}`, {}); say(''); } catch (e) { say(`The bot did not change. ${e.message}`, true); }
+      s.busy = false;
+      await load();
+    }
+    async function resetHalt() {  // R4 founder reset: confirm dialog, then the acknowledgement the server insists on
+      if (s.busy) return;
+      const ask = window.TW && window.TW.confirm ? window.TW.confirm('Reset zero halt', 'Every account hit the R4 stop (equity at zero or cash below zero): positions were closed and every order is refused. Clear the halt? The accounts stay as they are and the bot stays stopped until you start it again. Only a founder should do this, after understanding why it happened.', 'Reset', 'warning')
+        : Promise.resolve(window.confirm('Clear the R4 zero halt? Positions were already closed; the bot stays stopped.'));
+      if (!(await ask)) return;
+      s.busy = true; say('Resetting…'); draw();
+      try { await call('/api/trading/reset_halt', {confirm: 'RESET', note: 'Paper Desk reset button'}); say('Zero halt cleared. Start the bot again when you are ready.'); }
+      catch (e) { say(`The halt was not cleared. ${e.message}`, true); }
       s.busy = false;
       await load();
     }

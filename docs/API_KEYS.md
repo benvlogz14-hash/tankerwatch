@@ -65,7 +65,8 @@ export TW_KEYS__AISSTREAM=...         (bash)
 ```
 
 Environment variables override `config.yaml`. Useful if two people share one machine or you
-run headless on a server.
+run headless on a server. A `TW_KEYS__*` value is used exactly as typed (no type coercion), so a
+digit-only key keeps its leading zeros.
 
 ## Security notes
 

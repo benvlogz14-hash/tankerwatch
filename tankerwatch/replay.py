@@ -357,6 +357,12 @@ class ReplaySession:
         if self.status == "running":
             return self
         await self.prepare()
+        # prepare() yielded to the event loop (DB reads): another session may have taken the clock meanwhile.
+        # One clock, one session: a second running replay would re-assert its own clock every tick and a trader
+        # in the first would read the other replay's (later) data (founders audit BR-1).
+        other = active()
+        if other is not None and other is not self:
+            raise ReplayRefused(f"replay {other.id} is already running; stop it first")
         self._prior_offset = clock_offset()
         sim = self.simulator
         if sim is not None:
@@ -778,8 +784,10 @@ class ReplaySession:
             "started_real": self.started_real.isoformat() if self.started_real else None,
             "finished_real": self.finished_real.isoformat() if self.finished_real else None,
             "error": self.error or None,
+            # ``history.latest`` is the newest stored bar, i.e. the present: hidden while the replay runs so the
+            # status never tells the trader how far the history (their future) extends (BR-6).
             "history": {"earliest": self.earliest.isoformat() if self.earliest else None,
-                        "latest": self.latest.isoformat() if self.latest else None},
+                        "latest": self.latest.isoformat() if self.latest and not self.running else None},
         }
 
     async def _write_kv(self) -> None:
@@ -976,6 +984,9 @@ class ReplaySession:
 # ---------------------------------------------------------------------- module-level registry
 _active: Optional[ReplaySession] = None
 _sessions: dict[str, ReplaySession] = {}
+#: The session :func:`start_replay` is starting right now (set before its first ``await``, cleared when it is
+#: registered or fails), so concurrent starts are refused while the first one is still preparing (BR-1).
+_starting: Optional[ReplaySession] = None
 
 
 def current_id() -> str | None:
@@ -1002,6 +1013,14 @@ def last() -> Optional[ReplaySession]:
                default=None)
 
 
+def running_sessions() -> list[ReplaySession]:
+    """Every session this process knows about whose status is ``running`` (normally at most one)."""
+    out = [s for s in _sessions.values() if s.status == "running"]
+    if _active is not None and _active.status == "running" and _active not in out:
+        out.append(_active)
+    return out
+
+
 def _retire(session: ReplaySession) -> None:
     global _active
     if _active is session:
@@ -1020,14 +1039,23 @@ async def start_replay(db: Any, start: Any, end: Any = None, speed: Any = None,
                        symbols: Optional[Iterable[str]] = None, *, simulator: Any = None, bus: Any = None,
                        **kwargs: Any) -> ReplaySession:
     """Create and start a session after the guards (409 live / 409 busy / 422 uncovered)."""
-    global _active
+    global _active, _starting
     if live_trading_enabled():
         raise ReplayRefused("replay refused: trading.live_enabled is true (replay is paper-only, by rule)")
-    if active() is not None:
-        raise ReplayRefused(f"replay {_active.id} is already running; stop it first")  # type: ignore[union-attr]
+    busy = active() or _starting
+    if busy is not None:
+        raise ReplayRefused(f"replay {busy.id} is already running; stop it first")
+    # The guard above and this assignment run with no ``await`` between them, so on the single event loop a
+    # second POST /api/sim/replay arriving while this one prepares (DB reads) is refused instead of starting a
+    # second clock owner (founders audit BR-1).
     session = ReplaySession(db, start, end, speed, symbols, bus=bus, simulator=simulator, **kwargs)
-    await session.start_session()          # registers itself as active before its first publish
-    _register_active(session)
+    _starting = session
+    try:
+        await session.start_session()          # registers itself as active before its first publish
+        _register_active(session)
+    finally:
+        if _starting is session:
+            _starting = None
     if len(_sessions) > _KEEP_SESSIONS:
         for sid in sorted(_sessions, key=lambda k: _sessions[k].started_real or datetime.min.replace(tzinfo=timezone.utc))[:-_KEEP_SESSIONS]:
             if _sessions[sid] is not _active:
@@ -1036,12 +1064,15 @@ async def start_replay(db: Any, start: Any, end: Any = None, speed: Any = None,
 
 
 async def stop_active(reason: str = "stopped") -> bool:
-    """Stop the running session if any; returns True when one was stopped."""
-    s = active()
-    if s is None:
-        return False
-    await s.stop(reason)
-    return True
+    """Stop every running session (normally one); returns True when at least one was stopped.
+
+    A session that is running but not ``_active`` must never survive a stop: it would keep re-asserting its
+    clock with nothing able to reach it (BR-1)."""
+    stopped = False
+    for s in running_sessions():
+        await s.stop(reason)
+        stopped = True
+    return stopped
 
 
 async def load_from_kv(db: Any, replay_id: str, *, bus: Any = None) -> Optional[ReplaySession]:
@@ -1077,6 +1108,6 @@ async def load_from_kv(db: Any, replay_id: str, *, bus: Any = None) -> Optional[
 
 
 __all__ = ["ReplaySession", "ReplayError", "ReplayRefused", "ReplayUncovered", "start_replay", "stop_active",
-           "current_id", "active", "get", "last", "load_from_kv", "parse_when", "clamp_speed", "max_drawdown_pct",
+           "running_sessions", "current_id", "active", "get", "last", "load_from_kv", "parse_when", "clamp_speed", "max_drawdown_pct",
            "register_end_hook", "mark_replayed", "is_replayed", "end_of_day", "DEFAULT_SYMBOLS", "KV_KEY",
            "MIN_SPEED", "MAX_SPEED", "STEP_SPEED", "RESTING_STATUSES", "REPLAY_ENDED_NOTE", "REPLAYED_ATTR"]

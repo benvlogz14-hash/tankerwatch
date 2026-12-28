@@ -55,6 +55,20 @@ def _simulator(request: Request) -> Any:
     return (getattr(sched, "connectors", None) or {}).get("simulator")
 
 
+def _in_process_client(request: Request) -> Any:
+    """An ``httpx.AsyncClient`` that calls this very app in-process (ASGI transport, no socket), so the leak
+    check probes the HTTP routes the screens read (``leakcheck.HTTP_ROUTES``), not only the DB reads. Without
+    one the API report never exercised a single route and said "no leak" while routes leaked (BR-6). ``None``
+    when httpx is missing; the report then says which routes were skipped."""
+    try:
+        import httpx
+    except ImportError:  # pragma: no cover - httpx ships with fastapi's test extras, not necessarily the app
+        return None
+    host = request.headers.get("host") or "127.0.0.1"
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=request.app), base_url=f"http://{host}",
+                             headers={"host": host}, timeout=30.0)
+
+
 def _raise(e: replay.ReplayError) -> None:
     detail: Any = str(e)
     if isinstance(e, replay.ReplayUncovered) and (e.earliest or e.latest):
@@ -102,10 +116,17 @@ async def status(request: Request) -> dict[str, Any]:
 
 @router.post("/api/sim/replay/stop")
 async def stop_running(request: Request) -> dict[str, Any]:
+    """Stop the running session. Every session whose status is ``running`` is stopped, not only the registered
+    one, so no replay can survive a stop and keep driving the clock (founders audit BR-1)."""
     s = replay.active()
-    if s is None:
+    if s is None and not replay.running_sessions():
         raise HTTPException(404, "no replay is running")
-    return await s.stop("stopped by user")
+    result = await s.stop("stopped by user") if s is not None else None
+    for other in replay.running_sessions():
+        out = await other.stop("stopped by user")
+        if result is None:
+            result = out
+    return result  # type: ignore[return-value]
 
 
 @router.get("/api/sim/replay/{replay_id}")
@@ -152,7 +173,12 @@ async def leakcheck(request: Request, replay_id: str) -> dict[str, Any]:
     """
     s = await _session_or_404(request, replay_id)
     from . import leakcheck as _leakcheck
-    report = await _leakcheck.run(await _db(request), s.clock, symbols=s.symbols)
+    client = _in_process_client(request)
+    try:
+        report = await _leakcheck.run(await _db(request), s.clock, symbols=s.symbols, app_client=client)
+    finally:
+        if client is not None:
+            await client.aclose()
     report["replay_id"] = s.id
     report["replay_status"] = s.status
     return report
