@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 3 \u2014 integration + adversarial review",
+ "phase": "Phase 4 \u2014 first build on main; Donald's screens merging",
  "agents": "6",
  "tasks": [
   {
@@ -125,6 +125,44 @@
     {
      "file": "ui-maplibs.jpg",
      "caption": "Map/chart library agent's check: 3,000 synthetic vessels on the vector world map + retro charts"
+    }
+   ]
+  },
+  {
+   "time": "00:42",
+   "text": "FIRST BUILD PUSHED to main (478e237): 61 files, 189 tests green, headless boot in simulation verified (60-day backfill in 9 s, composite signal computed, every SPEC endpoint 200). Integration fixes: process-wide simulated clock, backfill writes cargo + region stats, scheduler cadence in simulated hours, trading minimum-lot rule, typed env overrides, price source interval tags. Real screenshots of all eight screens running on simulated data below. Donald's Markets/Compare/Tracker/Paper Desk PRs reviewed (11 confirmed defects, all fixed on his side, 47 tests) and now rebasing; my glue commit (router includes, script tags, dashboard card slot, paper-only rule, named paper accounts) is next. Founders' decisions logged: paper trading only, one $100k practice account each, 75% cap on practice money, 25% hard cap + live lock still to build.",
+   "shots": [
+    {
+     "file": "dashboard.jpg",
+     "caption": "Dashboard: KPI tiles, world fleet map, signal gauge, live log"
+    },
+    {
+     "file": "map.jpg",
+     "caption": "Map: full-world Leaflet view, laden=red ballast=teal"
+    },
+    {
+     "file": "fleet.jpg",
+     "caption": "Fleet: per-region table with laden barrels and speeds"
+    },
+    {
+     "file": "cargo.jpg",
+     "caption": "Cargo: draught-based cargo estimates per vessel"
+    },
+    {
+     "file": "signals.jpg",
+     "caption": "Signals: composite supply signal and backtest"
+    },
+    {
+     "file": "trading.jpg",
+     "caption": "Trading: paper account, positions, fills, equity curve"
+    },
+    {
+     "file": "connectors.jpg",
+     "caption": "Connectors: feed status, cost estimates, start/stop"
+    },
+    {
+     "file": "settings.jpg",
+     "caption": "Settings: API keys page, masked, saved to config.yaml"
     }
    ]
   }
