@@ -123,6 +123,39 @@
       big.slice(0, MAX_ITEMS).map(([k, x]) => [h('h4', {}, label(k)), view(x, k, depth + 1)]).flat());
   }
 
+  /* The shape tankerwatch.research writes (version 1), in plain words. */
+  const SET = {weights_profile: 'Signal mix', lookback_days: 'Days looked back', entry_threshold: 'Buy above score', exit_threshold: 'Sell below score', hold_min_days: 'Shortest hold (days)', max_gross_pct: 'Most of account used', sizing: 'Trade size'};
+  const setName = k => SET[k] || label(k);
+  const setVal = (k, v) => k === 'max_gross_pct' && num(v) != null ? `${Math.round(num(v) * 100)}%` : String(v).replace(/_/g, ' ');
+  const settings = p => Object.entries(obj(p)).filter(([k, v]) => typeof v !== 'object').map(([k, v]) => `${setName(k)}: ${setVal(k, v)}`).join(', ');
+  const KIND = {sim: 'Made-up prices', stress: 'Made-up prices with a shock', bootstrap: 'Reshuffled real prices'};
+  const box = (title, ...kids) => h('div', {class: 'box'}, h('h3', {}, title), kids.flat(3));
+  const grid = (heads, rows) => h('div', {style: 'overflow-x:auto'}, h('table', {}, h('thead', {}, h('tr', {}, heads.map((t, i) => h('th', {class: i && t !== 'Values tried' ? 'n' : null, scope: 'col'}, t)))),
+    h('tbody', {}, rows.map(r => h('tr', {}, r.map((t, i) => h('td', {class: i && typeof t === 'string' ? 'n' : null}, t)))))));
+  function engineView(k) {
+    const o = obj(k.overall), c = obj(k.counts), f = obj(k.failures), seeds = num(c.sim_seeds), kinds = Object.entries(obj(obj(k.scenarios).by_kind));
+    const pts = Array.isArray(obj(k.robust_regions).points) ? k.robust_regions.points : [], sens = Object.entries(obj(obj(k.sensitivity).by_param));
+    const list = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string');
+    const early = (seeds != null && seeds < 3) || !c.by_kind || !c.by_kind.bootstrap;
+    return [
+      box('In short', h('p', {}, `The typical run ended ${pct(num(o.median_vs_benchmark), true)} against just holding USO, and ${pct(num(o.share_beating_benchmark))} of ${plain(num(o.n) || 0)} runs beat holding. The typical worst drop was ${pct(num(o.median_max_drawdown))}.`),
+        early ? h('p', {}, h('b', {}, 'Too early to trust. '), [seeds != null && seeds < 3 ? `Only ${seeds} different made-up fleet${seeds === 1 ? '' : 's'} tried so far.` : '', !obj(c.by_kind).bootstrap ? 'Nothing has been tested on real prices yet.' : ''].filter(Boolean).join(' ')) : null,
+        kinds.length ? grid(['Prices', 'Runs', 'Against holding USO', 'Runs that beat it', 'Worst drop'], kinds.map(([n, v]) => [KIND[n] || label(n), plain(num(v.n) || 0), pct(num(v.median_vs_benchmark), true), pct(num(v.share_beating_benchmark)), pct(num(v.median_max_drawdown))])) : null),
+      h('div', {class: 'learn'},
+        box('Settings that held up', pts.length ? pts.slice(0, 5).map(p => h('div', {style: 'margin-bottom:10px'}, h('p', {}, settings(p.params)),
+          h('p', {class: 'muted'}, `Against holding USO: typical ${pct(num(p.median_vs_benchmark), true)}, worst ${pct(num(p.min_vs_benchmark), true)}, over ${plain(num(p.n_scenarios) || 0)} scenarios.`))) : h('p', {class: 'muted'}, 'No settings have held up across runs yet.'),
+          pts.length ? h('p', {}, 'These were chosen from the same runs that score them, so the numbers are flattering.') : null),
+        box('What failed', h('ul', {}, h('li', {}, num(f.rule_violation_runs) ? `${plain(f.rule_violation_runs)} runs broke a trading rule.` : 'No run broke a trading rule.'),
+          list(f.losing_kinds).map(n => h('li', {}, `${KIND[n] || label(n)}: the typical run lost to just holding USO.`)),
+          (Array.isArray(f.worst_runs) ? f.worst_runs : []).slice(0, 3).map(r => h('li', {}, `${pct(num(obj(r).vs_benchmark), true)} against holding USO with ${settings(obj(r).params)}.`)),
+          list(obj(k.last_sweep).notes).map(t => h('li', {}, `Last sweep: ${t}`))))),
+      sens.length ? box('How much each setting matters', h('p', {class: 'muted'}, 'Typical result against holding USO for each value tried. A big gap means the choice matters, or that luck does.'),
+        grid(['Setting', 'Gap', 'Values tried'], sens.sort((a, b) => (num(b[1].spread) || 0) - (num(a[1].spread) || 0)).map(([n, v]) => [setName(n), pct(num(v.spread)),
+          h('span', {}, (Array.isArray(v.rows) ? v.rows : []).map(r => `${setVal(n, r.value)}: ${pct(num(r.median_vs_benchmark), true)}`).join(',  '))]))) : null,
+      list(k.open_questions).length ? box('Open questions', h('ul', {}, list(k.open_questions).map(t => h('li', {}, t)))) : null
+    ];
+  }
+
   function renderKnowledge(s, d) {
     const k = isObj(d.knowledge) ? d.knowledge : isEmpty(d.knowledge) ? {} : {notes: d.knowledge};
     const used = new Set();
@@ -133,7 +166,10 @@
     s.writtenNote.textContent = count ? `Findings written, from ${plain(k[count])} runs` : 'Findings written';
     const out = [];
     if (d.knowledge_error) out.push(h('div', {class: 'err'}, d.knowledge_error));
-    if (has) {
+    if (has && k.version === 1 && isObj(k.overall)) {
+      s.writtenNote.textContent = `Findings written, from ${plain(num(obj(k.counts).runs) || 0)} runs`;
+      out.push(...engineView(k).filter(Boolean));
+    } else if (has) {
       const boxes = SECTIONS.map(sec => {
         const key = pick(k, sec.keys) || sec.keys.find(x => x in k);
         if (key) used.add(key);
@@ -160,7 +196,7 @@
       for (const k of ['price_kind', 'price_source', 'price_data', 'prices', 'data_kind', 'data_source', 'source', 'kind', 'scenario_set', 'scenario_kind', 'scenario', 'data_window', 'name']) {
         if (typeof o[k] !== 'string') continue;
         if (/bootstrap|resampl|shuffl/i.test(o[k])) return 'shuffled';
-        if (/simul|synth|made|fake|invent|seeded|(^|[^a-z])sim([^a-z]|$)/i.test(o[k])) return 'made';
+        if (/^stress|simul|synth|made|fake|invent|seeded|(^|[^a-z])sim([^a-z]|$)/i.test(o[k])) return 'made';
         if (/(^|[^a-z])(real|actual)([^a-z]|$)|histor|yahoo/i.test(o[k])) return 'real';
       }
     }
@@ -184,7 +220,9 @@
     if (vs == null && ret != null && hold != null) vs = ret - hold;
     const ts = ['ts', 'finished_at', 'run_at', 'created_at', 'time', 'timestamp'].map(k => r[k]).find(v => !isEmpty(v));
     const p = isObj(r.params) ? r.params : isObj(r.parameters) ? r.parameters : null;
-    const params = p ? flat(p, '', new Map(), 0) : new Map(isEmpty(r.params) ? [] : [['params', inline(r.params)]]);
+    const shown = p && 'weights_profile' in p ? {...p, weights: null} : p;      // the profile's name stands for its weights
+    if (shown !== p) delete shown.weights;
+    const params = p ? flat(shown, '', new Map(), 0) : new Map(isEmpty(r.params) ? [] : [['params', inline(r.params)]]);
     const seed = r.seed ?? (p ? p.seed : null);
     return {kind: kindOf(r), ret, dd, vs, sharpe: firstNum(m, ['sharpe', 'sharpe_ratio']), seed: isEmpty(seed) ? null : typeof seed === 'object' ? inline(seed) : String(seed), params, stated: !!p, when: when(ts)};
   }

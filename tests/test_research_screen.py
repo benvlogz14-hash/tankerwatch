@@ -166,3 +166,20 @@ def test_sweep_controls(monkeypatch):
     assert c.post("/api/research/sweep", json={**body, "runs": 0}).status_code == 422
     assert c.post("/api/research/pause", json={"paused": True}).json() == {"paused": True}
     assert c.post("/api/research/stop").json() == {"running": False} and c.get("/api/research/status").json() == {"running": True}
+
+
+def test_reads_what_the_engine_really_writes(box):
+    """The Findings page relies on these names; this fails if the engine's files change shape."""
+    c, folder = box
+    pytest.importorskip("tankerwatch.research")
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, "-m", "tankerwatch.research", "--data-dir", str(folder.parent), "sweep", "--runs", "4", "--jobs", "1"],
+                   check=True, capture_output=True, timeout=120, cwd=Path(__file__).resolve().parent.parent)
+    k = c.get("/api/research/summary").json()["knowledge"]
+    assert k["version"] == 1 and k["counts"]["runs"] == 4 and isinstance(k["open_questions"], list)
+    assert {"n", "median_vs_benchmark", "share_beating_benchmark", "median_max_drawdown"} <= set(k["overall"])
+    assert {"points"} <= set(k["robust_regions"]) and {"rule_violation_runs", "losing_kinds", "worst_runs"} <= set(k["failures"])
+    assert all({"spread", "rows"} <= set(v) for v in k["sensitivity"]["by_param"].values()) and k["scenarios"]["by_kind"]
+    run = c.get("/api/research/runs").json()["runs"][0]
+    assert run["scenario"]["kind"] in ("sim", "stress", "bootstrap") and {"total_return", "max_drawdown", "sharpe", "vs_benchmark"} <= set(run["metrics"])

@@ -50,7 +50,7 @@
   const num = v => v === null || v === '' || typeof v === 'boolean' || !Number.isFinite(+v) ? null : +v;
   const first = (o, keys) => { for (const k of keys) { const v = num(o[k] ?? null); if (v != null) return v; } return null; };
   const pct = (v, sign) => v == null ? 'n/a' : `${sign && v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`.replace(/^-0\.0%$/, '0.0%');
-  const words = o => Object.entries(obj(o)).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v !== null && typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
+  const words = o => Object.entries(obj(o)).filter(([k]) => k !== 'weights' || !obj(o).weights_profile).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v !== null && typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
   const ms = v => typeof v === 'number' ? (v < 1e11 ? v * 1000 : v) : Date.parse(v);
   const stamp = t => Number.isFinite(t) ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'n/a';
   const span = s => s == null ? 'n/a' : s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
@@ -142,7 +142,7 @@
     const dd = first(m, ['max_drawdown', 'drawdown', 'max_dd']);
     const flight = (S && Array.isArray(S.job.current) ? S.job.current : []).find(c => String(c.run_id) === id);
     runs.delete(id);      // re-added at the end: insertion order is age
-    runs.set(id, {id, scenario: typeof r.scenario === 'string' ? r.scenario : '', params: r.params || (flight && flight.params), ret, dd: dd == null ? null : Math.abs(dd), sharpe: first(m, ['sharpe']),
+    runs.set(id, {id, scenario: typeof r.scenario === 'string' ? r.scenario : String(obj(r.scenario).kind || ''), params: r.params || (flight && flight.params), ret, dd: dd == null ? null : Math.abs(dd), sharpe: first(m, ['sharpe']),
       vs: vs ?? (ret != null && bench != null ? ret - bench : null), curve: curve(r.equity), hold: curve(r.benchmark)});
     if (runs.size > 5000) runs.delete(runs.keys().next().value);
     return runs.get(id);
