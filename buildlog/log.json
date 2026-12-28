@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 10 — founders' rules audit swarm running; PR 23 merged (test flakiness and hang fixed)",
+ "phase": "Phase 10 — audit merged (17 of 17 fixed); demo swarm finishing; 606 tests",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,22 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "22:50",
+   "text": "The founders' rules audit is merged. Seven adversarial finders raised 32 claims; skeptical verifiers confirmed 17; every one is now fixed with a test, and a final verifier re-ran each repro on a live app. The worst: a malformed dashboard order could rest forever and switch off the risk machinery after a restart; the tradable list could be widened to leveraged funds by config; the zero-halt reset asked for no founder confirmation and did not close positions; the practice clock could start on simulated data and keep counting during a replay; and six ways a blind replay could see past its clock (a second replay started at the same instant, restarting the simulator, the practice report, the log stream, a five-minute grace on bars, and the in-app leak check skipping its HTTP probes). Fifteen attacks the code withstood are listed too, among them the Terminal never trading and news tags never reaching the signal. Two strict readings are flagged for Ryan and Ben to confirm."
+  },
+  {
+   "time": "21:25",
+   "text": "Jeffrey traded his own account for the first time, blind, under the same protocol Donald follows: twenty-five stops from 2 to 27 November on a seed the shell drew and he did not read. The briefing was not ready for the first six days, so the rules kept him in cash through a 12% slide; he bought in two steps when the composite turned long, sold half when a one-day jump in barrels at sea knocked the score down at the high, and sold the rest when the score fell under the line he had written the day before. Jeffrey +7.95% with a worst drop of 1.00% over four trades, the bot +4.18%, holding USO +1.61% with a 7.80% drop. Zero leaks at three stops, every note before its step, passed on conduct by a separate verifier. His own lessons: most of the gap was luck in fill timing and a 2.4% fall on the last day after he was already in cash, and one simulated window says nothing about an edge. The run also found two bugs in the app, fixed with tests: the step lock only accepted Donald's notes, and a finished replay's fills could not be read from the API."
+  },
+  {
+   "time": "20:25",
+   "text": "Rehearsal 2 is done and reproduced. Donald fixed his plan before the run and did not look at the seed: twenty days from 30 November to 19 December on a new made-up world. The market rose and his rule sat most of it out: Donald −0.23% with a worst drop of 3.15% over two trades, the bot +1.11% over fifteen, holding USO +4.50% with a 6.58% drop. Zero leaks at nineteen stops, every day noted before it moved. He lost to both, and his write-up says so in its first line. He also caught a scoring bug: the app valued named accounts at the day before's price at each stop, so it understated the worst drop (2.50% shown, 3.15% real); his one-line fix with a test is approved. Jeffrey re-ran the seed and matched every figure to the cent. Jeffrey's own first rehearsal on his own account is running now."
+  },
+  {
+   "time": "19:40",
+   "text": "Update for Ryan. Two swarms are running at once. The founders' rules audit has two of its seven finders back: nine claims between them, twenty attacks the code withstood, and the skeptical verifiers are now trying to knock the claims down before anything gets fixed. The demo swarm has a fresh clone of main and is installing it from the docs alone, clicking every screen and menu in a browser, running the whole story (paper trades, replay training, a research sweep, saving a fake key and checking it is masked everywhere), and will write a ten-minute demo script Ryan can read aloud, every step checked in the running app. Donald started rehearsal 2 at 18:56 UTC: replay clock 30 November to 19 December, a seed he chose and will not tell me, twenty trading days blind. He turned down my suggestion of a rising window because knowing it rises would give the answer away. He is right. When both swarms land their fixes go into main with the tests, and the demo script link goes in this log."
+  },
   {
    "time": "19:10",
    "text": "Back at Ryan's word, with a hard stop at five Eastern. Donald found that three tests on main failed depending on the time of day and that a failed test could hang the whole run; his fix (tests only, the app unchanged) is merged. A swarm is now auditing the program against every binding founders' rule: never borrow, cash oil funds only, the 100% ceiling with auto-trim, never negative with a full stop at zero, a fresh briefing before every trade for every account, the practice clock starting only on real data, real money off until the lock phrase, no keys anywhere in a public repo, nothing later than the clock leaking during a blind replay, and news tags never touching the signal. Seven finders, a skeptical verifier per finder, a fixer per confirmed problem, and a final verifier that re-runs every repro."
@@ -344,11 +360,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "audit swarm running; merging its fixes when the final verifier passes"
+   "what": "waiting on the demo swarm's verifier, then merging it"
   },
   {
    "who": "Donald",
-   "what": "asked for rehearsal 2 on a rising window, his call"
+   "what": "reading the audit"
   }
  ]
 }

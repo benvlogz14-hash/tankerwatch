@@ -28,7 +28,7 @@ from tankerwatch.db import Database  # noqa: E402
 from tankerwatch.models import (CargoEstimate, Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
                                 set_clock_offset, utcnow)
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
-from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, new_order_id  # noqa: E402
+from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, commission_for, new_order_id  # noqa: E402
 from tankerwatch.trading.paper import PaperBroker  # noqa: E402
 from tankerwatch.trading.risk import ZERO_HALT_KEY, RiskManager, check_rules, clamp_pct  # noqa: E402
 
@@ -285,6 +285,62 @@ def test_r4_zero_equity_halts_everything_until_reset(tmp_path, ready_briefing):
     asyncio.run(go())
 
 
+def test_r4_zero_halt_closes_every_long_position(tmp_path):
+    """R4 says "close everything, halt all trading": when one practice book trips the halt, every long position of
+    every practice book is sold at the mark and recorded as a filled ``halt-…`` order (note carries ``flatten``);
+    a legacy short cannot be bought back (R1/R2) and stays, logged; a symbol without a mark stays, logged."""
+    async def go():
+        db = await Database(tmp_path / "r4close.sqlite").connect()
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 50.0)
+        await pb.mark("BNO", 30.0)
+        d = await pb.submit(order(qty=100, account="donald"))                    # donald: 100 USO
+        j = await pb.submit(order(symbol="BNO", qty=10, account="jeffrey"))      # jeffrey: 10 BNO
+        assert d.status == j.status == "filled"
+        resting = await pb.submit(order(type_="limit", limit=40.0, qty=5, account="jeffrey"))
+        assert resting.id in pb._book("jeffrey", None).pending
+        halts: list = []
+        unsub = bus.subscribe("halt", lambda t, data: halts.append(data))
+        try:
+            pb._book("donald", None).cash = -5.0                                  # a bad fill took donald below zero
+            await pb.mark("USO", 50.0)
+        finally:
+            unsub()
+        assert pb.zero_halted and await db.get_kv(ZERO_HALT_KEY) == "zero"
+        for acct, sym in (("donald", "USO"), ("jeffrey", "BNO")):
+            book = pb._book(acct, None)
+            assert book.held(sym) == 0, (acct, sym)
+            assert not book.pending
+            halt_orders = [o for o in await db.orders(limit=50, account=acct) if o.id.startswith("halt-")]
+            assert len(halt_orders) == 1 and halt_orders[0].status == "filled" and halt_orders[0].side == "sell"
+            assert "R4" in halt_orders[0].note and "flatten" in halt_orders[0].note
+        assert pb._book("donald", None).cash == pytest.approx(-5.0 + 100 * 49.99 - commission_for("USO", 100))
+        assert (await pb.order_status(resting.id)).status == "cancelled"
+        assert halts and halts[0]["reason"] == "zero"
+        assert sorted((c["account"], c["symbol"], c["qty"]) for c in halts[0]["closed"]) == \
+            [("donald", "USO", 100.0), ("jeffrey", "BNO", 10.0)]
+        with pytest.raises(OrderRejected):
+            await pb.submit(order(qty=1, account="donald"))
+        # the halt holds across a restart with the positions gone, and the founder reset leaves the books alone
+        pb2 = PaperBroker(db, 100_000)
+        await pb2.connect()
+        assert pb2.zero_halted and pb2._book("donald", None).held("USO") == 0 and pb2._book("jeffrey", None).held("BNO") == 0
+        await pb2.clear_zero_halt()
+        assert not pb2.zero_halted and (await db.get_kv(ZERO_HALT_KEY) or "") == ""
+        # a legacy short cannot be flattened under R1/R2: the halt still trips and the row is left, logged
+        db2 = await Database(tmp_path / "r4short.sqlite").connect()
+        await plant_legacy_short(db2, "donald", qty=2000, price=75.0)
+        pb3 = PaperBroker(db2, 100_000)
+        await pb3.connect()
+        await pb3.mark("USO", 130.0)
+        assert pb3.zero_halted and pb3._book("donald", None).held("USO") == -2000
+        assert not [o for o in await db2.orders(limit=50, account="donald") if o.id.startswith("halt-")]
+        await db.close()
+        await db2.close()
+    asyncio.run(go())
+
+
 # ============================================================================= R5 briefing
 def test_r5_briefing_not_ready_blocks_orders_and_publishes(tmp_path, monkeypatch):
     # Donald's briefing wants the news read outside simulation; pin the mode so another file's leak cannot change
@@ -420,7 +476,12 @@ def test_r6_practice_report_and_r7_live_gate(tmp_path, ready_briefing):
         await tb.start()
         await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
         await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
-        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                 # clock starts on the first trade
+        assert len(await db.orders()) == 1                                    # the bot traded...
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None          # ...but a trade never starts the clock (R6)
+        rep = await tb.practice()
+        assert rep["started_at"] is None and rep["verdict"] == "health-check" and "real-data day" in rep["message"]
+        # the scheduler's gated counter is the only writer: stand in for its first real-data day
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
         rep = await tb.practice()
         assert rep["verdict"] == "health-check" and rep["days_elapsed"] < 1 and rep["bot_return_pct"] is not None
         # 100 days in, 90 real days, bot ahead of buy-and-hold USO -> eligible
@@ -480,6 +541,81 @@ def client():
     settings.data["trading"] = saved
     dbmod._db = None
     bot_mod._bot = None
+
+
+def test_r6_simulated_trades_never_start_the_practice_clock(tmp_path, ready_briefing):
+    """PM-1: in simulation (an offset clock, simulator-sourced prices) the bot's first paper fill leaves
+    kv practice:started_at unset; only the scheduler's gated real-day writer may stamp it. Once stamped, the
+    report measures days_elapsed on the WALL clock (not the 60x simulated clock) and scores buy-and-hold USO
+    on non-simulated prices only."""
+    async def go():
+        db = await Database(tmp_path / "r6sim.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        set_clock_offset(timedelta(days=1))                                  # the simulator runs a day ahead
+        try:
+            await tb.start()
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="simulator:tick"))
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            assert len(await db.orders()) == 1 and (await db.orders())[0].status == "filled"
+            assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None      # simulated data never counts
+            rep = await tb.practice()
+            assert rep["started_at"] is None and rep["days_elapsed"] == 0.0 and rep["buy_and_hold_uso_return_pct"] is None
+            # a clock stamped 2 real days ago reads 2 days on the wall clock even though the offset clock says 3
+            wall = utcnow() - timedelta(days=1)
+            await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, (wall - timedelta(days=2)).isoformat())
+            await db.add_prices([PricePoint(symbol="USO", ts=wall - timedelta(days=2), close=10.0, source="simulator:1d"),
+                                 PricePoint(symbol="USO", ts=wall - timedelta(hours=1), close=20.0, source="simulator:tick")])
+            rep = await tb.practice()
+            assert 1.9 < rep["days_elapsed"] < 2.1
+            assert rep["buy_and_hold_uso_return_pct"] is None                 # simulator prices never score the benchmark
+            await db.add_prices([PricePoint(symbol="USO", ts=wall - timedelta(days=2), close=100.0, source="yahoo:1d"),
+                                 PricePoint(symbol="USO", ts=wall - timedelta(minutes=30), close=110.0, source="yahoo:5m")])
+            rep = await tb.practice()
+            assert rep["buy_and_hold_uso_return_pct"] == pytest.approx(10.0)  # the real prices only
+            await tb.stop()
+        finally:
+            set_clock_offset(None)
+            await db.close()
+    asyncio.run(go())
+
+
+def test_r6_reset_paper_restarts_the_whole_protocol_and_is_recorded(tmp_path, ready_briefing):
+    """PM-3: POST /api/trading/bot/reset (reset_paper) wipes the track record, so it also clears the real-day
+    counter and last counted day, and records the reset (count + dates) in the practice report."""
+    async def go():
+        db = await Database(tmp_path / "r6reset.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        await tb.start()
+        started = utcnow() - timedelta(days=100)
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, started.isoformat())
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "95")
+        await db.set_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY, utcnow().date().isoformat())
+        assert (await tb.practice())["real_days"] == 95
+        await tb.reset_paper()
+        for key in (bot_mod.PRACTICE_STARTED_KEY, bot_mod.PRACTICE_REAL_DAYS_KEY, bot_mod.PRACTICE_LAST_REAL_DAY_KEY):
+            assert await db.get_kv(key) is None, key
+        rep = await tb.practice()
+        assert rep["started_at"] is None and rep["real_days"] == 0 and rep["verdict"] == "health-check"
+        assert rep["resets"] == 1 and rep["last_reset_at"]
+        resets = json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))
+        assert resets[0]["real_days"] == 95 and resets[0]["started_at"] == started.isoformat()
+        # a second reset is appended, never overwritten; the restarted window carries the reset note
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
+        await tb.reset_paper()
+        rep = await tb.practice()
+        assert rep["resets"] == 2 and len(json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))) == 2
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
+        assert "paper reset 2x" in (await tb.practice())["message"]
+        # the verdict can never be 'eligible' right after a reset: 0 real days whatever the counter said before
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, (utcnow() - timedelta(days=100)).isoformat())
+        await db.add_prices([PricePoint(symbol="USO", ts=utcnow() - timedelta(days=100), close=100.0, source="t"),
+                             PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t")])
+        assert (await tb.practice())["verdict"] == "running"
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
 
 
 def test_api_rules_apply_to_every_account(client, monkeypatch):
@@ -547,11 +683,15 @@ def test_api_zero_halt_and_reset(client, ready_briefing):
     assert r.status_code == 422 and "R4" in r.text
     assert client.get("/api/trading/portfolio?account=donald").json()["zero_halted"] is True
     assert client.post("/api/trading/bot/start").json()["running"] is False     # the bot will not start halted
-    # live_enabled on -> reset refused; off -> cleared
+    # live_enabled on -> reset refused; off but without the founder's acknowledgement -> refused, halt stays
     settings.data["trading"]["live_enabled"] = True
-    assert client.post("/api/trading/reset_halt").status_code == 422
+    assert client.post("/api/trading/reset_halt", json={"confirm": "RESET"}).status_code == 422
     settings.data["trading"]["live_enabled"] = False
-    r = client.post("/api/trading/reset_halt")
+    for body in (None, {}, {"confirm": "yes"}, {"confirm": "reset"}, "RESET"):
+        r = client.post("/api/trading/reset_halt", json=body) if body is not None else client.post("/api/trading/reset_halt")
+        assert r.status_code == 422 and "confirm" in r.text, (body, r.text)
+        assert client.portal.call(db.get_kv, ZERO_HALT_KEY) == "zero"
+    r = client.post("/api/trading/reset_halt", json={"confirm": "RESET", "note": "test founder"})
     assert r.status_code == 200 and r.json()["halted"] is False
     client.portal.call(bus.publish, "price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test"))
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "donald"})
@@ -577,3 +717,118 @@ def test_api_live_order_names_missing_condition(client):
         settings.data["trading"]["live_enabled"] = False
         settings.data["trading"]["live_ack"] = ""
     assert bot.broker.name == "paper"
+
+
+# ============================================================================= founders audit: borrow-exposure
+def test_be1_nan_limit_is_refused_and_a_poison_row_cannot_stall_mark(tmp_path):
+    """BE-1: a limit order with a NaN/NULL/inf/<= 0 limit is refused by check_rules and PaperBroker.submit; a poison
+    row already on the ledger is cancelled at connect() instead of loaded; a bad order in a book is cancelled by
+    mark() instead of aborting the loop (R3 trim, R4 zero-halt and equity snapshots depend on mark() finishing)."""
+    from math import inf, nan
+    from tankerwatch.trading.paper import BAD_LIMIT_NOTE, limit_of
+
+    for bad in (nan, inf, -inf, 0.0, -5.0, None):
+        ok, why = check_rules("USO", "buy", 10, bad, cash=100_000, held_qty=0, gross_other=0, equity=100_000)
+        assert not ok and "no valid price" in why, bad
+    ok, why = check_rules("USO", "buy", nan, 50.0, cash=100_000, held_qty=0, gross_other=0, equity=100_000)
+    assert not ok and "quantity" in why
+
+    async def go():
+        db = await Database(tmp_path / "nan.sqlite").connect()
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 50.0)
+        for bad in (nan, inf, 0.0, None):
+            with pytest.raises(OrderRejected) as ei:
+                await pb.submit(order(type_="limit", limit=bad, qty=10, account="donald"))
+            assert "limit_price" in str(ei.value), bad
+        assert await db.orders(limit=10, account="donald") == []
+        # a poison row from before validation (NaN is stored as NULL by SQLite): resting, limit_price None
+        poison = order(type_="limit", limit=None, qty=10, account="donald")
+        poison.status, poison.broker, poison.id = "submitted", "paper", "man-poison"
+        await db.upsert_order(poison)
+        assert limit_of(poison) is None
+        pb2 = PaperBroker(db, 100_000)
+        await pb2.connect()                                   # used to load it into pending
+        assert all(not b.pending for b in pb2._books.values())
+        stored = await pb2.order_status("man-poison")
+        assert stored.status == "cancelled" and BAD_LIMIT_NOTE in (stored.note or "")
+        await pb2.mark("USO", 51.0)                           # used to raise TypeError on every USO tick
+        # a bad order that reaches a book in memory is cancelled by the next mark, the loop finishes
+        good = await pb2.submit(order(type_="limit", limit=40.0, qty=10, account="jeffrey"))
+        bad = order(type_="limit", limit=None, qty=10, account="jeffrey")
+        bad.id, bad.status = "man-bad-mem", "submitted"
+        pb2._book("jeffrey", None).pending[bad.id] = bad
+        await pb2.mark("USO", 39.0)
+        book = pb2._book("jeffrey", None)
+        assert "man-bad-mem" not in book.pending and good.id not in book.pending   # good one filled at 40
+        assert book.held("USO") == 10
+        await db.close()
+    asyncio.run(go())
+
+
+def test_be2_tradable_is_clamped_to_uso_bno_everywhere(tmp_path):
+    """BE-2: ``trading.tradable`` can narrow USO/BNO but never widen it: leveraged (UCO) or inverse (SCO) oil funds
+    are leverage / shorting by proxy (R1/R2). The broker/risk layer drops them like clamp_pct clamps the ceilings,
+    and Settings.save refuses to persist them."""
+    from tankerwatch.config import TRADABLE_ALLOWED
+    from tankerwatch.trading.broker import TRADABLE_DEFAULT, is_tradable, normalise_tradable
+
+    assert TRADABLE_DEFAULT == TRADABLE_ALLOWED == ("USO", "BNO")
+    assert normalise_tradable(["USO", "BNO", "UCO", "SCO", "SPY", "CL=F"]) == ("USO", "BNO")
+    assert normalise_tradable(["bno"]) == ("BNO",)                       # narrowing still works
+    assert normalise_tradable(["SCO"]) == ("USO", "BNO")                 # nothing left -> the default, never SCO
+    assert not is_tradable("UCO", ["USO", "UCO"]) and not is_tradable("SCO", ["SCO"])
+    assert RiskManager(mk_settings(tmp_path, tradable=["USO", "SCO", "UCO"])).tradable == ("USO",)
+    ok, why = check_rules("UCO", "buy", 1, 30.0, cash=100_000, held_qty=0, gross_other=0, equity=100_000,
+                          tradable=["USO", "UCO"])
+    assert not ok and "R2" in why
+
+    s = mk_settings(tmp_path)
+    s.save({"trading": {"tradable": ["uso", "BNO"]}})
+    assert s.get("trading.tradable") == ["uso", "BNO"]
+    for bad in (["USO", "BNO", "UCO", "SCO"], ["SCO"], "UCO", [1, 2]):
+        with pytest.raises(ValueError):
+            s.save({"trading": {"tradable": bad}})
+    assert s.get("trading.tradable") == ["uso", "BNO"]                  # the file was not touched
+
+    async def go():
+        db = await Database(tmp_path / "lev.sqlite").connect()
+        pb = PaperBroker(db, 100_000, settings=mk_settings(tmp_path, tradable=["USO", "BNO", "SCO", "UCO"]))
+        await pb.connect()
+        await pb.mark("SCO", 20.0)
+        await pb.mark("UCO", 30.0)
+        for sym in ("SCO", "UCO"):
+            for account in ("bot", "jeffrey", "donald"):
+                with pytest.raises(OrderRejected) as ei:
+                    await pb.submit(order(symbol=sym, qty=100, account=account))
+                assert "R2" in str(ei.value) and "USO, BNO" in str(ei.value), (sym, account)
+        assert (await pb.portfolio("donald")).cash == 100_000
+        await db.close()
+    asyncio.run(go())
+
+
+def test_api_rejects_nan_limits_and_leveraged_tradable(client, ready_briefing):
+    """BE-1/BE-2 over the public API: a NaN/inf/<= 0 qty or limit is 422 at validation; PUT /api/config cannot
+    make UCO/SCO tradable (422, config unchanged) and such an order is refused by R2, not merely by R5."""
+    client.portal.call(client.app.state.db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    stored_before = client.get("/api/trading/orders?account=donald").json()
+    base = '"symbol":"USO","side":"buy","account":"donald","origin":"dashboard"'
+    # raw bodies: the JS/curl repro sends the NaN literal, which Python's json.loads (FastAPI) accepts
+    for body in ('"qty":10,"type":"limit","limit_price":NaN', '"qty":10,"type":"limit","limit_price":Infinity',
+                 '"qty":10,"type":"limit","limit_price":0', '"qty":10,"type":"limit","limit_price":-1',
+                 '"qty":NaN,"type":"market"', '"qty":Infinity,"type":"market"', '"qty":-Infinity,"type":"market"'):
+        r = client.post("/api/trading/order", content="{" + base + "," + body + "}",
+                        headers={"Content-Type": "application/json"})
+        assert r.status_code == 422, (body, r.text)
+        assert "limit_price" in r.text or "qty" in r.text, r.text
+    assert client.get("/api/trading/orders?account=donald").json() == stored_before   # nothing stored
+    before = list(settings.get("trading.tradable"))
+    r = client.put("/api/config", json={"trading": {"tradable": ["USO", "BNO", "UCO", "SCO"]}})
+    assert r.status_code == 422 and "UCO" in r.text and "SCO" in r.text, r.text
+    assert list(settings.get("trading.tradable")) == before
+    for sym in ("UCO", "SCO"):
+        r = client.post("/api/trading/order", json={"symbol": sym, "side": "buy", "qty": 1, "account": "jeffrey"})
+        assert r.status_code == 422 and "R2" in r.json()["detail"] and "USO, BNO" in r.json()["detail"], r.text
+    r = client.put("/api/config", json={"trading": {"tradable": ["USO", "BNO"]}})
+    assert r.status_code == 200, r.text

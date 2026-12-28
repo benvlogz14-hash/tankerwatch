@@ -15,11 +15,15 @@ Conventions shared by all brokers
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Iterable, Optional, Protocol, runtime_checkable
 
+from ..config import TRADABLE_ALLOWED
 from ..models import Order, TradingPosition
+
+log = logging.getLogger("tankerwatch.trading.broker")
 
 #: Dollar value of a one-point move for one unit of the instrument.  ``MCL=F`` is NYMEX micro WTI
 #: (100 bbl, one tenth of ``CL=F``; the live preset in the founders' risk agreement).
@@ -46,8 +50,8 @@ MARK_PROXY: dict[str, str] = {"MCL=F": "CL=F"}
 FUTURES: frozenset[str] = frozenset({"CL=F", "BZ=F", "MCL=F"})
 
 #: Cash oil funds the bot and every paper account may trade (R2: long-only, no margin).  ``trading.tradable``
-#: may narrow this list but never add a futures contract to it.
-TRADABLE_DEFAULT: tuple[str, ...] = ("USO", "BNO")
+#: may narrow this list but never widen it: not a futures contract, not a leveraged / inverse fund (UCO, SCO).
+TRADABLE_DEFAULT: tuple[str, ...] = TRADABLE_ALLOWED
 
 #: Exact rejection text for any futures order (API 422 detail and ``OrderRejected`` message).
 FUTURES_REJECT_MSG = "futures are not tradable (R1: never borrow)"
@@ -86,13 +90,25 @@ def is_future(symbol: str) -> bool:
     return symbol in FUTURES or str(symbol).upper().endswith("=F")
 
 
+_tradable_warned: set[str] = set()
+
+
 def normalise_tradable(values: Optional[Iterable[str]]) -> tuple[str, ...]:
-    """Upper-cased tradable list from config with every futures symbol stripped (R1); default USO/BNO."""
+    """Upper-cased tradable list from config clamped to ``TRADABLE_DEFAULT`` (USO/BNO): futures (R1) and any
+    other symbol, leveraged or inverse oil funds included (UCO, SCO: leverage / shorting by proxy), are dropped
+    (logged once per symbol), exactly as ``clamp_pct`` clamps the ceilings. Empty after clamping -> the default."""
     out: list[str] = []
     for v in values or ():
         sym = str(v).strip().upper()
-        if sym and not is_future(sym) and sym not in out:
-            out.append(sym)
+        if not sym or sym in out:
+            continue
+        if sym not in TRADABLE_DEFAULT:
+            if sym not in _tradable_warned:
+                _tradable_warned.add(sym)
+                log.warning("trading.tradable names %s; only %s may be traded (R1/R2: cash oil funds, long-only, "
+                            "no leverage), ignored", sym, "/".join(TRADABLE_DEFAULT))
+            continue
+        out.append(sym)
     return tuple(out) or TRADABLE_DEFAULT
 
 

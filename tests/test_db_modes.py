@@ -385,6 +385,58 @@ def test_scheduler_counts_real_practice_days_only_on_live_data(tmp_path: Path, m
     run(go())
 
 
+def test_scheduler_never_counts_replayed_history_as_real_days(tmp_path: Path, monkeypatch):
+    """PM-2 (R6/R7): a blind replay in live/hybrid mode moves the shared clock into the past and advances it; the
+    day counter must stand down while a replay runs or the clock is offset at all, and "today" / the price age are
+    measured on the WALL clock, so stored yahoo history can never be counted as live running."""
+    from tankerwatch.scheduler import PRACTICE_LAST_REAL_DAY_KEY, PRACTICE_REAL_DAYS_KEY, PRACTICE_STARTED_KEY, Scheduler
+    from tankerwatch.models import ConnectorStatus, realnow, set_clock_offset
+    monkeypatch.setitem(settings.data["app"], "data_dir", str(tmp_path))
+    monkeypatch.setitem(settings.data["trading"], "instrument", "USO")
+    monkeypatch.setitem(settings.data, "data_mode", "live")
+
+    class Ais:
+        name, kind = "aisstream", "ais"
+        status = ConnectorStatus(name="aisstream", kind="ais", state="live")
+
+    async def go():
+        db = await Database(tmp_path / "replaydays.sqlite").connect()
+        sched = Scheduler(db)
+        sched.connectors = {"aisstream": Ais()}
+        # five real yahoo daily bars in March 2026 (stored history)
+        bars = [PricePoint(symbol="USO", ts=datetime(2026, 3, d, 23, 59, 59, tzinfo=timezone.utc), close=70.0 + d, source="yahoo:1d")
+                for d in range(2, 7)]
+        await db.add_prices(bars)
+        try:
+            # exactly what ReplaySession does: offset the process clock to the replayed instant, one day per step
+            for bar in bars:
+                set_clock_offset(bar.ts - realnow())
+                assert await sched.count_real_day() is False               # offset clock: never counts
+            assert await db.get_kv(PRACTICE_REAL_DAYS_KEY) is None
+            assert await db.get_kv(PRACTICE_STARTED_KEY) is None and await db.get_kv(PRACTICE_LAST_REAL_DAY_KEY) is None
+            set_clock_offset(None)
+            # an active replay session stands the counter down even with the clock on the wall
+            _in_replay(monkeypatch, "rp-live")
+            await db.add_prices([PricePoint(symbol="USO", ts=realnow() - timedelta(minutes=1), close=80.0, source="yahoo:5m")])
+            assert await sched.count_real_day() is False
+            _in_replay(monkeypatch, None)
+            # stale stored history alone (newest real price days old on the wall clock) does not count either
+            await db.conn.execute("DELETE FROM prices WHERE source='yahoo:5m'")
+            await db.conn.commit()
+            assert await sched.count_real_day() is False
+            # live price today on the wall clock: counts once, stamped with the wall clock
+            await db.add_prices([PricePoint(symbol="USO", ts=realnow() - timedelta(minutes=1), close=80.0, source="yahoo:5m")])
+            assert await sched.count_real_day() is True
+            assert await db.get_kv(PRACTICE_REAL_DAYS_KEY) == "1"
+            assert await db.get_kv(PRACTICE_LAST_REAL_DAY_KEY) == realnow().date().isoformat()
+            started = datetime.fromisoformat(await db.get_kv(PRACTICE_STARTED_KEY))
+            assert abs((realnow() - started).total_seconds()) < 60
+        finally:
+            set_clock_offset(None)
+            await db.close()
+    run(go())
+
+
 # ------------------------------------------------------------------------------------ daily bars at end of day (C)
 def test_migration_restamps_midnight_daily_bars_to_end_of_day(tmp_path: Path, caplog):
     """Finding 4a: ``*:1d`` rows stored at ``D 00:00:00`` (and any other non-23:59:59 instant) move to

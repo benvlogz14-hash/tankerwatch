@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -154,14 +155,23 @@ async def _count(db: Database, sql: str, params: tuple = ()) -> int:
 
 
 def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
-    """Drop masked key values so a round-tripped GET body never overwrites real secrets."""
+    """Drop masked key values so a round-tripped GET body never overwrites real secrets.
+
+    A key value that is not a string (an object, list or boolean) is a malformed body: it is refused with 422
+    *before* ``str()`` could turn it into a Python repr that validate_shape would then accept and save over the
+    real secret. (A bare JSON number is kept as its text, which is what the user typed.)
+    """
     out = dict(update)
     keys = out.get("keys")
+    if keys is not None and not isinstance(keys, dict):
+        raise HTTPException(422, "config rejected: keys must be a mapping of name -> string")
     if isinstance(keys, dict):
         cleaned = {}
         for k, v in keys.items():
             if v is None:
                 continue
+            if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                raise HTTPException(422, f"config rejected: keys.{k} must be a string, got {type(v).__name__}")
             s = str(v)
             if MASK_CHAR in s:
                 continue
@@ -175,6 +185,8 @@ def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+#: The acknowledgement POST /api/trading/reset_halt requires in its body (R4: a founder resets, UI button + confirm).
+RESET_HALT_CONFIRM = "RESET"
 def effective_instrument(bot: Any = None) -> str:
     """The cash oil fund the bot really trades (R1): ``TradingBot.instrument`` when a bot exists, else the
     configured ``trading.instrument`` with a futures symbol (``CL=F``, ``BZ=F``, ...) folded back to USO exactly
@@ -190,9 +202,11 @@ def effective_instrument(bot: Any = None) -> str:
 class OrderRequest(BaseModel):
     symbol: str = Field(default_factory=lambda: str(settings.get("trading.instrument", "USO")))
     side: str = Field(pattern="^(buy|sell)$")
-    qty: float = Field(gt=0)
+    #: ``allow_inf_nan=False``: a NaN quantity or limit passes every ``<=`` / ``>`` comparison in check_rules and a NaN
+    #: limit is stored as NULL, which used to poison PaperBroker.mark() for the whole process after a restart.
+    qty: float = Field(gt=0, allow_inf_nan=False)
     type: str = Field(default="market", pattern="^(market|limit)$")
-    limit_price: Optional[float] = None
+    limit_price: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     #: Named paper account ('bot' | 'jeffrey' | 'donald' | ...). Anything but 'bot' is paper-only.
     account: str = Field(default="bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
     #: Where the order came from; 'dashboard' (the Paper Desk card) forces the paper broker.
@@ -270,6 +284,14 @@ def create_app() -> FastAPI:
     app = FastAPI(title="TankerWatch", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
     app.add_middleware(OriginGuard)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default handler echoes the offending ``input``; a NaN/Infinity body (which the order model now
+        # refuses) is not JSON-encodable, so the 422 would turn into a 500. Report the problem, never the raw value.
+        detail = [{k: v for k, v in err.items() if k in ("type", "loc", "msg")} for err in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     try:  # Simulation controls (/api/sim speed|pause|status) + WS topic 'sim'
         from . import api_sim
         api_sim.install(app)
@@ -287,17 +309,25 @@ def create_app() -> FastAPI:
     async def api_status(request: Request) -> Any:
         db, sched = db_of(request), sched_of(request)
         since = (utcnow() - timedelta(hours=48)).isoformat()
+        # While a replay runs every count is of the rows at or before the replay clock: a COUNT(*) over the whole
+        # table would say how much history lies past the clock (BR-6). Outside a replay the counts are the table sizes.
+        cap = _blind_upto()
+        upto = " AND ts<=?" if cap is not None else ""
+        capp: tuple = (_iso(cap),) if cap is not None else ()
+
+        def capped(table: str) -> tuple[str, tuple]:
+            return (f"SELECT COUNT(*) FROM {table} WHERE ts<=?", capp) if cap is not None else (f"SELECT COUNT(*) FROM {table}", ())
         counts = {
             "vessels": await _count(db, "SELECT COUNT(*) FROM vessels"),
-            "positions_48h": await _count(db, "SELECT COUNT(*) FROM positions WHERE ts>=?", (since,)),
-            "tracked_vessels_48h": await _count(db, "SELECT COUNT(DISTINCT mmsi) FROM positions WHERE ts>=?", (since,)),
-            "cargo_estimates": await _count(db, "SELECT COUNT(*) FROM cargo"),
-            "aircraft": await _count(db, "SELECT COUNT(*) FROM aircraft"),
-            "prices": await _count(db, "SELECT COUNT(*) FROM prices"),
-            "signals": await _count(db, "SELECT COUNT(*) FROM signals"),
-            "orders": await _count(db, "SELECT COUNT(*) FROM orders"),
-            "fills": await _count(db, "SELECT COUNT(*) FROM fills"),
-            "region_stats": await _count(db, "SELECT COUNT(*) FROM region_stats"),
+            "positions_48h": await _count(db, f"SELECT COUNT(*) FROM positions WHERE ts>=?{upto}", (since, *capp)),
+            "tracked_vessels_48h": await _count(db, f"SELECT COUNT(DISTINCT mmsi) FROM positions WHERE ts>=?{upto}", (since, *capp)),
+            "cargo_estimates": await _count(db, *capped("cargo")),
+            "aircraft": await _count(db, *capped("aircraft")),
+            "prices": await _count(db, *capped("prices")),
+            "signals": await _count(db, *capped("signals")),
+            "orders": await _count(db, *capped("orders")),
+            "fills": await _count(db, *capped("fills")),
+            "region_stats": await _count(db, *capped("region_stats")),
         }
         bot_info: dict[str, Any] = {"available": sched.bot is not None, "running": False, "halted": False,
                                     "halt_reason": "", "broker": settings.get("trading.broker", "paper"),
@@ -325,7 +355,7 @@ def create_app() -> FastAPI:
             "app": "TankerWatch", "version": __version__, "ts": utcnow().isoformat(),
             "real_ts": realnow().isoformat(), "clock_offset_s": round(off, 1), "simulated_clock": abs(off) > 60,
             "data_mode": sched.data_mode, "uptime_s": round(sched.uptime_seconds(), 1),
-            "connectors": dump(await sched.statuses()),
+            "connectors": dump(_blind_statuses(await sched.statuses())),
             "budget": sched.budget(),
             "bot": bot_info,
             "counts": counts,
@@ -337,7 +367,21 @@ def create_app() -> FastAPI:
         """``read_cap()`` while the app clock is behind real time (a replay), else ``None``: display reads of the
         trading ledger pass it so orders and fills placed after the replay clock stay out of sight (docs/REPLAY.md).
         The broker's own rebuild never uses it."""
-        return read_cap() if clock_offset() < timedelta(0) else None
+        return read_cap() if (hidden_during_replay() or clock_offset() < timedelta(0)) else None
+
+    def _blind_statuses(statuses: list[Any]) -> list[Any]:
+        """Connector statuses with ``last_message_at`` capped at the clock while a replay runs: the simulator's or a
+        live feed's last-message stamp is the present, which the trader must not see (BR-6)."""
+        cap = _blind_upto()
+        if cap is None:
+            return statuses
+        out = []
+        for st in statuses:
+            lm = getattr(st, "last_message_at", None)
+            if lm is not None and lm > cap:
+                st = st.model_copy(update={"last_message_at": cap})
+            out.append(st)
+        return out
 
     def _blind_statics(v: Any) -> Any:
         """Vessel statics are reference data and deliberately uncapped (docs/REPLAY.md), but ``destination``, ``eta``
@@ -661,6 +705,12 @@ def create_app() -> FastAPI:
         return pb
 
     AccountQ = Query("bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    ReplayQ = Query("", max_length=64, pattern=r"^[A-Za-z0-9_-]*$",
+                    description="a replay id to read that replay's book; empty = the active book")
+
+    def _book_kw(replay_id: str) -> dict:
+        """Keyword for the ledger readers: a named replay's partition, else the active book (default)."""
+        return {"replay_id": replay_id} if replay_id else {}
 
     @app.get("/api/trading/portfolio")
     async def api_portfolio(request: Request, account: str = AccountQ) -> Any:
@@ -696,10 +746,13 @@ def create_app() -> FastAPI:
         return "other"
 
     @app.get("/api/trading/orders")
-    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ) -> Any:
+    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ,
+                         replay_id: str = ReplayQ) -> Any:
         """Orders of one account, newest first, with ``kind`` (``trim`` = R3 auto-trim, ``signal``, ``manual``),
-        ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``)."""
-        rows = dump(await db_of(request).orders(limit=limit, account=account.lower(), upto=_blind_upto()))
+        ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``).
+        ``replay_id`` reads a finished replay's book (its ledger is partitioned away from the practice book)."""
+        rows = dump(await db_of(request).orders(limit=limit, account=account.lower(), upto=_blind_upto(),
+                                                **_book_kw(replay_id)))
         for row in rows:
             row["kind"] = _order_kind(row)
             row["trim"] = row["kind"] == "trim"
@@ -708,8 +761,12 @@ def create_app() -> FastAPI:
         return rows
 
     @app.get("/api/trading/fills")
-    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ) -> Any:
-        return dump(await db_of(request).fills(limit=limit, account=account.lower(), upto=_blind_upto()))
+    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ,
+                        replay_id: str = ReplayQ) -> Any:
+        """Fills of one account, oldest first. ``replay_id`` reads a finished replay's book (Jeffrey's rehearsal 1:
+        without it the replay's fills were unreachable once the replay handed the clock back)."""
+        return dump(await db_of(request).fills(limit=limit, account=account.lower(), upto=_blind_upto(),
+                                               **_book_kw(replay_id)))
 
     @app.get("/api/trading/equity")
     async def api_equity(request: Request, limit: int = Query(5000, ge=1, le=100000), account: str = AccountQ) -> Any:
@@ -897,7 +954,8 @@ def create_app() -> FastAPI:
     @app.get("/api/trading/practice")
     async def api_trading_practice(request: Request) -> Any:
         """R6 practice protocol: ``{started_at, days_elapsed, real_days, bot_return_pct,
-        buy_and_hold_uso_return_pct, verdict: 'health-check' | 'running' | 'eligible', message}``."""
+        buy_and_hold_uso_return_pct, verdict: 'health-check' | 'running' | 'eligible', message, resets,
+        last_reset_at}`` (the clock starts only on real data; a paper reset restarts the whole protocol)."""
         try:
             bot_mod = lazy("trading.bot")
         except ImportError as e:
@@ -911,13 +969,28 @@ def create_app() -> FastAPI:
 
     @app.post("/api/trading/reset_halt")
     async def api_trading_reset_halt(request: Request) -> Any:
-        """R4: a founder clears the zero halt (kv ``trading:halted``). Paper only: refused with 422 while
-        ``trading.live_enabled`` is on. The bot stays stopped until it is started again."""
+        """R4: a founder clears the zero halt (kv ``trading:halted``). The body must carry the acknowledgement
+        ``{"confirm": "RESET"}`` (the Paper Desk button sends it after its confirm dialog; an empty body or any
+        other value is 422 and the halt stays) and may carry a ``note`` (<= 200 chars) that is logged with the
+        caller's address. Paper only: refused with 422 while ``trading.live_enabled`` is on. The bot stays
+        stopped until it is started again."""
         live = settings.get("trading.live_enabled", False)
         live = live if isinstance(live, bool) else str(live).strip().lower() in ("1", "true", "yes")
         if live:
             raise HTTPException(422, "reset_halt is paper-only: trading.live_enabled is true (R4/R7); "
                                      "turn live trading off in config first")
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001  (empty or non-JSON body)
+            body = None
+        if not isinstance(body, dict) or body.get("confirm") != RESET_HALT_CONFIRM:
+            raise HTTPException(422, f'reset_halt needs a founder\'s acknowledgement: send {{"confirm": "{RESET_HALT_CONFIRM}"}} '
+                                     f"(optional \"note\"); the zero halt (R4) stays set")
+        note = str(body.get("note") or "")[:200]
+        who = request.client.host if request.client else "unknown"
+        log.warning("R4 zero halt reset requested by %s%s", who, f": {note}" if note else "")
+        await bus.publish("log", {"ts": utcnow().isoformat(), "level": "warn", "source": "paper",
+                                  "text": f"zero halt (R4) reset by a founder from {who}{': ' + note if note else ''}"})
         bot = bot_or_none(request)
         db = db_of(request)
         try:
@@ -1006,6 +1079,11 @@ def create_app() -> FastAPI:
         if action == "test":
             ok, detail = await sched.test_connector(name)
             return {"name": name, "ok": bool(ok), "detail": redact_secrets(str(detail)), "status": dump(sched.connectors[name].status)}
+        if action in ("start", "stop") and active_replay_id() is not None:
+            # A connector (re)started under a running replay would take the process clock back and write/publish
+            # present-day rows into the blind window (BR-2); the same 409 as /api/sim/speed and /api/sim/pause.
+            raise HTTPException(409, "a replay owns the clock; stop it (POST /api/sim/replay/stop) before "
+                                     "starting or stopping a connector")
         if action == "start":
             return {"name": name, "ok": True, "status": dump(await sched.start_connector(name))}
         if action == "stop":
@@ -1015,12 +1093,14 @@ def create_app() -> FastAPI:
     @app.get("/api/connectors")
     async def api_connectors(request: Request) -> Any:
         sched = sched_of(request)
-        return {"connectors": dump(await sched.statuses()), "skipped": sched.skipped, "budget": sched.budget()}
+        return {"connectors": dump(_blind_statuses(await sched.statuses())), "skipped": sched.skipped, "budget": sched.budget()}
 
     # -------------------------------------------------------------------- logs
     @app.get("/api/logs")
     async def api_logs(request: Request, limit: int = Query(200, ge=1, le=500), level: Optional[str] = None) -> Any:
-        return sched_of(request).log_lines(limit=limit, level=level)
+        # Log lines are stamped with the app clock and carry what the bot/broker saw at that clock (prices, fills).
+        # While a replay runs the Terminal must not read lines stamped after the replay clock (BR-4).
+        return sched_of(request).log_lines(limit=limit, level=level, upto=_blind_upto())
 
     # --------------------------------------------------------------------- ws
     @app.websocket("/ws")
@@ -1069,7 +1149,7 @@ def create_app() -> FastAPI:
         try:
             await send("hello", {"app": "TankerWatch", "version": __version__, "data_mode": sched.data_mode,
                                  "batched_topics": sorted(WS_BATCHED), "topics": sorted(WS_TOPICS)})
-            for st in await sched.statuses():
+            for st in _blind_statuses(await sched.statuses()):
                 await send("status", st)
             tasks = [asyncio.create_task(pump(), name="ws:pump"), asyncio.create_task(listen(), name="ws:listen")]
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)

@@ -371,10 +371,20 @@ def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings, read
         rejected = [x for x in await db.orders() if x.status == "rejected"]
         assert rejected and "R1" in rejected[0].note
         assert len(await db.fills()) == 1
-        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                               # R6 clock started
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None            # R6: a paper trade never starts the clock
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())     # stand in for the scheduler's counter
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "95")
+        await db.set_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY, utcnow().date().isoformat())
         await tb.reset_paper()
         assert await db.orders() == [] and await db.fills() == [] and await db.equity_curve() == []
+        # the whole protocol restarts: clock, real-day counter and last counted day go together (PM-3)
         assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None
+        assert await db.get_kv(bot_mod.PRACTICE_REAL_DAYS_KEY) is None
+        assert await db.get_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY) is None
+        resets = json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))
+        assert len(resets) == 1 and resets[0]["real_days"] == 95 and resets[0]["started_at"]
+        rep = await tb.practice()
+        assert rep["real_days"] == 0 and rep["resets"] == 1 and rep["last_reset_at"] == resets[0]["ts"]
         port = await tb.portfolio()
         assert port.positions == [] and port.cash == pytest.approx(100_000) and tb.running
         await tb.stop()
@@ -603,6 +613,31 @@ def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
         o2 = await pb.submit(mk_order(symbol="USO", qty=10))
         assert o2.status == "filled" and o2.replay_id is None
         assert (await db.fills())[-1].price == 99.01 and await pb.cash() == pytest.approx(100_000 - 10 * 99.01)
+        await db.close()
+    asyncio.run(go())
+
+
+def test_replay_equity_row_uses_every_mark_of_the_bar_so_the_worst_drop_is_seen(tmp_path, monkeypatch):
+    """Rehearsal 2: BNO is marked before USO at the same bar instant. The row written at BNO's mark still held
+    yesterday's USO price and USO's own mark was throttled, so a low on a day before a sale never reached the score."""
+    from tankerwatch import replay as replay_mod
+    from tankerwatch.trading.paper import max_drawdown_for
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-dd")
+        await pb.mark("USO", 80.0, ts=utcnow() - timedelta(days=6))
+        order = await pb.submit(Order(id=new_order_id(), ts=utcnow() - timedelta(days=5), symbol="USO", side="buy",
+                                      qty=1000, account="donald"))
+        bars = [order.ts + timedelta(days=d) for d in (1, 2, 3)]
+        for ts, uso in zip(bars, (80.0, 70.0, 78.0)):                       # bought, low, recovered
+            await pb.mark("BNO", 30.0, ts=ts)
+            await pb.mark("USO", uso, ts=ts)
+        rows = await db.equity_curve(account="donald", replay_id="rp-dd")
+        assert [r["equity"] for r in rows] == [99_990.0, 89_990.0, 97_990.0]    # one row a bar, at that bar's close
+        assert await max_drawdown_for(db, "donald", "rp-dd") == 0.1
         await db.close()
     asyncio.run(go())
 

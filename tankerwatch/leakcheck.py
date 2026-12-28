@@ -66,8 +66,32 @@ HTTP_ROUTES: tuple[tuple[str, str], ...] = (
     ("compare.days", "/api/compare/days?days=60"),
     ("briefing", "/api/briefing?symbol=USO"),
     ("research.runs", "/api/research/runs?limit=200"),
+    # founders audit BR-6: readers the DB-level probes do not cover (dashboard, Terminal, Paper Desk, Tracker)
+    ("status", "/api/status"),
+    ("connectors", "/api/connectors"),
+    ("logs", "/api/logs?limit=500"),
+    ("prices", "/api/prices?symbol=USO&limit=50"),
+    ("trading.practice", "/api/trading/practice"),
+    ("trading.portfolio", "/api/trading/portfolio"),
+    ("trading.orders", "/api/trading/orders"),
+    ("trading.fills", "/api/trading/fills"),
+    ("trading.equity", "/api/trading/equity"),
+    ("trading.accounts", "/api/trading/accounts"),
+    ("trading.briefing", "/api/trading/briefing?symbol=USO"),
+    ("cargo.summary", "/api/cargo/summary"),
+    ("fleet.regions", "/api/fleet/regions"),
+    ("vessels", "/api/vessels"),
+    ("signals.features", "/api/signals/features"),
+    ("compare", "/api/compare"),
+    ("sim.status", "/api/sim/status"),
+    ("sim.replay.status", "/api/sim/replay/status"),
+    ("research.summary", "/api/research/summary"),
 )
-_TS_KEYS = frozenset({"ts", "quote_ts", "bar_ts", "date", "day", "last_report_ts", "clock", "latest_ts"})
+#: HTTP routes whose stamps are when the research engine *ran* (wall clock), not market data: informational, like
+#: the ``research.*`` DB probes (a run whose ``window.end`` is past the clock is caught by ``research.runs``).
+HTTP_INFO_ROUTES: frozenset[str] = frozenset({"research.runs", "research.summary"})
+_TS_KEYS = frozenset({"ts", "quote_ts", "bar_ts", "date", "day", "last_report_ts", "clock", "latest_ts",
+                      "last_message_at", "updated_at", "latest", "newest_ts", "as_of"})
 
 
 # ----------------------------------------------------------------------------------------------- helpers
@@ -585,7 +609,7 @@ async def _probe_http(rep: _Report, client: Any) -> None:
             stamps: list[datetime] = []
             _walk_ts(body, stamps)
             return stamps, f"GET {path}: {len(stamps)} timestamps in the response.", {"http_status": status}
-        await rep.probe(f"http.{name}", "read", one)
+        await rep.probe(f"http.{name}", "info" if name in HTTP_INFO_ROUTES else "read", one)
 
 
 # ----------------------------------------------------------------------------------------------- entry point

@@ -93,9 +93,9 @@ def check_rules(symbol: str, side: str, qty: float, fill_price: float, *, cash: 
         commission: override of :func:`commission_for` (defaults to the instrument table).
     """
     sym = str(symbol).strip().upper()
-    if qty is None or qty <= 0:
-        return False, "quantity must be positive"
-    if fill_price is None or fill_price <= 0:
+    if qty is None or not math.isfinite(qty) or qty <= 0:
+        return False, "quantity must be a positive finite number"
+    if fill_price is None or not math.isfinite(fill_price) or fill_price <= 0:
         return False, f"no valid price for {sym}"
     if is_future(sym):
         return False, FUTURES_REJECT_MSG

@@ -115,11 +115,23 @@ def set_watchlist(symbols: Iterable[Any]) -> list[str]:
 
 
 # ---- reading bars ----
+def _replay_active() -> bool:
+    """True while a blind replay owns the clock (``tankerwatch.replay``); never raises (the module is optional)."""
+    try:
+        from .. import replay
+        return replay.active() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _upto() -> datetime:
-    """Upper bound of every read: five minutes of feed slack, except while the app clock is behind real time (a
-    replay, docs/REPLAY.md): then exactly the clock, so no bar after the replay clock is ever shown."""
-    now = utcnow()
-    return now if clock_offset() < timedelta(0) else now + timedelta(minutes=5)
+    """Upper bound of every read: five minutes of feed slack, except while a replay runs or the app clock is behind
+    real time (docs/REPLAY.md): then exactly the read cap (the replay clock, pinned at a hold), so no bar after
+    the replay clock is ever shown. Keyed on the replay itself, not on the sign of the offset: a rehearsal on
+    simulated data runs with a clock *ahead* of wall time and leaked the next intraday bar (BR-5)."""
+    if _replay_active() or clock_offset() < timedelta(0):
+        return read_cap()
+    return utcnow() + timedelta(minutes=5)
 
 
 def bar_seconds(source: str | None) -> int | None:

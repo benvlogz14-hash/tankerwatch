@@ -14,12 +14,12 @@ book), the bot's `RiskManager` (the bot's own orders) and the manual-order route
 
 | Rule | What it means | Where it bites |
 |---|---|---|
-| **R1 Never borrow** | No margin, no leverage. A buy may never cost more than the cash in the account; a fill that would make cash negative is refused (and re-checked at fill time for resting limits). Futures — `CL=F`, `BZ=F`, `MCL=F`, anything `=F` — are signal/reference symbols only: **not tradable by the bot or by any account**. | `OrderRejected` / HTTP 422 `futures are not tradable (R1: never borrow)`; `... (R1: never borrow)` for a cash shortfall. `trading.tradable` cannot add a future. |
-| **R2 Cash oil funds, long-only** | Tradable instruments: `USO` (WTI), `BNO` (Brent); `trading.instrument` defaults to `USO`. A sell may never exceed the quantity held (no shorts). Bearish or neutral signal ⇒ the bot **sells to cash and waits**; bullish ⇒ buys up to the ceiling. The bot never profits from a fall, by design. | 422 `... (R2: long only, no short selling)`; `... (R2: cash oil funds only: USO, BNO)`. |
+| **R1 Never borrow** | No margin, no leverage. A buy may never cost more than the cash in the account; a fill that would make cash negative is refused (and re-checked at fill time for resting limits). Futures — `CL=F`, `BZ=F`, `MCL=F`, anything `=F` — are signal/reference symbols only: **not tradable by the bot or by any account**. | `OrderRejected` / HTTP 422 `futures are not tradable (R1: never borrow)`; `... (R1: never borrow)` for a cash shortfall. `trading.tradable` cannot add a future, nor a leveraged / inverse fund (UCO, SCO): `normalise_tradable()` clamps it to `USO`/`BNO` and `PUT /api/config` / `Settings.save` refuse anything else (422). |
+| **R2 Cash oil funds, long-only** | Tradable instruments: `USO` (WTI), `BNO` (Brent) — the only values `trading.tradable` may hold (it can narrow the pair, never widen it); `trading.instrument` defaults to `USO`. A sell may never exceed the quantity held (no shorts). Bearish or neutral signal ⇒ the bot **sells to cash and waits**; bullish ⇒ buys up to the ceiling. The bot never profits from a fall, by design. | 422 `... (R2: long only, no short selling)`; `... (R2: cash oil funds only: USO, BNO)`. |
 | **R3 100 % ceiling with auto-trim** | Gross exposure (shares × mark) ≤ `trading.max_gross_pct` × equity after every fill, default 1.0 and **hard-clamped to 1.0** wherever it is read (a config value of 1.5 behaves as 1.0 and logs a warning). `trading.max_notional_pct` is the same ceiling per instrument (default 1.0, clamped). When marks push the **bot's** book above the ceiling the bot places a `trim` sell back under it on the next price tick (also while the drawdown kill switch is on). Manual desks are never trimmed; `GET /api/trading/accounts` flags them with `over_cap: true`. | 422 `... (R3: whole-account ceiling)`; orders with `kind: "trim"` in `GET /api/trading/orders`. |
-| **R4 Never negative, full stop at zero** | With R1+R2 equity cannot go below zero by construction. Belt and braces: if any paper account's equity ≤ 0 or cash < 0 (bug, bad fill, legacy short row) the paper broker cancels every resting order, sets kv `trading:halted = zero`, publishes bus topic `halt`, the bot stops itself and **every** new order in every account is refused (422) until a founder calls `POST /api/trading/reset_halt` (paper only; 422 while `live_enabled`). The bot stays stopped after the reset until started again. The same condition in a **replay book** halts the **replay** instead (its resting orders are cancelled, `halt` carries the `replay_id` and `scope: "replay"`, the session is stopped with reason `zero`); the practice accounts and the kv flag are left alone. | `Portfolio.zero_halted`, `/api/trading/accounts[].zero_halted`. |
+| **R4 Never negative, full stop at zero** | With R1+R2 equity cannot go below zero by construction. Belt and braces: if any paper account's equity ≤ 0 or cash < 0 (bug, bad fill, legacy short row) the paper broker sets kv `trading:halted = zero`, cancels every resting order, **closes every long position of every practice account** (a market sell at the current mark, recorded as a filled `halt-…` order with note `zero halt (R4): flatten, position closed`; a legacy short cannot be bought back under R1/R2 and a symbol without a mark is left open and logged), publishes bus topic `halt` (with the `closed` list), the bot stops itself and **every** new order in every account is refused (422) until a founder calls `POST /api/trading/reset_halt` with body `{"confirm": "RESET", "note": "…"}` (the Paper Desk's *Reset zero halt* button does this after a confirm dialog; an empty body or any other value is 422 and the halt stays; paper only: 422 while `live_enabled`). The bot stays stopped after the reset until started again. The same condition in a **replay book** halts the **replay** instead (its resting orders are cancelled, `halt` carries the `replay_id` and `scope: "replay"`, the session is stopped with reason `zero`); the practice accounts and the kv flag are left alone. | `Portfolio.zero_halted`, `/api/trading/accounts[].zero_halted`. |
 | **R5 Briefing before any trade** | **Binds every account** (Donald's finding 5: the founders' rule is "read all the data before any trade"). Before the bot submits **any** order — signal, trim, flatten, manual order on its own book — it builds the pre-trade briefing, and `POST /api/trading/order` builds the same briefing for every other book (`jeffrey`, `donald`, the dashboard, any name): not ready ⇒ **422** with `detail` = `briefing not ready (R5): <blockers joined by "; ">` as plain text, no order stored; ready ⇒ the briefing is stored in `orders.briefing_json` of the desk order too. The briefing itself (`tankerwatch.analytics.briefing.build(db, symbol)` when Donald's module is installed, else `tankerwatch.analytics.briefing_fallback`): AIS positions ≤ 30 min old and ≥ 50 live vessels in the last hour, the instrument's price ≤ 30 min old in market hours (≤ 1 day otherwise), signal ≤ 24 h, region stats ≤ 12 h — all measured on the simulated clock in simulation. Not ready ⇒ **no order**, blockers logged as `briefing_failed`, bus topic `briefing` `{ready: false, blockers, symbol}`. The briefing is stored with the order (`orders.briefing_json`) as the "why". The bot also refuses to trade on a cached price older than the same threshold. | `GET /api/trading/briefing?symbol=USO` → the briefing plus `implementation: donald | fallback`. |
-| **R6 Practice protocol** | kv `practice:started_at` is set on the bot's first paper trade. Weeks 1–2 are a health check (every rule followed, every decision explained; P&L too early to judge). Then ≥ 90 days on **real** data (kv `practice:real_days`, maintained by the scheduler; simulated days never count) against buy-and-hold USO. | `GET /api/trading/practice` → `{started_at, days_elapsed, real_days, bot_return_pct, buy_and_hold_uso_return_pct, verdict: health-check | running | eligible, message}`. |
+| **R6 Practice protocol** | kv `practice:started_at` is set **only** by the scheduler's gated real-day counter, on the first day with a live AIS position **and** a live, non-simulated price — never by a paper trade, never in simulation, never while a replay runs or the process clock is offset. Weeks 1–2 are a health check (every rule followed, every decision explained; P&L too early to judge). Then ≥ 90 days on **real** data (kv `practice:real_days`; simulated and replayed days never count) against buy-and-hold USO. `days_elapsed` is measured on the wall clock and the benchmark uses non-simulated USO prices only. A paper reset (`POST /api/trading/bot/reset`) restarts the **whole** protocol: clock, real-day counter and last counted day are cleared together and the reset is recorded in kv `practice:resets`. While a blind replay runs (or `practice:started_at` lies after the read cap) the report answers `verdict: unavailable` with `started_at`, the returns and the benchmark `null`: the practice start is the present and the benchmark's first bar would be a price from after the replay clock (docs/REPLAY.md, BR-3). | `GET /api/trading/practice` → `{started_at, days_elapsed, real_days, bot_return_pct, buy_and_hold_uso_return_pct, verdict: health-check | running | eligible, message, resets, last_reset_at}`. |
 | **R7 Real money stays OFF** | A non-paper order needs `trading.live_enabled: true` **and** `trading.live_ack: "I UNDERSTAND"` **and** a practice verdict of `eligible` (≥ 90 real days and bot ≥ benchmark). The refusal names the exact missing condition. If the practice report says the bot did not beat holding USO, the app says plainly: *do not use real money*. R1–R5 apply live too. Ryan set the ceiling at 100 % of the account; Jeffrey's warning stands: 100 % in one instrument means every oil move hits the whole account. | 422 `live-trading lock (R7): trading.live_enabled is false` / `... trading.live_ack is not 'I UNDERSTAND'` / `... practice verdict is 'running', 'eligible' required ...`. |
 
 ## Paper by default
@@ -28,7 +28,11 @@ book), the bot's `RiskManager` (the bot's own orders) and the manual-order route
   **cash account** (a buy spends `shares × price`, a sell returns it; `equity = cash + market value`),
   market fills at the last mark moved **one tick against you**, $0 commission on the cash oil funds,
   equity curve stored in SQLite. It never talks to the internet. A market order for a symbol with no
-  mark yet is refused (the cash rule cannot be checked without a price).
+  mark yet is refused (the cash rule cannot be checked without a price). A quantity or limit price that is
+  not a positive finite number (NaN, Infinity, 0, negative) is refused at the API (422) and by the broker;
+  a resting limit row whose price is NULL/NaN is cancelled at startup (`cancelled: limit_price is not a positive
+  finite number`) and a bad order found in a book is cancelled by the next mark instead of stalling the mark
+  loop that runs the R3 trim, the R4 zero-halt and the equity snapshots.
 - `trading.broker: alpaca` with `trading.alpaca_paper: true` (default) uses Alpaca's paper
   endpoint. No real money can move.
 - `trading.broker: ibkr` connects to TWS/Gateway on port **7497** (IBKR's paper port). Port 7496
@@ -102,7 +106,7 @@ again. When you do go live:
 | No shorts (R2) | always on | — | Sells are capped at the quantity held, in every account. |
 | Daily loss limit | 2 % of start-of-day equity | `trading.daily_loss_limit_pct` | No new risk until the next UTC day; selling to cash is always allowed. Bot only. |
 | Max drawdown kill switch | 10 % from peak equity | `trading.max_drawdown_pct` | Bot halts, status `error`, `halted: true`. Cleared only by **Clear kill switch** on the Trading screen (`POST /api/trading/bot/unhalt`), which re-arms the risk manager and keeps the account; **Reset paper account** (`POST /api/trading/bot/reset`) wipes the paper book and is refused for a live broker. A broker that cannot be read reports a *stale* portfolio and never trips the switch. Bot only; trims still run while halted. |
-| Zero halt (R4) | equity ≤ 0 or cash < 0 in any account | kv `trading:halted` | Everything stops; `POST /api/trading/reset_halt` (paper only) clears it. |
+| Zero halt (R4) | equity ≤ 0 or cash < 0 in any account | kv `trading:halted` | Every long position is sold, every resting order cancelled, everything stops; `POST /api/trading/reset_halt` with `{"confirm": "RESET"}` (paper only; Paper Desk button + confirm) clears it. |
 
 The bot sizes positions in **whole shares**: `strength × min(max_notional_pct, max_gross_pct) ×
 equity / (price + tick)`, never more than cash buys at the slipped price. A $100k account at USO 75
@@ -124,8 +128,8 @@ WTI: a $3–5 day in oil is a 4–7 % day for a fully invested account; a 2020-s
 | BZ=F (ICE Brent) | Brent crude futures, 1,000 bbl | contract | $0.01 | **no** |
 | MCL=F (Micro WTI) | One tenth of CL=F, priced off `CL=F` (`MARK_PROXY`) | contract | $0.01 | **no** |
 
-`trading/broker.py`: `TRADABLE_DEFAULT = ('USO', 'BNO')`, `is_future()` (any `=F` symbol),
-`is_tradable()`, `FUTURES_REJECT_MSG`. The multiplier / commission tables for the futures are kept
+`trading/broker.py`: `TRADABLE_DEFAULT = ('USO', 'BNO')` (= `config.TRADABLE_ALLOWED`), `is_future()` (any `=F` symbol),
+`is_tradable()`, `normalise_tradable()` (clamps `trading.tradable` to that pair), `FUTURES_REJECT_MSG`. The multiplier / commission tables for the futures are kept
 only so legacy rows in an old database are still valued correctly.
 
 ## Why no futures, in one paragraph
@@ -142,7 +146,7 @@ protocol benchmarks against *holding USO*, not against spot oil).
 
 - **Bus / WebSocket topics.** Besides the SPEC topics, `/ws` forwards `briefing`
   (`{ready: false, blockers: [str], symbol, implementation, ts, summary}` whenever R5 blocks an order),
-  `halt` (`{reason: 'zero', detail, ts, accounts}` when R4 trips), `sim` and `research`.
+  `halt` (`{reason: 'zero', detail, ts, accounts, closed: [{account, symbol, qty, price}]}` when R4 trips), `sim` and `research`.
 - **Briefing contract (R5).** `await tankerwatch.analytics.briefing.build(db, "USO")` → plain dict
   `{ready, blockers, sources, simulated, summary}` (SPEC shape). `bot.build_briefing()` imports Donald's module
   first and falls back to `tankerwatch.analytics.briefing_fallback` on `ImportError`; any other exception from
@@ -160,13 +164,16 @@ protocol benchmarks against *holding USO*, not against spot oil).
   and partitioned by `replay_id` (`db.equity_curve`, `equity_between`, `equity_before`).
 - **Routes.** `GET /api/trading/briefing?symbol=USO` → the briefing plus `implementation: donald | fallback`;
   `GET /api/trading/practice` → `{started_at, days_elapsed, real_days, bot_return_pct,
-  buy_and_hold_uso_return_pct, beats_benchmark, verdict, message}`; `POST /api/trading/reset_halt` →
-  `{ok, halted, running, status}` (422 while `live_enabled`); `GET /api/trading/portfolio` adds `zero_halted`;
+  buy_and_hold_uso_return_pct, beats_benchmark, verdict, message}`; `POST /api/trading/reset_halt` body `{confirm: "RESET", note?}` →
+  `{ok, halted, running, status}` (422 without the acknowledgement or while `live_enabled`); `GET /api/trading/portfolio` adds `zero_halted`;
   `GET /api/trading/accounts` rows add `gross_exposure`, `gross_pct`, `over_cap`, `zero_halted`;
   `GET /api/trading/orders` rows add `kind`, `trim`, `flatten`, `has_briefing`.
 - **R6 bookkeeping.** kv `practice:real_days` / `practice:last_real_day` / `practice:started_at` are written by
-  the scheduler's `_job_practice` (live/hybrid only, a UTC day counts once, only with a live AIS connector and
-  a non-simulated price younger than a day). `GET /api/trading/practice` uses `0` real days when missing.
+  the scheduler's `_job_practice` only (live/hybrid only, a wall-clock UTC day counts once, only with a live AIS
+  connector and a non-simulated price within a day of the wall clock; the job stands down while a replay runs
+  and `count_real_day()` refuses whenever the process clock is offset). The bot never writes them.
+  `TradingBot.reset_paper()` deletes all three and appends `{ts, started_at, real_days}` to kv `practice:resets`.
+  `GET /api/trading/practice` uses `0` real days when missing and reports `resets` / `last_reset_at`.
 - **Paper Desk (Donald).** The instrument list is `USO`/`BNO` only; the server answers 422 for any `=F` symbol
   (`futures are not tradable (R1: never borrow)`), for a sell above the holding (`R2`), for a buy above cash
   (`R1`) and, before any of the book checks, for a briefing that is not ready (`briefing not ready (R5): ...`,
