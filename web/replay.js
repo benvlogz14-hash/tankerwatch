@@ -3,7 +3,8 @@
    Only starts and stops the replay; trades are placed on the Paper Desk, never here. */
 (function () {
   'use strict';
-  const SPEEDS = {60: 'x60', 200: 'x200', 600: 'x600'};
+  const SPEEDS = {0: 'One day at a time', 60: 'x60', 200: 'x200', 600: 'x600'};   // 0: the clock waits after each trading day
+  const CHOICES = {'': 'Choose one', buy: 'Buy', sell: 'Sell', hold: 'Hold, no trade'};
   const WHO = {donald: 'Donald (blind)', bot: 'The bot', jeffrey: 'Jeffrey', benchmark_uso: 'Just holding USO'};
   const path = id => `/api/sim/replay/${encodeURIComponent(id)}`;
   const CSS = `.tw-rp{color:#000;font:1rem/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;background:#F0F0F0;padding:10px;display:flex;flex-direction:column;gap:12px;max-width:62em}
@@ -11,7 +12,9 @@
 .tw-rp .warn{background:#FFB000;border:1px solid #000;padding:8px 10px}.tw-rp .err{background:#fff;border:2px solid #C00000;padding:8px 10px}
 .tw-rp .box{background:#C0C0C0;border:2px solid;border-color:#fff #808080 #808080 #fff;padding:10px}
 .tw-rp form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}.tw-rp label{display:flex;flex-direction:column;gap:3px}
-.tw-rp input,.tw-rp select{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;height:auto}
+.tw-rp textarea{width:100%;min-height:4.4em;resize:vertical}.tw-rp .note{display:flex;flex-direction:column;gap:8px}.tw-rp .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tw-rp ol{margin:0;padding:0;list-style:none;max-height:18em;overflow:auto;background:#fff;border:1px solid #808080}.tw-rp li{padding:6px 8px;border-top:1px solid #DFDFDF;white-space:pre-wrap;overflow-wrap:anywhere}
+.tw-rp input,.tw-rp select,.tw-rp textarea{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;height:auto}
 .tw-rp progress{width:100%;height:16px;accent-color:#000080}.tw-rp .clock{font:bold 1.45rem/1.3 "Courier New","Lucida Console",monospace}
 .tw-rp table{border-collapse:collapse;width:100%;background:#fff}.tw-rp th,.tw-rp td{border:1px solid #808080;padding:6px 8px;text-align:right}.tw-rp th{background:#C0C0C0}
 .tw-rp th:first-child,.tw-rp td:first-child{text-align:left}`;
@@ -29,7 +32,7 @@
   function recall() { try { return localStorage.getItem(KEY); } catch { return null; } }
   function keep(id) { kept.id = id; try { id == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, id); } catch { /* private window */ } }
   let S = null;
-  const kept = {start: daysAgo(30), end: '', speed: '600', id: recall()};   // survives a visit to the dashboard to trade
+  const kept = {start: daysAgo(30), end: '', speed: '0', id: recall(), choice: '', reason: '', wrong: '', noted: null};   // survives a visit to the dashboard to trade
 
   async function call(path, body) {
     const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
@@ -46,7 +49,7 @@
       const d = await call(path, body);
       if (S !== s) return;
       fail(s, d.missing ? 'Replay is not in this version of the app yet.' : '');
-      if (d.replay_id != null) { keep(d.replay_id); s.score = null; }
+      if (d.replay_id != null && d.replay_id !== kept.id) { keep(d.replay_id); kept.noted = null; s.score = null; }
     } catch (e) { if (S === s) fail(s, `That did not work. ${e.message}`); }
     s.busy = false;
     return load();
@@ -78,8 +81,18 @@
     s.run.hidden = !s.on;
     if (s.on) {
       s.clock.textContent = when(s.now.clock); s.bar.value = num(s.now.pct) || 0;
-      s.span.textContent = `From ${when(s.now.start)} to ${when(s.now.end)}, at x${s.now.speed}.`;
+      s.span.textContent = `From ${when(s.now.start)} to ${when(s.now.end)}, ${s.now.mode === 'step' ? 'one trading day at a time' : `at x${s.now.speed}`}.`;
     }
+    const step = s.on && s.now.mode === 'step', done = kept.noted === s.now.clock;
+    s.step.hidden = !step;
+    if (step) {
+      s.noteSet.disabled = !s.now.waiting || done || !!s.busy;
+      s.next.disabled = !s.now.waiting || !done || !!s.busy;
+      s.wait.textContent = !s.now.waiting ? 'Playing the day.' : done ? 'Note saved. Place any trade on the Paper Desk now, then go to the next day.' : 'The clock is waiting. Write the decision down, then trade it.';
+    }
+    const notes = s.score && Array.isArray(s.score.notes) ? s.score.notes : [];
+    s.notesBox.hidden = !notes.length || s.on;
+    if (!s.notesBox.hidden) s.notes.replaceChildren(...notes.map(n => h('li', {}, h('b', {}, `${when(n.ts)}, ${WHO[n.account] || n.account || 'unknown'}`), `\n${n.text ?? ''}`)));
     s.result.hidden = !s.score || s.on;
     if (!s.result.hidden) {
       s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
@@ -87,19 +100,39 @@
       s.verdict.textContent = typeof s.score.verdict === 'string' ? s.score.verdict : '';
     }
   }
+  /** Saved before the clock can move, so a reason can never be written after seeing the result. */
+  async function saveNote() {
+    const s = S, clock = s.now.clock;
+    if (!kept.choice || !kept.reason.trim() || !kept.wrong.trim()) return fail(s, 'Fill in all three: the decision, the reason, and what would prove it wrong.');
+    s.busy = true; draw(s);
+    try {
+      const d = await call(`${path(kept.id)}/note`, {account: 'donald', text: `Decision: ${CHOICES[kept.choice]}\nReason: ${kept.reason.trim()}\nWrong if: ${kept.wrong.trim()}`});
+      if (d.missing) throw new Error('Notes are not in this version of the app yet.');
+      Object.assign(kept, {noted: clock, choice: '', reason: '', wrong: ''});
+      if (S === s) { fail(s); for (const e of [s.choice, s.reason, s.wrong]) e.value = ''; }
+    } catch (e) { if (S === s) fail(s, `The note was not saved. ${e.message}`); }
+    s.busy = false;
+    if (S === s) draw(s);
+  }
   function mount(root) {
     unmount();
     if (!document.getElementById('tw-replay-css')) document.head.append(h('style', {id: 'tw-replay-css'}, CSS));
     const s = S = {root, now: {}};
-    const field = (name, e, k) => { e.value = kept[k]; e.addEventListener('change', () => { kept[k] = e.value; }); return h('label', {}, name, e); };
+    const field = (name, e, k) => { e.value = kept[k]; e.addEventListener('input', () => { kept[k] = e.value; }); return h('label', {}, name, e); };
     s.err = h('div', {class: 'err', role: 'alert', hidden: true});
     s.none = h('div', {class: 'err', role: 'status', hidden: true}, 'Replay is not in this version of the app yet, so these controls are off.');
     s.go = h('button', {type: 'submit'}, 'Start replay'); s.stop = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/stop`, {})}, 'Stop');
     s.fields = h('fieldset', {style: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 14px'},
       field('Start on', h('input', {type: 'date', required: true, max: daysAgo(1)}), 'start'), field('End on (blank for today)', h('input', {type: 'date', max: daysAgo(0)}), 'end'),
-      field('Speed', h('select', {}, Object.entries(SPEEDS).map(([v, t]) => h('option', {value: v}, t))), 'speed'));
+      field('Pace', h('select', {}, Object.entries(SPEEDS).map(([v, t]) => h('option', {value: v}, t))), 'speed'));
     s.clock = h('div', {class: 'clock'}); s.bar = h('progress', {max: 100, value: 0, 'aria-label': 'Replay progress'}); s.span = h('p', {});
     s.run = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Replay clock'), s.clock, s.bar, s.span, h('p', {}, 'Nothing after this moment is shown anywhere in the app. ', h('a', {href: '#dashboard'}, 'Trade it on the Paper Desk.')));
+    s.choice = h('select', {}, Object.entries(CHOICES).map(([v, t]) => h('option', {value: v}, t))); s.reason = h('textarea', {maxlength: 1500}); s.wrong = h('textarea', {maxlength: 1500});
+    s.noteSet = h('fieldset', {class: 'note', style: 'border:0;padding:0;margin:0;min-width:0'}, field('Decision', s.choice, 'choice'), field('Reason', s.reason, 'reason'), field('What would prove it wrong', s.wrong, 'wrong'),
+      h('div', {class: 'bar'}, h('button', {type: 'button', onclick: saveNote}, 'Save note')));
+    s.next = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/step`, {})}, 'Next day'); s.wait = h('span', {role: 'status'});
+    s.step = h('div', {class: 'box note', hidden: true}, h('h3', {}, "Today's decision"), s.noteSet, h('div', {class: 'bar'}, s.next, s.wait));
+    s.notes = h('ol', {tabindex: 0}); s.notesBox = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Decisions, as written at the time'), s.notes);
     s.body = h('tbody'); s.verdict = h('p', {style: 'margin-top:8px'});
     s.result = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Score of the last replay'), h('table', {}, h('thead', {}, h('tr', {}, ['Account', 'Return', 'Worst drop', 'Trades'].map(t => h('th', {scope: 'col'}, t)))), s.body), s.verdict);
     root.replaceChildren(h('div', {class: 'tw-rp'},
@@ -109,9 +142,9 @@
         h('form', {onsubmit: e => {
           e.preventDefault();
           if (kept.end && kept.end <= kept.start) return fail(s, 'The end date must be after the start date.');
-          act('/api/sim/replay', {start: kept.start, ...(kept.end ? {end: kept.end} : {}), speed: +kept.speed, symbols: ['USO', 'BNO']});
+          act('/api/sim/replay', {start: kept.start, ...(kept.end ? {end: kept.end} : {}), ...(+kept.speed ? {speed: +kept.speed} : {mode: 'step'}), symbols: ['USO', 'BNO']});
         }}, s.fields, s.go, s.stop)),
-      s.run, s.result));
+      s.run, s.step, s.result, s.notesBox));
     draw(s);
     s.timer = setInterval(load, 2000);
     return load();

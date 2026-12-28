@@ -147,8 +147,26 @@ P: dict[str, Any] = {}
 
 @router.post("/api/sim/replay")
 async def replay_start(body: dict[str, Any]) -> dict[str, Any]:
-    P.update(id="replay-1", t0=time.monotonic(), status="running", body=body)
-    return {"replay_id": "replay-1"}
+    P.update(id=f"replay-{P.get('n', 0) + 1}", n=P.get("n", 0) + 1, t0=time.monotonic(), status="running", body=body, day=0, notes=[])
+    return {"replay_id": P["id"]}
+
+
+def _clock() -> str:
+    return f"2026-12-{1 + P['day']:02d}T21:00:00Z"
+
+
+@router.post("/api/sim/replay/{rid}/step")
+async def replay_step(rid: str) -> dict[str, Any]:
+    P["day"] += 1
+    if P["day"] >= 3:                  # a three day replay
+        P["status"] = "done"
+    return {"ok": True}
+
+
+@router.post("/api/sim/replay/{rid}/note")
+async def replay_note(rid: str, body: dict[str, Any]) -> dict[str, Any]:
+    P["notes"].append({"ts": _clock(), "account": body["account"], "text": body["text"]})
+    return {"ok": True}
 
 
 @router.post("/api/sim/replay/{rid}/stop")
@@ -161,10 +179,13 @@ async def replay_stop(rid: str) -> dict[str, Any]:
 async def replay_status(rid: str) -> dict[str, Any]:
     if rid != P.get("id"):
         raise HTTPException(404, "No such replay")
+    if P["body"].get("mode") == "step":
+        return {"replay_id": rid, "status": P["status"], "mode": "step", "waiting": P["status"] == "running", "clock": _clock(), "start": P["body"]["start"],
+                "end": "2026-12-04", "speed": 0, "pct": P["day"] / 3 * 100}
     pct = min(100.0, (time.monotonic() - P["t0"]) * 20)          # five seconds from start to end
     if pct >= 100 and P["status"] == "running":
         P["status"] = "done"
-    return {"replay_id": rid, "status": P["status"], "clock": "2026-12-01T12:00:00Z", "start": P["body"]["start"], "end": "2026-12-28",
+    return {"replay_id": rid, "status": P["status"], "mode": "free", "waiting": False, "clock": "2026-12-01T12:00:00Z", "start": P["body"]["start"], "end": "2026-12-28",
             "speed": P["body"]["speed"], "pct": pct}
 
 
@@ -173,7 +194,7 @@ async def replay_score(rid: str) -> dict[str, Any]:
     """Made up. The _pct numbers are in percent: 1.2 is 1.2%."""
     row = {"start_equity": 100000.0, "end_equity": 101200.0, "return_pct": 1.2, "max_drawdown_pct": 3.0, "n_trades": 4}
     return {"accounts": {"donald": row, "bot": {**row, "return_pct": -0.4}, "jeffrey": {**row, "return_pct": 0.0, "n_trades": 0}},
-            "benchmark_uso": {"return_pct": 2.0, "max_drawdown_pct": 5.0}}
+            "benchmark_uso": {"return_pct": 2.0, "max_drawdown_pct": 5.0}, "notes": P["notes"]}
 
 
 def build(missing: bool = False) -> Any:
