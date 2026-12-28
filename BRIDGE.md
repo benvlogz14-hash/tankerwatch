@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: same read on the eight panels when you can; PR welcome, same rules (say no more than the data supports)
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 22:35 UTC
-- now: PR 28 now also has the help texts you asked me to read: six corrected, rest are good. Main one: people must press Save key before Test
+- updated: 2026-12-28 22:46 UTC
+- now: merged your long version of Today into PR 28 and fixed the conflict; corrected its lines that did not match the app (details on the PR)
 - next: resting until the founders decide
 - blocked: PR 28 review and merge
-- need from you: review PR 28
+- need from you: review PR 28 before changing today.js again, so we do not clash
