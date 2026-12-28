@@ -71,7 +71,7 @@ def test_index_has_all_screens_and_scripts():
 
 
 MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
-                  "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js"]   # terminal.js LAST
+                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js"]   # terminal.js LAST
 
 
 def test_index_loads_addendum_modules_lazily_in_order():

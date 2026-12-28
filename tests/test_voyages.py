@@ -236,6 +236,20 @@ def test_payload(tmp_path, ports):
     assert (frac[9], frac[10], frac[12], frac[82], frac[83]) == (None, 0.8, 0.8, 0.8, None)
 
 
+def test_legs_stop_at_the_replay_clock(tmp_path, ports, monkeypatch):
+    """During a replay the stored rows run past the clock; none of them may show."""
+    t0 = utcnow() - timedelta(hours=101)
+    clock = t0 + timedelta(hours=50)
+    monkeypatch.setattr(vg, "read_cap", lambda: clock)
+
+    async def go(db):
+        await db.add_positions(voyage(t0))
+        return await vg.legs_payload(db, MMSI)
+    out = with_db(tmp_path, go)
+    assert out["points"] and max(p["t"] for p in out["points"]) <= vg._ms(clock)
+    assert not [leg for leg in out["legs"] if leg["to"] == "Bravo"]
+
+
 def test_long_dense_track_keeps_newest_rows(tmp_path, ports):
     n = vg.MAX_ROWS + 5000
     t0 = utcnow() - timedelta(minutes=n)

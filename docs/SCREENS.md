@@ -17,7 +17,7 @@ What each screen shows and which routes it calls. Every route is served by the a
 | Compare | Alt+P | Normal, up, down and tagged days laid over each other | `/api/compare`, `/api/compare/days`, `/api/compare/tag` |
 | Tracker | Alt+R | Up to six ships: trails, speed, draught, load and voyage legs | `/api/vessels`, `/api/vessels/{mmsi}/track`, `/api/vessels/{mmsi}/legs` |
 | News | Alt+W | Oil stories by topic. Live data only; never affects the signal | `/api/news` |
-| Simulation | Alt+L | **Live runs:** simulated fleet with a speed slider, and research runs as they finish. **Findings:** what the runs taught us. **Replay** (not switched on yet): blind trading of past dates | `/api/sim/*`, `/api/research/*`, `/api/vessels/{mmsi}/track` |
+| Simulation | Alt+L | **Live runs:** simulated fleet with a speed slider, and research runs as they finish. **Findings:** what the runs taught us. **Replay:** blind trading of past dates, one day at a time, with the future hidden (`docs/REPLAY-PROTOCOL.md`) | `/api/sim/*`, `/api/briefing`, `/api/research/*`, `/api/vessels/{mmsi}/track` |
 | Terminal (corner button) | | Typed or spoken commands. Opens screens and answers questions. Asks before starting or stopping the practice bot and never places trades | Those of the feature asked for, plus `/api/voice*` for speech |
 
 Live updates arrive over the WebSocket at `/ws`.
