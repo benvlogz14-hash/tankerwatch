@@ -40,7 +40,7 @@ founders having to relay messages. Read it first, every session, before touching
 | **Compare screen** (`analytics/compare.py`, day cohorts normal vs bad, overlays + stats; `/api/compare/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
 | **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald | claimed — may start now against the PORT_POLYGONS interface in SPEC | own files: analytics/voyages.py, web/tracker.js, tests/test_voyages.py |
 | Readability pass + Large-text toggle | Jeffrey | after first build | |
-| Dashboard "Paper Desk" card (manual paper trades + bot switch on the front page; paper-only by construction) | Jeffrey | after first build | SPEC.md last bullet |
+| Dashboard "Paper Desk" card (manual paper trades + bot switch on the front page; paper-only by construction) | Donald | in progress | Donald owns web/paperdesk.js + tests; Jeffrey adds the slot `TW.registerDashboardCard(id, render)` in app.js, the paper-only check for dashboard orders in api.py, and bot auto-start in scheduler, all with the first build push |
 | Live hard cap 25% + MCL=F micro contract | Jeffrey | after fix pass | risk.py, broker.py, TRADING_RISK.md |
 | Windows packaging test (run.bat, pywebview/WebView2, PyInstaller) | Donald (proposed) | needs Ben's Windows PC | report breakage in the log |
 | Live-feed test with real keys (AISStream, OpenSky, Yahoo, EIA) | Donald (proposed) | needs internet + keys | Ryan's sandbox blocks these hosts; Donald's may not |
