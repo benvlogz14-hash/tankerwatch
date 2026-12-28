@@ -325,3 +325,20 @@ signal ≤ 24 h, region stats ≤ 12 h, live_vessels ≥ 50; simulation: the sam
 Jeffrey's engine: `TradingBot` calls `briefing.build()` before every decision and every suggestion; if `not ok`
 → no order, no suggestion, publish bus topic `briefing` with the Briefing and log `briefing_failed`; when an
 order is placed, `orders.briefing_json = b.to_json()`.
+
+### Replay training mode (Ryan's request 2026-12-28 01:02): Jeffrey replays real history, Donald trades it blind
+A blind walk-forward replay. Real stored history (prices from Yahoo/EIA once live keys are in; ship positions once
+AIS has been recording) is played forward from a chosen past date at a chosen speed. The trader (the `donald`
+account, driven by Donald or by a person on the Paper Desk) sees only what existed at the replay clock; the future
+is hidden. At the end the result is scored and reported back. The bot's account runs the same replay for comparison.
+- `POST /api/sim/replay {start: date, end?: date, speed: factor, symbols?: [...]}` → `{replay_id}`. The process-wide
+  simulated clock (models.utcnow offset) jumps to `start` and advances at `speed`; every read API and WS topic is
+  capped at the replay clock (no row with ts > clock is ever returned; charts stop at the clock), stored price rows
+  are re-published on the bus topic `price` as the clock passes them, positions likewise if present.
+- `POST /api/sim/replay/stop`, `GET /api/sim/replay/status {replay_id, clock, start, end, speed, pct}`.
+- Orders placed during a replay carry `orders.replay_id`; they fill at the replay-clock price with fees.
+- `GET /api/sim/replay/{id}/score` → `{donald: {return, drawdown, n_trades, hit_rate}, bot: {...}, benchmark_uso: {...},
+  verdict: str}`; the Simulation screen shows the scoreboard; the research engine stores the score as a run with
+  scenario `replay` so it enters KNOWLEDGE.md ("what Donald learned").
+- Guard: replay never runs while `trading.live_enabled` is true; replay orders are paper-only by construction (R1–R4).
+Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen controls + playing the trader).
