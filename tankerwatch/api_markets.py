@@ -1,7 +1,7 @@
 """REST routes for the Markets screen. In api.py: `app.include_router(api_markets.router)` before the static mount."""
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -32,12 +32,10 @@ async def put_watchlist(body: WatchlistBody) -> list[dict[str, Any]]:
     return await get_watchlist()
 
 
-@router.get("/api/prices")
-async def get_prices(symbol: str = markets.OIL, range: Optional[str] = None, limit: int = 2000) -> Any:  # noqa: A002
-    """With `range`: chart bars and signal bands. Without: the raw stored PricePoints."""
+@router.get("/api/markets/prices")
+async def get_prices(symbol: str = markets.OIL, range: str = "3m") -> dict[str, Any]:  # noqa: A002
+    """Chart bars and signal bands. The raw price history stays at main's own `/api/prices`."""
     db = await get_db()
-    if range is None:
-        return await db.prices(symbol, max(1, min(limit, 20000)))
     try:
         symbol = markets.normalize_symbols([symbol])[0]
         await markets.ensure_simulated(db, [symbol])

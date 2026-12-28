@@ -1,6 +1,6 @@
-/* Interactive canvas charts for TankerWatch. Load after charts.js; it extends the global TWCharts:
- *   TWCharts.candles(el, bars, opts)              bars: [{t,o,h,l,c,v}], t in epoch ms
- *   TWCharts.line(el, series, {interactive:true})  series: [{name,color,points:[[x,y]],band:[[x,lo,hi]]}]
+/* Interactive canvas charts for the Markets, Compare and Tracker screens. Separate from charts.js (TWCharts):
+ *   TWMarketsChart.candles(el, bars, opts)   bars: [{t,o,h,l,c,v}], t in epoch ms
+ *   TWMarketsChart.line(el, series, opts)    series: [{name,color,points:[[x,y]],band:[[x,lo,hi]]}]
  * Both return a handle: {setData, append, resetView, destroy, el}. Wheel or +/- zooms, drag or arrows pan,
  * double-click or 0 resets, hover shows a crosshair and readout. No external libraries.
  */
@@ -8,9 +8,9 @@
   'use strict';
   const C = {navy: '#000080', teal: '#008080', red: '#C00000', green: '#008000', amber: '#FFB000', magenta: '#800080',
              ink: '#000000', muted: '#4A4A4A', grid: '#C0C0C0', white: '#FFFFFF'};
-  const FONT = '12px "Courier New", "Lucida Console", monospace';
-  const PAD = {l: 8, r: 74, t: 10, b: 24};
+  const PAD = {l: 8, r: 74, t: 10, b: 24};  // at a 12px font; Chart.scale() grows r and b with the page's text size
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const snap = v => Math.round(v) + 0.5;  // 1px lines land on whole pixels
   const two = n => String(n).padStart(2, '0');
 
   function compact(v) {
@@ -43,6 +43,7 @@
       el.appendChild(this.canvas);
       this.ctx = this.canvas.getContext('2d');
       this.mouse = null; this.drag = null; this.frame = 0;
+      this.scale();
       this.resetView();
       const on = (t, f, o) => this.canvas.addEventListener(t, f, o);
       on('wheel', e => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.002), this.xAt(e.offsetX)); }, {passive: false});
@@ -73,10 +74,16 @@
       this.ro = new ResizeObserver(() => this.redraw());
       this.ro.observe(el);
     }
+    /** Follow the page's root font size, so the Large text setting reaches the canvas too. */
+    scale() {
+      this.fontPx = Math.max(12, Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.89) || 12);
+      const k = this.fontPx / 12;
+      this.pad = {l: PAD.l, t: PAD.t, r: Math.round(PAD.r * k), b: Math.round(PAD.b * k)};
+    }
     extent() { return this.model.extent(); }
-    plotW() { return Math.max(1, this.canvas.clientWidth - PAD.l - PAD.r); }
-    xAt(px) { const [a, b] = this.view; return a + (px - PAD.l) / this.plotW() * (b - a); }
-    px(x) { const [a, b] = this.view; return PAD.l + (x - a) / (b - a) * this.plotW(); }
+    plotW() { return Math.max(1, this.canvas.clientWidth - this.pad.l - this.pad.r); }
+    xAt(px) { const [a, b] = this.view; return a + (px - this.pad.l) / this.plotW() * (b - a); }
+    px(x) { const [a, b] = this.view; return this.pad.l + (x - a) / (b - a) * this.plotW(); }
     resetView() { this.view = this.extent().slice(); this.redraw(); }
     setView(a, b) {
       const [lo, hi] = this.extent(), span = clamp(b - a, Math.min(this.model.minSpan, hi - lo), hi - lo);
@@ -103,17 +110,19 @@
       if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
         this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
       }
+      this.scale();
+      const pad = this.pad, fpx = this.fontPx;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = C.white; g.fillRect(0, 0, w, h);
-      g.font = FONT; g.textBaseline = 'middle';
+      g.font = `${fpx}px "Courier New", "Lucida Console", monospace`; g.textBaseline = 'middle';
       const m = this.model;
       if (m.empty()) {
         g.fillStyle = C.muted; g.textAlign = 'center';
         g.fillText(this.opts.emptyText || 'NO DATA YET', w / 2, h / 2);
         return;
       }
-      const x0 = PAD.l, x1 = w - PAD.r, y1 = h - PAD.b, volH = m.hasVolume && this.opts.volume ? Math.round((y1 - PAD.t) * 0.18) : 0;
-      const y0 = PAD.t, yb = y1 - (volH ? volH + 6 : 0);
+      const x0 = pad.l, x1 = w - pad.r, y1 = h - pad.b, volH = m.hasVolume && this.opts.volume ? Math.round((y1 - pad.t) * 0.18) : 0;
+      const y0 = pad.t, yb = y1 - (volH ? volH + 6 : 0);
       let [lo, hi] = m.yRange(this.view);
       if (lo === hi) { const d = Math.abs(lo) * 0.01 || 1; lo -= d; hi += d; }
       const padY = (hi - lo) * 0.06; lo -= padY; hi += padY;
@@ -142,7 +151,7 @@
         if (x < x0 || x > x1) continue;
         g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
         const cx = clamp(x, x0 + half, x1 - half);
-        if (cx - half > lastRight + 10) { g.fillText(label, cx, y1 + 13); lastRight = cx + half; }
+        if (cx - half > lastRight + 10) { g.fillText(label, cx, y1 + pad.b / 2 + 1); lastRight = cx + half; }
       }
       g.setLineDash([]); g.strokeStyle = C.ink;
       g.beginPath(); g.moveTo(x0, y1 + 0.5); g.lineTo(x1 + 0.5, y1 + 0.5); g.lineTo(x1 + 0.5, y0); g.stroke();
@@ -158,23 +167,24 @@
     }
     crosshair(g, hit, cx, b) {
       const x = Math.round(cx) + 0.5, y = Math.round(this.mouse.y) + 0.5;
+      const line = this.fontPx + 4;
       g.strokeStyle = C.ink; g.setLineDash([2, 2]);
       g.beginPath(); g.moveTo(x, b.y0); g.lineTo(x, b.y1);
       const inPlot = y >= b.y0 && y <= b.yb;
       if (inPlot) { g.moveTo(b.x0, y); g.lineTo(b.x1, y); }
       g.stroke(); g.setLineDash([]);
       if (inPlot) {
-        g.fillStyle = C.navy; g.fillRect(b.x1 + 1, y - 9, PAD.r - 1, 18);
+        g.fillStyle = C.navy; g.fillRect(b.x1 + 1, y - line / 2 - 1, this.pad.r - 1, line + 2);
         g.fillStyle = C.white; g.textAlign = 'left';
         g.fillText(b.fmt(b.lo + (b.yb - y) / (b.yb - b.y0) * (b.hi - b.lo)), b.x1 + 6, y);
       }
       const lines = hit.lines(b.fmt), w = Math.max(...lines.map(l => g.measureText(l.text).width)) + (lines.some(l => l.color) ? 28 : 14);
-      const h = lines.length * 16 + 8, tx = x + 12 + w > b.x1 ? x - 12 - w : x + 12, ty = clamp(this.mouse.y - h - 8, b.y0, b.y1 - h);
-      g.fillStyle = '#FFFFE1'; g.fillRect(tx, ty, w, h);
+      const h = lines.length * line + 8, tx = x + 12 + w > b.x1 ? x - 12 - w : x + 12, ty = clamp(this.mouse.y - h - 8, b.y0, b.y1 - h);
+      g.fillStyle = C.white; g.fillRect(tx, ty, w, h);
       g.strokeStyle = C.ink; g.strokeRect(Math.round(tx) + 0.5, Math.round(ty) + 0.5, Math.round(w), h);
       g.textAlign = 'left';
       lines.forEach((l, i) => {
-        const ly = ty + 12 + i * 16;
+        const ly = ty + 4 + line / 2 + i * line;
         if (l.color) { g.fillStyle = l.color; g.fillRect(tx + 7, ly - 4, 8, 8); }
         g.fillStyle = C.ink; g.fillText(l.text, tx + (l.color ? 21 : 7), ly);
       });
@@ -225,9 +235,9 @@
         }
       }
       if (this.style === 'line') {
-        g.strokeStyle = C.navy; g.lineWidth = 1.5; g.beginPath();
-        for (let i = a; i <= b; i++) g[i === a ? 'moveTo' : 'lineTo'](p.X(i), p.Y(this.bars[i].c));
-        g.stroke(); g.lineWidth = 1;
+        g.strokeStyle = C.navy; g.lineWidth = 1; g.beginPath();
+        for (let i = a; i <= b; i++) g[i === a ? 'moveTo' : 'lineTo'](snap(p.X(i)), snap(p.Y(this.bars[i].c)));
+        g.stroke();
         return;
       }
       for (let i = a; i <= b; i++) {
@@ -286,9 +296,9 @@
         g.fill(); g.globalAlpha = 1;
       }
       for (const s of this.series) {
-        g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2; g.beginPath();
-        s.points.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](p.X(q[0]), p.Y(q[1])));
-        g.stroke(); g.lineWidth = 1;
+        g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 1; g.beginPath();
+        s.points.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](snap(p.X(q[0])), snap(p.Y(q[1]))));
+        g.stroke();
         if (s.points.length <= 30) s.points.forEach(q => g.fillRect(Math.round(p.X(q[0])) - 2, Math.round(p.Y(q[1])) - 2, 5, 5));
       }
     }
@@ -302,8 +312,7 @@
     }
   }
 
-  const TW = window.TWCharts = window.TWCharts || {};
-  const plainLine = TW.line;
+  const TW = window.TWMarketsChart = {compact};
 
   TW.candles = function (el, bars, opts) {
     opts = Object.assign({volume: false, style: 'candles', format: v => v.toFixed(2)}, opts);
@@ -331,13 +340,9 @@
   };
 
   TW.line = function (el, series, opts) {
-    if (!(opts && opts.interactive)) {
-      if (plainLine) return plainLine.call(TW, el, series, opts);
-      opts = Object.assign({}, opts);
-    }
+    opts = opts || {};
     const chart = new Chart(el, new LineModel(series, opts), opts);
     return {el, chart, setData(next) { chart.setModel(new LineModel(next, opts)); },
             resetView: () => chart.resetView(), destroy: () => chart.destroy()};
   };
-  TW.compact = TW.compact || compact;
 })();

@@ -1,7 +1,7 @@
 /* Markets and Compare screens. Everything is scoped under .tw-mc; palette values fall back when styles.css is absent. */
 .tw-mc{--g:var(--win-grey,#C0C0C0);--gd:var(--win-grey-dark,#808080);--nv:var(--navy,#000080);--dn:var(--red,#C00000);--up:var(--green,#008000);
   display:flex;flex-direction:column;height:100%;min-height:520px;box-sizing:border-box;background:var(--paper,#F0F0F0);color:var(--ink,#000);
-  font:13.5px/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif}
+  font:1rem/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif}
 .tw-mc *{box-sizing:border-box;border-radius:0}
 .tw-mc [hidden]{display:none!important}
 .tw-mc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--g);border-bottom:1px solid var(--gd)}
@@ -17,7 +17,7 @@
 .tw-mc-field.narrow{width:64px;margin-left:6px}
 .tw-mc-field:focus-visible,.tw-mc-check input:focus-visible{outline:1px dotted #000}
 .tw-mc-check{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
-.tw-mc-stamp{margin-left:auto;font-size:12.5px}
+.tw-mc-stamp{margin-left:auto;font-size:0.926rem}
 .tw-mc-stamp.sim{background:var(--amber,#FFB000);padding:2px 8px;font-weight:bold}
 .tw-mc-body{flex:1;display:grid;gap:10px;padding:10px;min-height:0}
 .tw-mc-body.markets{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
@@ -36,22 +36,22 @@
 .tw-mc-table tbody tr.sel,.tw-mc-table tbody tr.sel .up,.tw-mc-table tbody tr.sel .down{background:var(--nv);color:#fff}
 .tw-mc-link{font:inherit;font-weight:bold;color:inherit;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
 .tw-mc-spark{display:block;width:60px;height:18px}
-.tw-mc-spark polyline{fill:none;stroke:#000;stroke-width:1.3}
+.tw-mc-spark polyline{fill:none;stroke:#000;stroke-width:1;shape-rendering:crispEdges}
 .tw-mc-spark .up{stroke:var(--up)} .tw-mc-spark .down{stroke:var(--dn)} .tw-mc tr.sel .tw-mc-spark polyline{stroke:#fff}
 .tw-mc-add{display:flex;flex-wrap:wrap;gap:6px}
 .tw-mc-add .tw-mc-field[type=text]{flex:1 1 90px}
 .compare .tw-mc-add .tw-mc-field[type=text]{flex-basis:140px}
 .tw-mc-error{color:var(--dn);font-weight:bold}
 .tw-mc-error:not(:empty){padding:4px 10px}
-.tw-mc-h{margin:0;font-size:14.5px;line-height:1.4;font-weight:bold}
-.tw-mc-h .ohlc{margin-left:14px;font:13.5px "Courier New","Lucida Console",monospace;white-space:pre-wrap}
+.tw-mc-h{margin:0;font-size:1.07rem;line-height:1.4;font-weight:bold}
+.tw-mc-h .ohlc{margin-left:14px;font:1rem "Courier New","Lucida Console",monospace;white-space:pre-wrap}
 .tw-mc-plot{flex:1 0 300px;min-height:300px;background:#fff;border:2px solid;border-color:var(--gd) #fff #fff var(--gd)}
 .tw-mc-plot.short{flex:none;height:150px;min-height:150px;margin-top:6px}
 .tw-mc-legend,.tw-mc-chips{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
-.tw-mc-legend .hint{color:var(--muted,#4A4A4A);font-size:12.5px}
+.tw-mc-legend .hint{color:var(--muted,#4A4A4A);font-size:0.926rem}
 .tw-mc-key{display:inline-flex;align-items:center;gap:6px}
 .tw-mc-key i{width:12px;height:12px;border:1px solid #000}
 .tw-mc-key i.long{background:var(--up)} .tw-mc-key i.short{background:var(--dn)}
 .tw-mc-note{margin:8px 0 0;max-width:90ch}
-.tw-mc-note.small{color:#4A4A4A;font-size:12.5px}
+.tw-mc-note.small{color:#4A4A4A;font-size:0.926rem}
 @media(max-width:820px){.tw-mc-body.markets,.tw-mc-body.compare{grid-template-columns:minmax(0,1fr)}.tw-mc-scroll{flex:none;max-height:260px}}
