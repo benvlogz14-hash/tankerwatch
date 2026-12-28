@@ -362,7 +362,7 @@ class PricesConnector(Connector):
         try:
             return await asyncio.to_thread(_pull)
         except Exception as e:  # noqa: BLE001
-            log.warning("yfinance fallback failed for %s: %s", symbol, e)
+            log.debug("yfinance fallback failed for %s: %s", symbol, e)   # the poll logs one summary line
             return []
 
     async def fetch_history(self, symbol: str, days: int = 365) -> list[PricePoint]:
