@@ -371,10 +371,20 @@ def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings, read
         rejected = [x for x in await db.orders() if x.status == "rejected"]
         assert rejected and "R1" in rejected[0].note
         assert len(await db.fills()) == 1
-        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                               # R6 clock started
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None            # R6: a paper trade never starts the clock
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())     # stand in for the scheduler's counter
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "95")
+        await db.set_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY, utcnow().date().isoformat())
         await tb.reset_paper()
         assert await db.orders() == [] and await db.fills() == [] and await db.equity_curve() == []
+        # the whole protocol restarts: clock, real-day counter and last counted day go together (PM-3)
         assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None
+        assert await db.get_kv(bot_mod.PRACTICE_REAL_DAYS_KEY) is None
+        assert await db.get_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY) is None
+        resets = json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))
+        assert len(resets) == 1 and resets[0]["real_days"] == 95 and resets[0]["started_at"]
+        rep = await tb.practice()
+        assert rep["real_days"] == 0 and rep["resets"] == 1 and rep["last_reset_at"] == resets[0]["ts"]
         port = await tb.portfolio()
         assert port.positions == [] and port.cash == pytest.approx(100_000) and tb.running
         await tb.stop()

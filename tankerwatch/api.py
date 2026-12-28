@@ -899,7 +899,8 @@ def create_app() -> FastAPI:
     @app.get("/api/trading/practice")
     async def api_trading_practice(request: Request) -> Any:
         """R6 practice protocol: ``{started_at, days_elapsed, real_days, bot_return_pct,
-        buy_and_hold_uso_return_pct, verdict: 'health-check' | 'running' | 'eligible', message}``."""
+        buy_and_hold_uso_return_pct, verdict: 'health-check' | 'running' | 'eligible', message, resets,
+        last_reset_at}`` (the clock starts only on real data; a paper reset restarts the whole protocol)."""
         try:
             bot_mod = lazy("trading.bot")
         except ImportError as e:

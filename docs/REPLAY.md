@@ -182,10 +182,13 @@ does **not** publish while a replay runs (and never publishes a bar newer than `
 Two scheduler/simulator details the trading rules rely on:
 
 - **R6 real-day counter.** `Scheduler.count_real_day()` runs as job `_job_practice` every 10 real minutes in
-  live/hybrid mode. It writes kv `practice:real_days` (integer string), `practice:last_real_day` (UTC date, so a
-  day counts once) and `practice:started_at` the first time, only when a live AIS connector (never the simulator)
-  is `live` and the latest price of `trading.instrument` is less than a day old and not from the simulator.
-  Simulated days never count. Constants: `PRACTICE_REAL_DAYS_KEY`, `PRACTICE_LAST_REAL_DAY_KEY`,
+  live/hybrid mode. It writes kv `practice:real_days` (integer string), `practice:last_real_day` (wall-clock UTC
+  date, so a day counts once) and `practice:started_at` the first time, only when a live AIS connector (never the
+  simulator) is `live` and the latest price of `trading.instrument` is within a day of the **wall** clock and not
+  from the simulator. Simulated days never count, and neither does replayed history: the job stands down while a
+  replay owns the clock (like the region-stats, signal and equity timers) and `count_real_day()` returns False
+  whenever `models.clock_offset()` is non-zero, so a replay that moves the clock into the past can never have
+  historical dates counted. Constants: `PRACTICE_REAL_DAYS_KEY`, `PRACTICE_LAST_REAL_DAY_KEY`,
   `PRACTICE_STARTED_KEY` in `scheduler.py`; `GET /api/trading/practice` reads them.
 - **R5 price cadence in simulation.** `SimulatorConnector.PRICE_SIM_SECONDS = 900`: a price tick is emitted
   whenever 15 simulated minutes have passed (or 10 real seconds, whichever comes first), so the 30-minute price

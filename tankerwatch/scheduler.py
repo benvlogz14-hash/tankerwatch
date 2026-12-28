@@ -35,7 +35,7 @@ from typing import AsyncIterator, Any, Callable, Optional
 from .bus import bus
 from .config import redact_secrets, settings
 from .ingest.base import Connector
-from .models import ConnectorStatus, realnow, utcnow
+from .models import ConnectorStatus, clock_offset, realnow, utcnow
 
 log = logging.getLogger("tankerwatch.scheduler")
 
@@ -516,25 +516,34 @@ class Scheduler:
 
         Writes kv ``practice:real_days`` (integer string), ``practice:last_real_day`` (UTC date) and, the first
         time, ``practice:started_at``. Simulated data never counts: nothing happens in simulation mode or
-        when the latest price of the traded instrument came from the simulator. Returns True when a day was added.
+        when the latest price of the traded instrument came from the simulator. Replayed history never counts
+        either: the counter stands down while a blind replay runs or the process clock is offset at all, and
+        "today" and the price's age are measured on the WALL clock, so a replay that moves the clock into the
+        past cannot have historical dates counted as real-data days. Returns True when a day was added.
         """
         if self.data_mode not in ("live", "hybrid") or self.db is None:
             return False
+        if self._replay_owns_analytics() or clock_offset() != timedelta(0):
+            log.debug("practice day count skipped: a replay owns the clock / the clock is offset")
+            return False
         try:
-            today = utcnow().date().isoformat()
+            now = realnow()
+            today = now.date().isoformat()
             if await self.db.get_kv(PRACTICE_LAST_REAL_DAY_KEY) == today:
                 return False
             ais_live = any(c.status.state == "live" for n, c in self.connectors.items() if c.kind == "ais" and n != SIMULATOR)
             px = await self.db.latest_price(str(settings.get("trading.instrument", "USO")))
             px_live = (px is not None and not str(px.source or "").lower().startswith(("simulator", "sim"))
-                       and (utcnow() - px.ts) < timedelta(days=1))
+                       and abs(now - px.ts) < timedelta(days=1))   # a daily bar sits at 23:59:59 today
             if not (ais_live and px_live):
                 return False
             n = int(float(await self.db.get_kv(PRACTICE_REAL_DAYS_KEY) or 0)) + 1
             await self.db.set_kv(PRACTICE_REAL_DAYS_KEY, str(n))
             await self.db.set_kv(PRACTICE_LAST_REAL_DAY_KEY, today)
             if not await self.db.get_kv(PRACTICE_STARTED_KEY):
-                await self.db.set_kv(PRACTICE_STARTED_KEY, utcnow().isoformat())
+                await self.db.set_kv(PRACTICE_STARTED_KEY, now.isoformat())
+                self._push(make_log_entry("practice protocol clock started (R6): first live AIS position + live price",
+                                          "info", "scheduler"))
             self._push(make_log_entry(f"practice: real-data day {n} counted (R6)", "info", "scheduler"))
             return True
         except Exception as e:  # noqa: BLE001
@@ -630,7 +639,11 @@ class Scheduler:
             return
         await self._sleep(120.0)
         while True:
-            await self.count_real_day()
+            if self._replay_owns_analytics():
+                # replayed history is not live running: the day counter stands down like the other analytics jobs
+                log.debug("practice timer: a replay owns the clock, standing down")
+            else:
+                await self.count_real_day()
             await self._sleep(self.PRACTICE_CHECK_S)
 
     def _spawn(self, coro: Any, name: str) -> None:

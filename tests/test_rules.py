@@ -476,7 +476,12 @@ def test_r6_practice_report_and_r7_live_gate(tmp_path, ready_briefing):
         await tb.start()
         await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
         await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
-        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                 # clock starts on the first trade
+        assert len(await db.orders()) == 1                                    # the bot traded...
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None          # ...but a trade never starts the clock (R6)
+        rep = await tb.practice()
+        assert rep["started_at"] is None and rep["verdict"] == "health-check" and "real-data day" in rep["message"]
+        # the scheduler's gated counter is the only writer: stand in for its first real-data day
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
         rep = await tb.practice()
         assert rep["verdict"] == "health-check" and rep["days_elapsed"] < 1 and rep["bot_return_pct"] is not None
         # 100 days in, 90 real days, bot ahead of buy-and-hold USO -> eligible
@@ -536,6 +541,81 @@ def client():
     settings.data["trading"] = saved
     dbmod._db = None
     bot_mod._bot = None
+
+
+def test_r6_simulated_trades_never_start_the_practice_clock(tmp_path, ready_briefing):
+    """PM-1: in simulation (an offset clock, simulator-sourced prices) the bot's first paper fill leaves
+    kv practice:started_at unset; only the scheduler's gated real-day writer may stamp it. Once stamped, the
+    report measures days_elapsed on the WALL clock (not the 60x simulated clock) and scores buy-and-hold USO
+    on non-simulated prices only."""
+    async def go():
+        db = await Database(tmp_path / "r6sim.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        set_clock_offset(timedelta(days=1))                                  # the simulator runs a day ahead
+        try:
+            await tb.start()
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="simulator:tick"))
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            assert len(await db.orders()) == 1 and (await db.orders())[0].status == "filled"
+            assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None      # simulated data never counts
+            rep = await tb.practice()
+            assert rep["started_at"] is None and rep["days_elapsed"] == 0.0 and rep["buy_and_hold_uso_return_pct"] is None
+            # a clock stamped 2 real days ago reads 2 days on the wall clock even though the offset clock says 3
+            wall = utcnow() - timedelta(days=1)
+            await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, (wall - timedelta(days=2)).isoformat())
+            await db.add_prices([PricePoint(symbol="USO", ts=wall - timedelta(days=2), close=10.0, source="simulator:1d"),
+                                 PricePoint(symbol="USO", ts=wall - timedelta(hours=1), close=20.0, source="simulator:tick")])
+            rep = await tb.practice()
+            assert 1.9 < rep["days_elapsed"] < 2.1
+            assert rep["buy_and_hold_uso_return_pct"] is None                 # simulator prices never score the benchmark
+            await db.add_prices([PricePoint(symbol="USO", ts=wall - timedelta(days=2), close=100.0, source="yahoo:1d"),
+                                 PricePoint(symbol="USO", ts=wall - timedelta(minutes=30), close=110.0, source="yahoo:5m")])
+            rep = await tb.practice()
+            assert rep["buy_and_hold_uso_return_pct"] == pytest.approx(10.0)  # the real prices only
+            await tb.stop()
+        finally:
+            set_clock_offset(None)
+            await db.close()
+    asyncio.run(go())
+
+
+def test_r6_reset_paper_restarts_the_whole_protocol_and_is_recorded(tmp_path, ready_briefing):
+    """PM-3: POST /api/trading/bot/reset (reset_paper) wipes the track record, so it also clears the real-day
+    counter and last counted day, and records the reset (count + dates) in the practice report."""
+    async def go():
+        db = await Database(tmp_path / "r6reset.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        await tb.start()
+        started = utcnow() - timedelta(days=100)
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, started.isoformat())
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "95")
+        await db.set_kv(bot_mod.PRACTICE_LAST_REAL_DAY_KEY, utcnow().date().isoformat())
+        assert (await tb.practice())["real_days"] == 95
+        await tb.reset_paper()
+        for key in (bot_mod.PRACTICE_STARTED_KEY, bot_mod.PRACTICE_REAL_DAYS_KEY, bot_mod.PRACTICE_LAST_REAL_DAY_KEY):
+            assert await db.get_kv(key) is None, key
+        rep = await tb.practice()
+        assert rep["started_at"] is None and rep["real_days"] == 0 and rep["verdict"] == "health-check"
+        assert rep["resets"] == 1 and rep["last_reset_at"]
+        resets = json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))
+        assert resets[0]["real_days"] == 95 and resets[0]["started_at"] == started.isoformat()
+        # a second reset is appended, never overwritten; the restarted window carries the reset note
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
+        await tb.reset_paper()
+        rep = await tb.practice()
+        assert rep["resets"] == 2 and len(json.loads(await db.get_kv(bot_mod.PRACTICE_RESETS_KEY))) == 2
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, utcnow().isoformat())
+        assert "paper reset 2x" in (await tb.practice())["message"]
+        # the verdict can never be 'eligible' right after a reset: 0 real days whatever the counter said before
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, (utcnow() - timedelta(days=100)).isoformat())
+        await db.add_prices([PricePoint(symbol="USO", ts=utcnow() - timedelta(days=100), close=100.0, source="t"),
+                             PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t")])
+        assert (await tb.practice())["verdict"] == "running"
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
 
 
 def test_api_rules_apply_to_every_account(client, monkeypatch):
