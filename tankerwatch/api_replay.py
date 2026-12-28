@@ -1,10 +1,14 @@
 """REST routes for replay training mode (SPEC Addendum 3). Included lazily from ``api.OPTIONAL_ROUTERS``.
 
-    POST /api/sim/replay {start, end?, speed, symbols?}  -> session status incl. replay_id (409/422 on refusal)
+    POST /api/sim/replay {start, end?, speed|mode, symbols?} -> session status incl. replay_id (409/422 on refusal)
     GET  /api/sim/replay/status                           -> running (or last) session
     POST /api/sim/replay/stop                             -> stop the running session
     GET  /api/sim/replay/{id}      POST /api/sim/replay/{id}/stop      GET /api/sim/replay/{id}/score
     POST /api/sim/replay/{id}/step (step mode: play one trading day)   POST /api/sim/replay/{id}/note {account, text}
+
+Status and score both carry ``final`` (false while running: the score is "so far", to the clock), ``ended_at``
+(the clock when the replay ended; the score is marked there, never at the planned ``end``) and ``hold_clock``
+(the clock of the current/last step-mode hold, 23:59:59 of a trading day). ``/score`` never answers 409.
 """
 from __future__ import annotations
 

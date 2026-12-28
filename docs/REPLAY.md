@@ -42,9 +42,10 @@ Deliberately **not capped**:
 - `vessels` statics (`get_vessel`, `list_vessels`): reference data with no history to hide. During a replay the
   statics carry a recent `updated_at`; capping them would blank every vessel's dimensions and class, which the
   cargo physics and the briefing need to interpret the replayed positions.
-- the trading ledger (`orders`, `fills`, `equity_curve`): the paper broker rebuilds every account's book from
-  *all* stored fills at connect; hiding "future" fills would corrupt cash and positions. Replay scoring filters
-  by `replay_id`, not by time.
+- the order/fill ledger (`orders`, `fills`): the paper broker rebuilds every book from *all* stored fills at
+  connect; hiding "future" fills would corrupt cash and positions. Replay scoring filters by `replay_id` **and**
+  by time (`ts <= clock`, findings 1-3). `equity_curve` reads **are** capped (finding 8) and partitioned by
+  `replay_id` (finding 3); see builder B's notes in `db.py`.
 - `price_span()` (MIN/MAX timestamps, no values) and `price_bars_between(..., uncapped=True)`, which exist for
   the replay driver only: it must pre-load the bars it is about to play. Nothing else may use them.
 - `kv`.
@@ -81,26 +82,48 @@ simulator history replays just the same, which is how it is tested offline.
 |---|---|
 | `POST /api/sim/replay` | `{start: "YYYY-MM-DD" or ISO, end?: same, speed: 1..600, symbols?: [...]}` → the session status incl. `replay_id`. `speed` is **simulated minutes per real second** (the simulator's unit; ×600 = 10 simulated hours per real second). Default symbols `USO, BNO, CL=F, BZ=F`; default `end` = end of stored history, at most 365 days. |
 | | **409** while `trading.live_enabled` is true or another replay runs; **422** when the stored history does not cover `start` (the detail names the earliest available day) or holds no bars in the window; 400 for a bad date. |
-| `GET /api/sim/replay/status` | the running (else the last) session: `{replay_id, status, running, start, end, speed, clock, pct, symbols, bars_total, bars_published, positions_published, signals_published, started_real, finished_real, history: {earliest, latest}}` |
+| `GET /api/sim/replay/status` | the running (else the last) session: `{replay_id, status, running, final, start, end, ended_at, speed, clock, pct, mode, waiting, hold_clock, step_target, steps, day, symbols, bars_total, bars_published, positions_published, signals_published, started_real, finished_real, history: {earliest, latest}}` |
 | `POST /api/sim/replay/stop` | stop the running session (404 when none) |
 | `GET /api/sim/replay/{id}` · `POST /api/sim/replay/{id}/stop` | one session (also after a restart, from kv `sim:replay:<id>`) |
-| `GET /api/sim/replay/{id}/score` | scoreboard, below (incl. `notes`) |
+| `GET /api/sim/replay/{id}/score` | scoreboard, below (incl. `notes`); works on a running replay too (`final: false`, "so far" to the clock; never 409) |
 | `POST /api/sim/replay/{id}/step` · `POST /api/sim/replay/{id}/note {account, text}` | step mode, next section |
 | `POST /api/sim/speed {factor}` · `POST /api/sim/pause {paused}` · `GET /api/sim/status` | fleet-simulator controls (`api_sim.py`, see "Simulator clock protocol"); 409 while a replay owns the clock |
 
 ### Step mode and decision notes (Donald's #19, SPEC 02:25 UTC)
 
 `POST /api/sim/replay {start, end?, mode: "step", symbols}` starts a replay whose clock **holds** (`waiting: true`,
-`clock` unchanged, nothing published) until `POST /api/sim/replay/{id}/step`. A step plays exactly one trading day:
-to 23:59:59 of the day holding the first stored bar after the clock (with daily bars stamped 00:00 that is the
-following day; with hourly bars the first step finishes the start day), at ×600 = ~2.4 real seconds, then holds again
-(`sim` events `replay_step` → `replay_tick`… → `replay_waiting`). A step is refused with **409** and a plain message
-while the current day (`day` in the status) has no `donald` note, or while the day is still playing, or on a
-free-running replay. `POST /api/sim/replay/{id}/note {account, text}` appends a row to `replay_notes(replay_id,
-ts, account, text)` stamped with the **replay clock** (`db.add_replay_note`; there is no update or delete), 422 on
-empty text, 409 once the replay is over; `/score` returns `notes: [{ts, account, text}]`. The status carries
-`mode: free|step`, `waiting`, `step_target`, `steps`, `day`. `GET /api/sim/replay/{unknown}` answers 404 with detail
-`"no replay with id <id>"` (never the bare "Not Found"). Protocol: `docs/REPLAY-PROTOCOL.md` (Donald).
+`clock` unchanged, nothing published) until `POST /api/sim/replay/{id}/step`. **Hold points are end-of-day instants**
+(Donald's PR #20, finding 4b): the start hold is **23:59:59 UTC of the start day** (`hold_clock`; the whole start day
+is visible, incl. its daily bar, which is stamped 23:59:59 since finding 4a), and a step plays exactly one trading day:
+to 23:59:59 of the first day after the clock that has a stored bar (days without a bar — weekends, holidays — are
+skipped), at ×600 = ~2.4 real seconds, then holds again (`sim` events `replay_step` → `replay_tick`… →
+`replay_waiting`). An order placed at a hold rests and fills at the next day's bar (the first bar strictly after the
+decision). A step is refused with **409** and a plain message while there is no `donald` note **stamped with the
+current hold clock** (`has_note_at_hold`: the exact instant, not the date — finding 6; notes carry the hold clock, so
+a note written at this hold always matches and a note from an earlier hold never does), or while the day is still
+playing, or on a free-running replay. `POST /api/sim/replay/{id}/note {account, text}` appends a row to
+`replay_notes(replay_id, ts, account, text)` stamped with the **replay clock** (`db.add_replay_note`; there is no
+update or delete), 422 on empty text, 409 once the replay is over; `/score` returns `notes: [{ts, account, text}]`.
+The status carries `mode: free|step`, `waiting`, `hold_clock`, `step_target`, `steps`, `day`, `final`, `ended_at`.
+**A hold is exact** (finding 8): the offset clock (`utcnow()`) keeps drifting forward in real time between the
+driver's ticks (up to `TICK_REAL_SECONDS`), so at every hold the session pins `models.read_cap()` at the hold clock
+(`set_read_cap_pin`; cleared when the clock moves again and when the replay ends) and a replay fill plus its equity
+snapshot are stamped with the bar they were taken at (`fills.ts == fills.bar_ts`). Nothing stamped after 23:59:59
+is readable while the clock officially holds there. The session is registered as the active replay
+(`current_id()`) before its first publish, so the bot reacting to the start-hold signal trades the replay book.
+`GET /api/sim/replay/{unknown}` answers 404 with detail `"no replay with id <id>"` (never the bare "Not Found").
+Protocol: `docs/REPLAY-PROTOCOL.md` (Donald).
+
+**Analytics at the clock (finding 11).** The scheduler computes fleet totals and the composite score on real-time
+timers, so during a replay (a day in 2.4 s) they went stale and the briefing said NOT READY. The session now
+recomputes them itself, as-of the replay clock, **at every hold point (the start included) and in free mode at least
+once per simulated day**, before `waiting` turns true and before `replay_waiting` is published:
+`analytics.fleet.compute_region_stats(db, now=clock)` (rows stamped at the clock, read through the capped `db`),
+then `analytics.signals.compute_signal(db, now=clock)` (`now=` added for this: the row sits exactly at the hold, never
+a few ms ahead of the capped reads), then `region_stats` (the rows) and `signal` go out on the bus (the signal once:
+the driver does not re-publish a signal it computed itself as stored history). A failing analytics module is logged
+and the replay goes on. Verified on the simulated 60-day history: `GET /api/trading/briefing?symbol=USO` is
+`ready: true` at the start hold and at every step (regions/price/signal ≈ 0.2 s old; finding 9).
 
 **Fills at the next bar** (SPEC (e), rule agreed with Donald): while `replay.current_id()` is set, the paper
 broker (`trading/paper.py`) does not fill a market order at the current mark. It passes R1–R3 against the current
@@ -109,13 +132,26 @@ every published bar as `PaperBroker.mark(symbol, close, ts=bar.ts)` and the orde
 `bar.ts > order.ts` (strictly after the decision, never a price already shown), slipped one tick against the
 trader, the cash/short checks run again at fill time, and the fill records the bar in `Fill.bar_ts`
 (`fills.bar_ts`). In step mode the trader decides while the clock holds, so the next bar is the first bar of the
-next stepped day. Outside a replay market orders fill at the mark as before. A replay order still resting when
-the replay stops fills at the next ordinary mark (its `replay_id` stays), so stop a replay only after its last
-bar if the score should include every decision.
+next stepped day. Outside a replay market orders fill at the mark as before. **A replay order still resting when
+the replay ends (done or stopped) is cancelled** (finding 10): the session runs the end hooks registered with
+`replay.register_end_hook(async fn(session))` (the paper broker's `on_replay_end` cancels its in-memory resting
+orders) and then sweeps the `orders` table itself (`db.cancel_replay_orders(replay_id)` when present, else row by
+row): status `cancelled`, note `… | replay ended`, an `order` event per cancelled order. The broker also refuses to
+fill any order whose `replay_id` differs from the current replay (`None` outside a replay), so nothing left over
+from a replay can fill at a practice price.
+
+**Books per replay (finding 3).** The paper broker keeps one book per `(account, replay_id)`: during a replay every
+account (bot, jeffrey, donald, any) trades a fresh book with `trading.starting_cash` and no positions; the practice
+books (`replay_id` NULL) are untouched and come back when the replay ends. The session exposes the id as
+`replay.current_id()` / `ReplaySession.id`; `db.upsert_order`, `db.add_fill` and `db.add_equity` stamp it, and the
+ledger reads (`db.orders/fills/equity_curve/equity_between`) take `replay_id` (default: the active book). Scoring
+reads only this replay's fills and equity rows.
 
 ### What a session does
 
-1. Guards, coverage check (`db.price_span`), pre-load of the bars in the window (uncapped read).
+1. Guards, coverage check (`db.price_span`), pre-load of the bars in the window (uncapped read). In step mode the
+   clock is placed at the start hold (23:59:59 of the start day) and the analytics are recomputed at it before the
+   start returns (finding 11).
 2. Records kv `sim:replay` and `sim:replay:<id>` (`{replay_id, start, end, speed, started_real, status, ...}`,
    refreshed every 2 s and on finish).
 3. Takes the clock: remembers the offset in force, tells a running simulator to `release_clock()` (its speed
@@ -131,9 +167,10 @@ bar if the score should include every decision.
 5. Orders placed meanwhile get `orders.replay_id` (and fills `fills.replay_id`): `db.upsert_order` /
    `db.add_fill` stamp `replay.current_id()` when the caller left the field `None`, and a later status update
    never wipes it. The risk engine makes them paper-only (R1–R4); the replay itself places nothing.
-6. On `end`, stop or error: the clock goes back to what it was — the simulator's own persisted `sim_time` (and
-   its speed is restored) when it runs, else the previous offset — the kv record and a final `sim` frame are
-   written, and `current_id()` is `None` again.
+6. On `end`, stop or error: `ended_at = clock` is recorded (finding 2), the replay's resting orders are cancelled
+   (finding 10), the clock goes back to what it was — the simulator's own persisted `sim_time` (and its speed is
+   restored) when it runs, else the previous offset — the kv record (incl. `ended_at`, `hold_clock`, `final`) and a
+   final `sim` frame are written, and `current_id()` is `None` again.
 
 The scheduler stops a running replay before a connector restart or shutdown; the prices connector stores but
 does **not** publish while a replay runs (and never publishes a bar newer than `read_cap()`).
@@ -167,8 +204,8 @@ publishes nothing, and `kv sim:clock` keeps the simulator's own time, so a repla
 `GET /api/sim/replay/{id}/score` →
 
 ```json
-{"replay_id": "rp-…", "status": "done",
- "window": {"start", "end", "clock", "bars", "symbols"},
+{"replay_id": "rp-…", "status": "done", "mode": "step", "final": true, "ended_at": "…", "hold_clock": "…",
+ "window": {"start", "end", "ended_at", "clock", "as_of", "bars", "bars_total", "symbols"},
  "accounts": {"donald": {"start_equity", "end_equity", "return_pct", "max_drawdown_pct", "n_trades", "buys", "sells",
                          "round_trips", "hit_rate", "cash", "open_positions", "equity_points"},
               "bot": {...}, "jeffrey": {...}},
@@ -179,13 +216,19 @@ publishes nothing, and `kv sim:clock` keeps the simulator's own time, so a repla
  "donald": {...same as accounts.donald...}, "bot": {...}}
 ```
 
-- Accounts: every fill with this `replay_id` (cash flow incl. commissions) applied to the equity the account had
-  at the window start (its last `equity_curve` row before `start`, else `trading.starting_cash`); open positions
-  are marked at the last replayed close of their symbol. `max_drawdown_pct` runs over start, the stored equity
-  rows inside the window (the scheduler's snapshots carry the replay clock) and the end point. `hit_rate` =
-  winning sells / sells against average cost. Accounts beyond donald/bot/jeffrey appear when they traded.
-- Benchmark: `starting_cash` into **whole** USO shares at the first replayed USO close, held to the last one;
-  drawdown over the replayed closes.
+- **As-of rule (findings 1, 2).** Everything is computed from bars with `ts <= as_of`, where `as_of` is the replay
+  clock while the replay runs (`final: false`, a "so far" score; the verdict says so) and `ended_at` — the clock
+  when it was stopped or finished — afterwards (`final: true`). A replay stopped on 15 Dec with a planned end of
+  21 Dec is marked at the 15 Dec close: `window.end` keeps the plan, `window.ended_at` / `window.as_of` the fact,
+  `window.bars` counts the bars seen so far and `window.bars_total` the whole window.
+- Accounts (finding 3): every fill with this `replay_id` and `ts <= as_of` (cash flow incl. commissions) applied to
+  a fresh book opened at `trading.starting_cash` (no carry-over from the practice book or an earlier replay); open
+  positions are marked at the last replayed close `<= as_of` of their symbol. `max_drawdown_pct` runs over start,
+  this replay's stored equity rows up to `as_of` (`db.equity_between(..., replay_id=<id>)`; snapshots carry the
+  replay clock and id) and the end point. `hit_rate` = winning sells / sells against average cost. Accounts beyond
+  donald/bot/jeffrey appear when they traded in this replay.
+- Benchmark: `starting_cash` into **whole** USO shares at the first replayed USO close, held to the last close
+  `<= as_of`; drawdown over those closes.
 - The research engine may store the score as a run with scenario `replay` (not wired here).
 
 ### Blindness guard
