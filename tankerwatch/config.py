@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
             "CL=F", "BZ=F", "USO", "BNO", "XOM", "CVX", "SHEL", "BP", "TTE", "COP", "OXY", "VLO", "MPC", "PSX",
             "FRO", "STNG", "DHT", "EURN", "INSW", "TNK"]},
         "weather": {"enabled": True, "poll_seconds": 1800},
+        "news": {"enabled": True, "poll_seconds": 900},
         "simulator": {"enabled": True, "fleet_size": 420, "aircraft": 300, "speed_factor": 60.0, "seed": 7},
         "ai_analyst": {"enabled": False, "model": "claude-opus-5-6", "max_notes_per_day": 30},
     },

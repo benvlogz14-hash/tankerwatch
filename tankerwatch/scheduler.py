@@ -35,7 +35,7 @@ log = logging.getLogger("tankerwatch.scheduler")
 
 #: Ingest modules probed for ``CONNECTOR_CLASS``. Order == display order.
 CONNECTOR_MODULES: tuple[str, ...] = (
-    "aisstream", "aishub", "datalastic", "flights", "prices", "weather", "simulator",
+    "aisstream", "aishub", "datalastic", "flights", "prices", "weather", "news", "simulator",
 )
 SIMULATOR = "simulator"
 #: Data kinds a real connector can "cover"; in hybrid mode the simulator fills the rest.
