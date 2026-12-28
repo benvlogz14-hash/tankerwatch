@@ -41,6 +41,19 @@ registers one) and, as a fallback, directly in the ``orders`` table.
 Clock hand-over: if the simulator connector is running it is told to :meth:`release_clock` (speed 0, no
 offset writes) for the duration and gets the clock back (its own persisted ``sim_time``) and its speed when
 the replay ends or is stopped. Without a simulator the offset that was in force before the replay is restored.
+
+**What a replay writes, and repeatability** (Donald, PR #20 thread, 06:47 UTC): a replay must leave the shared
+history exactly as it found it, or the next replay over the same window reads this one's rows and trades
+differently. Everything the replay itself *re-publishes* is stored history (bars, positions, signals) and is
+never written again; what it *computes* at the hold points (``region_stats`` rows, the ``signal`` row, the
+bot's orders/fills/equity snapshots) is stamped with this session's ``replay_id`` by the db layer
+(``db.add_signal`` / ``add_region_stats`` / ``add_cargo`` read :func:`current_id`, like the ledger writes
+already did) and is invisible to every read outside this replay (``replay_id IS NULL OR replay_id = <current>``).
+Nothing is deleted at replay end: the rows stay for audit, and a new session has a new id that never matches
+them, so every replay starts from a clean slate of its own. Re-published events are **marked**
+(:func:`mark_replayed` / :func:`is_replayed`) so engines that would otherwise store a derived row for them do
+not: the cargo engine computes and publishes an estimate for a replayed position but never stores it (its
+cargo row already exists in history).
 """
 from __future__ import annotations
 
@@ -98,6 +111,43 @@ def register_end_hook(fn: Callable[["ReplaySession"], Awaitable[Any]]) -> Callab
         except ValueError:
             pass
     return _unregister
+
+
+#: Side attribute set on every event the replay re-publishes from stored history (bars, positions, signals).
+#: Handlers that derive and store rows from live events (the cargo engine) check :func:`is_replayed` and skip the
+#: store: the derived rows of a historical event already exist in history. It is a plain instance attribute, so
+#: ``model_copy`` keeps it and ``model_dump`` ignores it.
+REPLAYED_ATTR = "_tw_replayed"
+
+
+def mark_replayed(obj: Any) -> Any:
+    """Flag ``obj`` as re-published stored history (see :data:`REPLAYED_ATTR`); returns ``obj``. Never raises."""
+    try:
+        object.__setattr__(obj, REPLAYED_ATTR, True)
+    except Exception:  # noqa: BLE001 - slots / immutable payloads: is_replayed() falls back to the clock rule
+        pass
+    return obj
+
+
+def is_replayed(obj: Any) -> bool:
+    """True when ``obj`` is an event the replay re-published from stored history.
+
+    The marker set by :func:`mark_replayed` decides. Without one (a payload that could not carry the
+    attribute), an event stamped at or before the running replay's clock is history too: a replay plays the
+    past, so anything a live connector publishes meanwhile is stamped later than the replay clock. Outside a
+    replay nothing is replayed.
+    """
+    if getattr(obj, REPLAYED_ATTR, False):
+        return True
+    s = active()
+    if s is None:
+        return False
+    ts = getattr(obj, "ts", None)
+    if not isinstance(ts, datetime):
+        return False
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts <= s.clock
 
 
 try:  # the shared helper (finding 4a, models.py); the local copy keeps this module importable on an older tree
@@ -430,7 +480,8 @@ class ReplaySession:
             bar = self.bars[self._bar_idx]
             self._bar_idx += 1
             self.last_close[bar.symbol] = float(bar.close)
-            await self.bus.publish("price", bar)
+            # stored history going out again: marked so no engine stores a derived row for it (Donald, 06:47 UTC)
+            await self.bus.publish("price", mark_replayed(bar))
             self.bars_published += 1
         if self.publish_positions and self.clock > prev_clock:
             await self._publish_positions(prev_clock)
@@ -453,7 +504,8 @@ class ReplaySession:
         for i in range(0, len(rows), size):
             batch = rows[i:i + size]
             for p in batch:
-                await self.bus.publish("position", p)
+                # a historical position: its cargo row is already in history, the cargo engine must not store another
+                await self.bus.publish("position", mark_replayed(p))
             self.positions_published += len(batch)
 
     async def _publish_signals(self, prev_clock: datetime) -> None:
@@ -467,7 +519,7 @@ class ReplaySession:
             return
         for s in sigs:
             if prev_clock < s.ts <= self.clock and s.ts not in self._own_signal_ts:
-                await self.bus.publish("signal", s)
+                await self.bus.publish("signal", mark_replayed(s))
                 self.signals_published += 1
 
     # ------------------------------------------------------------------ analytics at the clock (finding 11)
@@ -1012,5 +1064,5 @@ async def load_from_kv(db: Any, replay_id: str, *, bus: Any = None) -> Optional[
 
 __all__ = ["ReplaySession", "ReplayError", "ReplayRefused", "ReplayUncovered", "start_replay", "stop_active",
            "current_id", "active", "get", "last", "load_from_kv", "parse_when", "clamp_speed", "max_drawdown_pct",
-           "register_end_hook", "end_of_day", "DEFAULT_SYMBOLS", "KV_KEY", "MIN_SPEED", "MAX_SPEED", "STEP_SPEED",
-           "RESTING_STATUSES", "REPLAY_ENDED_NOTE"]
+           "register_end_hook", "mark_replayed", "is_replayed", "end_of_day", "DEFAULT_SYMBOLS", "KV_KEY",
+           "MIN_SPEED", "MAX_SPEED", "STEP_SPEED", "RESTING_STATUSES", "REPLAY_ENDED_NOTE", "REPLAYED_ATTR"]

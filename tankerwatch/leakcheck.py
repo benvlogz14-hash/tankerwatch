@@ -7,7 +7,9 @@
 ``analytics.markets.quotes``, ``analytics.compare.list_days``, ``ingest.news.recent``, ``analytics.briefing.build``,
 ``research.knowledge.recent_runs`` ...), never raw SQL alone, and reports every timestamp those reads hand back
 that is later than the replay clock. A raw-SQL cross-check counts, per table, the rows *after* the clock that the
-capped reads hid (``hidden_by_cap``): not a leak, but proof that the cap is doing work.
+capped reads hid (``hidden_by_cap``): not a leak, but proof that the cap is doing work. ``history.replay_rows_hidden``
+counts the rows other replays wrote into ``signals`` / ``region_stats`` / ``cargo`` (``replay_id`` not NULL) and
+leaks when a capped read hands one of them back outside its replay.
 
 Report::
 
@@ -34,7 +36,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable, Optional
 
-from .db import Database
+from .db import REPLAY_HISTORY_TABLES, Database, replay_stamp
 from .models import clock_offset, read_cap, realnow, set_clock_offset, end_of_day
 
 log = logging.getLogger("tankerwatch.leakcheck")
@@ -43,6 +45,13 @@ log = logging.getLogger("tankerwatch.leakcheck")
 SYMBOLS: tuple[str, ...] = ("USO", "BNO", "CL=F", "BZ=F")
 #: Tables with a ``ts`` column that the capped reads hide rows from.
 CAP_TABLES: tuple[str, ...] = ("positions", "cargo", "prices", "signals", "region_stats", "news", "aircraft")
+#: Fingerprint columns per replay-partitioned table (``history.replay_rows_hidden``): what identifies a row to the
+#: screens' reads, which hand back models without ``replay_id`` or ``id``.
+REPLAY_KEYS: dict[str, tuple[str, ...]] = {
+    "signals": ("ts", "name", "value"),
+    "region_stats": ("region", "ts", "vessels", "laden_bbl"),
+    "cargo": ("mmsi", "ts", "cargo_bbl", "method"),
+}
 #: The process clock must be within this of the requested clock for the reads to be capped where we think.
 IN_FORCE_TOLERANCE = timedelta(seconds=60)
 #: How far back the "latest" reads look (replayed history can be sparse; two weeks finds something).
@@ -144,10 +153,11 @@ class _Report:
         return max(self.clock, read_cap()) if self.in_force else self.clock
 
     def add(self, name: str, kind: str, stamps: Iterable[Optional[datetime]], detail: str = "",
-            **extra: Any) -> dict[str, Any]:
+            leaked: Optional[Iterable[datetime]] = None, **extra: Any) -> dict[str, Any]:
+        """``leaked``: stamps of rows that count as leaks whatever their time (another replay's rows)."""
         limit = self.limit()
         stamps_ = [s for s in stamps if s is not None]
-        after = [s for s in stamps_ if s > limit]
+        after = [s for s in stamps_ if s > limit] + [s for s in (leaked or []) if s is not None]
         newest = max(stamps_) if stamps_ else None
         if kind == "read":
             status = "leak" if after else "ok"
@@ -491,6 +501,65 @@ async def _probe_score(db: Any, rep: _Report) -> None:
     await rep.probe("score.by_value", "read", one)
 
 
+async def _probe_replay_rows(db: Any, rep: _Report) -> None:
+    """``history.replay_rows_hidden``: rows another replay wrote into ``signals`` / ``region_stats`` / ``cargo``
+    (``replay_id`` not NULL and not the running replay's) must not come back from the capped reads
+    (``db.signals``, ``db.region_stats``, ``db.latest_cargo``, ``db.cargo_history``). A row is matched by its
+    :data:`REPLAY_KEYS` fingerprint; a fingerprint a visible row (history or this replay) shares is not a leak."""
+    name = "history.replay_rows_hidden"
+    try:
+        current = replay_stamp()
+        have = getattr(db, "_replay_tables", frozenset(REPLAY_HISTORY_TABLES))
+        hidden: dict[str, int] = {}
+        leaked_rows: dict[str, int] = {}
+        leaked_stamps: list[datetime] = []
+        missing = [t for t in REPLAY_HISTORY_TABLES if t not in have]
+        cap = _iso(rep.limit())
+        for table in REPLAY_HISTORY_TABLES:
+            if table in missing or not await _table_exists(db, table):
+                continue
+            keys = REPLAY_KEYS[table]
+            cols = ", ".join(keys)
+            cur = await db.conn.execute(
+                f"SELECT {cols} FROM {table} WHERE ts<=? AND replay_id IS NOT NULL AND replay_id IS NOT ?", (cap, current))
+            foreign = {tuple(r[k] for k in keys) for r in await cur.fetchall()}
+            hidden[table] = len(foreign)
+            if not foreign:
+                leaked_rows[table] = 0
+                continue
+            cur = await db.conn.execute(
+                f"SELECT {cols} FROM {table} WHERE ts<=? AND (replay_id IS NULL OR replay_id IS ?)", (cap, current))
+            visible = {tuple(r[k] for k in keys) for r in await cur.fetchall()}
+            foreign_only = foreign - visible
+            returned: set[tuple] = set()
+            if table == "signals":
+                for sg in await db.signals(limit=1_000_000):
+                    returned.add((_iso(sg.ts), sg.name, sg.value))
+            elif table == "region_stats":
+                for rs in await db.region_stats(limit=1_000_000):
+                    returned.add((rs.region, _iso(rs.ts), rs.vessels, rs.laden_bbl))
+            else:
+                for c in (await db.latest_cargo()).values():
+                    returned.add((c.mmsi, _iso(c.ts), c.cargo_bbl, c.method))
+                for mmsi in sorted({f[0] for f in foreign_only})[:20]:
+                    for c in await db.cargo_history(int(mmsi), limit=1_000_000):
+                        returned.add((c.mmsi, _iso(c.ts), c.cargo_bbl, c.method))
+            got = returned & foreign_only
+            leaked_rows[table] = len(got)
+            for f in got:
+                ts = to_ts(f[keys.index("ts")])
+                leaked_stamps.append(ts if ts is not None else rep.clock)
+        total = sum(hidden.values())
+        detail = (f"{total} row(s) written by other replays (replay_id not NULL"
+                  + (f", not {current}" if current else "") + f"): {hidden}; the capped reads returned {sum(leaked_rows.values())} of them.")
+        if missing:
+            detail += f" No replay_id column in {missing} (database from an older build: not partitioned)."
+        rep.add(name, "read", [], detail, leaked=leaked_stamps, hidden_replay_rows=hidden, leaked_replay_rows=leaked_rows,
+                current_replay=current)
+    except Exception as e:  # noqa: BLE001
+        rep.error(name, "read", e)
+
+
 async def _probe_caps(db: Any, rep: _Report) -> None:
     for table in CAP_TABLES:
         try:
@@ -553,6 +622,7 @@ async def run(db: Any, clock: datetime | str, *, app_client: Any = None, symbols
         await _probe_score(db, rep)
         if app_client is not None:
             await _probe_http(rep, app_client)
+        await _probe_replay_rows(db, rep)
         await _probe_caps(db, rep)
         return rep.result(read_cap())
     finally:
@@ -568,6 +638,8 @@ def summarize(report: dict[str, Any]) -> str:
     for c in report["checks"]:
         mark = {"ok": "ok  ", "leak": "LEAK", "error": "ERR ", "info": "info"}[c["status"]]
         extra = f" hidden_by_cap={c['hidden_by_cap']}" if "hidden_by_cap" in c else ""
+        if "hidden_replay_rows" in c:
+            extra += f" hidden_replay_rows={sum(c['hidden_replay_rows'].values())}"
         newest = f" newest={c['newest_ts']}" if c.get("newest_ts") else ""
         after = f" after_clock={c['count_after_clock']}" if c.get("count_after_clock") else ""
         lines.append(f"  {mark} {c['name']:<28}{newest}{after}{extra}  {c['detail']}")
@@ -586,6 +658,7 @@ class ReadOnlyDatabase(Database):
                 raise FileNotFoundError(f"no database at {self.path}")
             self._conn = await aiosqlite.connect(f"file:{self.path.as_posix()}?mode=ro", uri=True)
             self._conn.row_factory = aiosqlite.Row
+            await self._detect_replay_columns()   # an unmigrated file has no replay_id: reads then use no partition
         return self
 
 

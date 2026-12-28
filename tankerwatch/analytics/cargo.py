@@ -45,6 +45,15 @@ from ..bus import bus
 from ..config import settings
 from ..models import CargoEstimate, CargoState, Position, VesselClass, VesselStatic, utcnow
 
+try:  # the replay engine marks the history it re-publishes (optional module: the engine works without it)
+    from ..replay import current_id as _replay_current_id, is_replayed as _is_replayed
+except Exception:  # noqa: BLE001 - pragma: no cover
+    def _is_replayed(obj: Any) -> bool:  # type: ignore[misc]
+        return False
+
+    def _replay_current_id() -> str | None:  # type: ignore[misc]
+        return None
+
 log = logging.getLogger("tankerwatch.cargo")
 
 # --------------------------------------------------------------------------------------
@@ -363,6 +372,13 @@ class CargoEngine:
       draught age to zero.
     * Estimates are published on the bus immediately but written to SQLite in batches (one
       ``executemany`` + commit per ``flush_interval``/``flush_rows``), not one fsync per position.
+    * **Replayed positions are never stored** (Donald, PR #20 thread, 06:47 UTC: every replay added ~4,940
+      ``cargo`` rows, so the next replay's region statistics and signal differed). A position the replay engine
+      re-publishes from stored history (``replay.is_replayed(pos)``) already has its cargo rows in history; the
+      engine computes the estimate, keeps it in :meth:`latest` and publishes it on ``cargo`` (the map and the
+      tracker follow the replay), rate-limited like a live one, but it never reaches :meth:`flush`. Its draught
+      memory is kept apart (per replay id, empty at every replay start) so the live memory, and the next
+      replay, are untouched.
     """
 
     FLUSH_INTERVAL_S = 2.0
@@ -388,6 +404,12 @@ class CargoEngine:
         self.computed = 0
         self.stored = 0          # estimates queued for / written to the database
         self.flushed = 0         # rows actually written
+        #: replayed positions: estimated and published, never stored (see the class docstring)
+        self.replayed = 0
+        self.replayed_published = 0
+        self._replay_id: str | None = None                                    # replay the memories below belong to
+        self._replay_draught: dict[int, tuple[float, datetime]] = {}          # draught memory of the running replay
+        self._replay_last_published: dict[int, tuple[datetime, CargoState]] = {}
 
     # ---- lifecycle ----
     def subscribe(self) -> None:
@@ -447,9 +469,23 @@ class CargoEngine:
         self._seeded.add(mmsi)
         try:
             db = await self._get_db()
+            # history only: rows another replay computed (replay_id set) are not this process's past
+            # (``db.replay_filter`` is builder A's predicate helper; an older db without it has no such rows)
+            where, params = "", ()
+            flt = getattr(db, "replay_filter", None)
+            if callable(flt):
+                try:
+                    try:
+                        frag, fparams = flt("replay_id", "cargo")   # table: "(1=1)" on a file without the column
+                    except TypeError:
+                        frag, fparams = flt("replay_id")
+                    if frag:
+                        where, params = f" AND ({frag})", tuple(fparams or ())
+                except Exception:  # noqa: BLE001
+                    where, params = "", ()
             cur = await db.conn.execute(
-                "SELECT ts, draught_m FROM cargo WHERE mmsi=? AND draught_m IS NOT NULL ORDER BY id DESC LIMIT ?",
-                (mmsi, self.SEED_HISTORY_ROWS))
+                "SELECT ts, draught_m FROM cargo WHERE mmsi=? AND draught_m IS NOT NULL" + where +
+                " ORDER BY id DESC LIMIT ?", (mmsi, *params, self.SEED_HISTORY_ROWS))
             rows = await cur.fetchall()
         except Exception:  # noqa: BLE001
             log.debug("draught seed failed for %s", mmsi, exc_info=True)
@@ -470,26 +506,52 @@ class CargoEngine:
             return
         self._draught[mmsi] = (newest, since)
 
-    def _track_draught(self, pos: Position) -> tuple[float | None, float | None]:
-        """Update the per-vessel draught memory; return (draught_m, age_hours)."""
+    def _track_draught(self, pos: Position,
+                       memory: dict[int, tuple[float, datetime]] | None = None) -> tuple[float | None, float | None]:
+        """Update the per-vessel draught memory (the live one unless ``memory`` is given); return (draught_m, age_hours)."""
+        mem = self._draught if memory is None else memory
         ts = pos.ts
         if pos.draught_m is not None and pos.draught_m > 0:
-            prev = self._draught.get(pos.mmsi)
+            prev = mem.get(pos.mmsi)
             if prev is None or abs(prev[0] - pos.draught_m) >= 0.05:
-                self._draught[pos.mmsi] = (pos.draught_m, ts)
+                mem[pos.mmsi] = (pos.draught_m, ts)
                 return pos.draught_m, 0.0
             age = (ts - prev[1]).total_seconds() / 3600.0
             return prev[0], max(age, 0.0)
-        prev = self._draught.get(pos.mmsi)
+        prev = mem.get(pos.mmsi)
         if prev is None:
             return None, None
         return prev[0], max((ts - prev[1]).total_seconds() / 3600.0, 0.0)
 
+    def _replay_memory(self) -> dict[int, tuple[float, datetime]]:
+        """Draught memory of the running replay: empty at every replay start (a new id), so two replays over the
+        same window see the same draught ages and the live memory never learns a historical draught."""
+        rid = None
+        try:
+            rid = _replay_current_id()
+        except Exception:  # noqa: BLE001
+            rid = None
+        if rid != self._replay_id:
+            self._replay_id = rid
+            self._replay_draught = {}
+            self._replay_last_published = {}
+        return self._replay_draught
+
     async def on_position(self, topic: str, pos: Position) -> CargoEstimate | None:
-        """Compute an estimate for a position report; store + publish when the rate limit allows."""
+        """Compute an estimate for a position report; store + publish when the rate limit allows.
+
+        A position the replay engine re-published from stored history is estimated and published (rate-limited
+        the same way) but **never stored**: its cargo rows are already in history (Donald, 06:47 UTC)."""
         if not isinstance(pos, Position):
             return None
+        replayed = False
+        try:
+            replayed = bool(_is_replayed(pos))
+        except Exception:  # noqa: BLE001
+            replayed = False
         static = await self.static_for(pos.mmsi)
+        if replayed:
+            return await self._on_replayed_position(static, pos)
         if pos.mmsi not in self._draught and pos.mmsi not in self._seeded:
             await self._seed_draught(pos.mmsi)
         draught, age = self._track_draught(pos)
@@ -511,6 +573,24 @@ class CargoEngine:
         else:
             self._schedule_flush()
         await bus.publish("cargo", est)
+        return est
+
+    async def _on_replayed_position(self, static: VesselStatic, pos: Position) -> CargoEstimate:
+        """Replayed history: estimate with the replay's own draught memory, publish when due, store nothing."""
+        memory = self._replay_memory()
+        draught, age = self._track_draught(pos, memory)
+        if draught is not None and (pos.draught_m is None or pos.draught_m <= 0):
+            pos = pos.model_copy(update={"draught_m": draught})
+        est = estimate(static, pos, age)
+        self.computed += 1
+        self.replayed += 1
+        self._latest[pos.mmsi] = est
+        last = self._replay_last_published.get(pos.mmsi)
+        due = last is None or (est.ts - last[0]) >= self.min_interval or last[1] != est.state
+        if due:
+            self._replay_last_published[pos.mmsi] = (est.ts, est.state)
+            self.replayed_published += 1
+            await bus.publish("cargo", est)
         return est
 
     # ---- batched persistence ----

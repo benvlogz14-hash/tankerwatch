@@ -249,3 +249,46 @@ def test_replay_clock_hides_the_rest_of_the_day(tmp_path):
         # back on the wall clock the whole day is there again
         assert len((await cp.metric_series(db, "laden_bbl", 60))[day_key]) == 24
     with_db(tmp_path, go)
+
+
+# ---- replay isolation (builder A) ----
+class _Replay:
+    status = "running"
+
+    def __init__(self, rid):
+        self.id = rid
+
+
+def test_compare_and_markets_ignore_rows_another_replay_wrote(tmp_path, monkeypatch):
+    """region_stats / signals rows stamped with another replay's id are invisible to the Compare screen's buckets and
+    to the Markets screen's signal name and bands; inside that replay they are part of the picture."""
+    from tankerwatch import replay
+    from tankerwatch.analytics import markets as mk
+
+    async def go(db):
+        await db.add_region_stats([RegionStats(region="GLOBAL", ts=at(1, 6), vessels=80, laden_vessels=40, laden_bbl=100.0)])
+        await db.add_signal(Signal(ts=at(1, 9), name="composite", value=-0.4, direction="short"))
+        monkeypatch.setattr(replay, "_active", _Replay("rp-old"))
+        await db.add_region_stats([RegionStats(region="GLOBAL", ts=at(1, 7), vessels=80, laden_vessels=40, laden_bbl=900.0)])
+        await db.add_signal(Signal(ts=at(1, 9, 30), name="composite", value=0.9, direction="long"))
+        await db.add_signal(Signal(ts=at(1, 10), name="other", value=0.1, direction="long"))
+        monkeypatch.setattr(replay, "_active", None)
+
+        async def picture():
+            laden = await cp.metric_series(db, "laden_bbl", 10)
+            sig = await cp.metric_series(db, "signal", 10)
+            name = await mk.latest_signal_name(db)
+            bands = await mk.signal_bands(db, int(at(2, 0).timestamp() * 1000), int(at(0, 0).timestamp() * 1000))
+            return laden, sig, name, [b["direction"] for b in bands]
+
+        assert await picture() == ({day(1): {360: 100.0}}, {day(1): {540: -0.4}}, "composite", ["short"])
+        monkeypatch.setattr(replay, "_active", _Replay("rp-old"))
+        laden, sig, name, bands = await picture()
+        monkeypatch.setattr(replay, "_active", None)
+        assert laden == {day(1): {360: 100.0, 420: 900.0}} and name == "other"
+        assert sig == {day(1): {600: 0.1}}          # the newest name is 'other' inside rp-old, so its series is read
+        monkeypatch.setattr(replay, "_active", _Replay("rp-new"))
+        fresh = await picture()
+        monkeypatch.setattr(replay, "_active", None)
+        assert fresh == ({day(1): {360: 100.0}}, {day(1): {540: -0.4}}, "composite", ["short"])
+    with_db(tmp_path, go)

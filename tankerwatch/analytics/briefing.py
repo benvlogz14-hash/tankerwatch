@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 from dateutil.easter import easter
 
 from ..config import settings
-from ..db import Database, _dt, _iso
+from ..db import Database, _dt, _iso, replay_filter_for
 from ..models import clock_offset, read_cap, realnow, realnow_capped, utcnow
 from .signals import FEATURE_LABELS, FEATURES, GLOBAL_REGION, SIGNAL_NAME
 
@@ -181,12 +181,18 @@ class _Reader:
                 "data": {"ships_48h": r["ships"], "ships_recent": r["recent"], "reports_48h": r["reports"],
                          "simulated_reports_48h": r["sim"]}}
 
+    def partition(self, table: str) -> tuple[str, list[Any]]:
+        """Replay partition predicate for ``signals`` / ``region_stats`` / ``cargo`` (``db.replay_filter``): the stored
+        history plus, inside a replay, the rows that replay computed itself; never another replay's rows."""
+        return replay_filter_for(self.db, "replay_id", table)
+
     async def cargo(self) -> dict[str, Any]:
         since, upto = _iso(self.now - SHIP_WINDOW), self.upto()
+        part, pp = self.partition("cargo")
         rows = await self.rows(
             f"""SELECT ts, state, cargo_bbl, confidence FROM cargo WHERE id IN (
-                  SELECT (SELECT id FROM cargo WHERE mmsi=s.mmsi AND ts>=? AND ts<=? ORDER BY ts DESC, id DESC LIMIT 1)
-                  FROM (SELECT DISTINCT mmsi FROM positions WHERE ts>=? AND ts<=?{self.src}) s)""", since, upto, since, upto)
+                  SELECT (SELECT id FROM cargo WHERE mmsi=s.mmsi AND ts>=? AND ts<=? AND {part} ORDER BY ts DESC, id DESC LIMIT 1)
+                  FROM (SELECT DISTINCT mmsi FROM positions WHERE ts>=? AND ts<=?{self.src}) s)""", since, upto, *pp, since, upto)
         if not rows:
             raise Missing("No cargo estimate in the last 48 h.")
         n = {s: sum(r["state"] == s for r in rows) for s in ("laden", "partial", "ballast", "unknown")}
@@ -208,7 +214,11 @@ class _Reader:
         ts = _dt(g["ts"])
         ago = {k: await self._global(ts - d, CHANGE_TOLERANCE) for k, d in (("24h", timedelta(days=1)), ("7d", timedelta(days=7)))}
         before = {k: r["laden_bbl"] if r else None for k, r in ago.items()}
-        table = await self.rows("SELECT * FROM region_stats WHERE ts=? AND region<>? ORDER BY laden_bbl DESC", g["ts"], GLOBAL_REGION)
+        part, pp = self.partition("region_stats")
+        table = await self.rows(f"SELECT * FROM region_stats WHERE ts=? AND region<>? AND {part} ORDER BY laden_bbl DESC",
+                                g["ts"], GLOBAL_REGION, *pp)
+        for row in table:
+            row.pop("replay_id", None); row.pop("replay_key", None)
         speed = g["avg_laden_speed_kn"]
         return {"ts": ts, "summary":
                 f"{_bbl(g['laden_bbl'])} at sea ({_change(g['laden_bbl'], before['24h'], '24 h')}, "
@@ -219,8 +229,11 @@ class _Reader:
 
     async def _global(self, at: datetime, within: timedelta = timedelta(days=3650)) -> Optional[dict[str, Any]]:
         upto = self.upto() if at == self.now else _iso(at)
-        r = await self.rows("SELECT * FROM region_stats WHERE region=? AND ts<=? AND ts>=? ORDER BY ts DESC LIMIT 1",
-                            GLOBAL_REGION, upto, _iso(at - within))
+        part, pp = self.partition("region_stats")
+        r = await self.rows(f"SELECT * FROM region_stats WHERE region=? AND ts<=? AND ts>=? AND {part} ORDER BY ts DESC LIMIT 1",
+                            GLOBAL_REGION, upto, _iso(at - within), *pp)
+        if r:
+            r[0].pop("replay_id", None); r[0].pop("replay_key", None)
         return r[0] if r else None
 
     async def aircraft(self) -> dict[str, Any]:
@@ -278,7 +291,9 @@ class _Reader:
         if self.mode == "live" and await self.rows("SELECT 1 FROM prices WHERE symbol='CL=F' AND ts>=? AND ts<=? AND source LIKE 'simulator%' LIMIT 1",
                                                    _iso(self.now - lookback), self.upto()):
             raise Missing("The score is built on simulated prices from an earlier simulation. Use a fresh data folder for live mode.")
-        r = await self.rows("SELECT * FROM signals WHERE name=? AND ts<=? ORDER BY ts DESC LIMIT 1", SIGNAL_NAME, self.upto())
+        part, pp = self.partition("signals")
+        r = await self.rows(f"SELECT * FROM signals WHERE name=? AND ts<=? AND {part} ORDER BY ts DESC LIMIT 1",
+                            SIGNAL_NAME, self.upto(), *pp)
         if not r:
             raise Missing("The composite score has not been computed yet.")
         s = r[0]

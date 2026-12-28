@@ -831,3 +831,195 @@ def test_step_hold_pins_the_read_cap_at_the_hold_clock(seeded: Database):
         await s.stop("test")
         assert read_cap_pin() is None and read_cap() > hold1
     run(go())
+
+
+# ------------------------------------------------------------------------------------ Donald, 06:47 UTC: repeatability
+def test_republished_events_are_marked_as_replayed(seeded: Database):
+    """Everything the replay re-publishes from stored history (bars, positions, stored signals) carries the
+    ``replayed`` marker, so an engine deriving rows from live events (the cargo engine) can skip the store; the
+    rows the replay computes itself (region stats, its own signal) are not marked: they are new, stamped with the
+    replay id by the db layer."""
+    bus = FakeBus()
+    start, end = T0 + timedelta(days=3), T0 + timedelta(days=4) - timedelta(seconds=1)
+
+    async def go():
+        s = await replay.start_replay(seeded, start.isoformat(), end.isoformat(), 600, ["USO"], bus=bus, tick_real_seconds=0.02)
+        await s.wait(timeout=20)
+        return s
+
+    s = run(go())
+    assert s.status == "done" and s.positions_published > 0 and bus.of("price")
+    assert all(replay.is_replayed(b) for b, _ in bus.of("price"))
+    assert all(replay.is_replayed(p) for p, _ in bus.of("position"))
+    sigs = [d for d, _ in bus.of("signal")]
+    assert any(d.name == "supply" for d in sigs)                               # the stored one went out once
+    assert all(replay.is_replayed(d) == (d.name == "supply") for d in sigs)    # the replay's own signals are new rows
+    assert not any(replay.is_replayed(rows[0]) for rows, _ in bus.of("region_stats"))
+    assert not replay.is_replayed(PricePoint(symbol="USO", ts=start, close=1.0, source="x"))   # no replay running now
+
+
+async def seed_repeatable(db: Database, start_day: datetime, days: int) -> dict[str, int]:
+    """A window where the bot trades: end-of-day daily bars (USO, BNO) whose closes move, two vessels reporting
+    every six hours with draughts (the cargo engine has work), some historical cargo rows and one stored signal
+    inside the window (Donald's (a): the replay re-publishes it). Returns the initial row counts."""
+    from tankerwatch.models import CargoEstimate
+    bars, positions, cargo_rows = [], [], []
+    closes = [70.0, 70.9, 70.2, 71.4, 70.6, 71.9, 71.1, 72.3, 71.6, 72.8]
+    for i in range(days):
+        day = (start_day + timedelta(days=i)).date()
+        if day.weekday() >= 5:
+            continue
+        ts = replay.end_of_day(day)
+        px = closes[i % len(closes)]
+        for sym, mult in (("USO", 1.0), ("BNO", 0.42)):
+            bars.append(PricePoint(symbol=sym, ts=ts, open=px * mult, high=px * mult, low=px * mult,
+                                   close=round(px * mult, 2), source="yahoo:1d"))
+    for h in range(0, days * 24, 6):
+        ts = start_day + timedelta(hours=h)
+        positions.append(Position(mmsi=100, ts=ts, lat=25.0, lon=55.0 + h * 0.01, sog_kn=12.0, draught_m=20.5, source="aisstream"))
+        positions.append(Position(mmsi=200, ts=ts, lat=29.0, lon=-94.0 - h * 0.01, sog_kn=0.2, draught_m=8.5, source="aisstream"))
+        cargo_rows.append(CargoEstimate(mmsi=100, ts=ts, draught_m=20.5, sog_kn=12.0, laden_fraction=0.9, cargo_tonnes=250_000.0,
+                                        cargo_bbl=1_800_000.0, method="draught", confidence=0.8, state="laden"))
+    await db.add_prices(bars)
+    await db.add_positions(positions)
+    await db.add_cargo(cargo_rows)
+    await db.add_signal(Signal(ts=start_day + timedelta(hours=12), name="supply", value=0.6, direction="long", strength=0.6))
+    return await history_counts(db)
+
+
+async def history_counts(db: Database) -> dict[str, int]:
+    """``COUNT(*)`` of the shared history (``replay_id IS NULL`` where the column exists) and of every row, per
+    table the finding names."""
+    out: dict[str, int] = {}
+    for table in ("signals", "region_stats", "cargo"):
+        cols = [c["name"] for c in await db._columns(table)]
+        cur = await db.conn.execute(f"SELECT COUNT(*) FROM {table}")
+        out[table + "_all"] = int((await cur.fetchone())[0])
+        if "replay_id" in cols:
+            cur = await db.conn.execute(f"SELECT COUNT(*) FROM {table} WHERE replay_id IS NULL")
+            out[table] = int((await cur.fetchone())[0])
+        else:
+            out[table] = out[table + "_all"]
+    return out
+
+
+def test_two_identical_step_replays_match_and_leave_the_history_unchanged(tmp_path: Path, monkeypatch):
+    """Donald's acceptance test (PR #20 thread, 06:47 UTC): "two runs over a window where the bot trades must give
+    equal end_equity, and row counts of all three tables must be the same before and after."
+
+    The real setup: the signal bot and the cargo engine on the process bus, a step-mode replay over one trading
+    week with a hold-point signal that flips sign every day (so the bot buys, sells, buys, sells; each order rests
+    and fills at the next day's bar), a donald note at every hold. Run it twice over the same window:
+    * the bot's ``end_equity`` and ``n_trades`` are identical (and it did trade);
+    * ``signals``, ``region_stats`` and ``cargo`` have the same number of history rows (``replay_id IS NULL``)
+      before run 1, after run 1 and after run 2: what the replay computed at its holds is stamped with its id
+      (builder A's db layer), what it re-published (positions) made the cargo engine store nothing at all;
+    * outside a replay the capped reads show none of the replay's rows (the next run cannot re-publish them).
+    """
+    from tankerwatch.analytics import signals as sigmod
+    from tankerwatch.analytics.cargo import CargoEngine
+    from tankerwatch.bus import bus as process_bus
+    from tankerwatch.config import Settings
+    from tankerwatch.trading import bot as bot_mod
+
+    start_day = datetime(2026, 3, 2, tzinfo=timezone.utc)                     # a Monday
+    flips: list[tuple[datetime, str]] = []
+
+    async def fake_signal(db, now=None):
+        """Stands in for the composite: long on even days of the window, short on odd ones; stored and published
+        exactly like the real one (so a run that leaked its rows into history would be re-published by the next)."""
+        ts = now or utcnow()
+        long = (ts.date() - start_day.date()).days % 2 == 0
+        sig = Signal(ts=ts, name="oil_supply_composite", value=0.9 if long else -0.9, zscore=0.9 if long else -0.9,
+                     direction="long" if long else "short", strength=0.8, explanation="test: flips daily")
+        await db.add_signal(sig)
+        await process_bus.publish("signal", sig)
+        flips.append((ts, sig.direction))
+        return sig
+
+    async def ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "test briefing",
+                "symbol": symbol, "implementation": "test"}
+
+    monkeypatch.setattr(sigmod, "compute_signal", fake_signal)
+    monkeypatch.setattr(bot_mod, "build_briefing", ready)
+    cfg = Settings(path=tmp_path / "config.yaml")
+    cfg.data["app"]["data_dir"] = str(tmp_path / "data")
+    cfg.data["trading"].update({"broker": "paper", "instrument": "USO", "starting_cash": 100_000.0, "max_gross_pct": 1.0,
+                                "max_notional_pct": 1.0, "daily_loss_limit_pct": 0.05, "max_drawdown_pct": 0.10,
+                                "live_enabled": False, "live_ack": ""})
+
+    async def play(db, engine, run_no: int) -> dict:
+        s = await replay.start_replay(db, "2026-03-02", "2026-03-06", None, ["USO", "BNO"], mode="step", tick_real_seconds=0.02)
+        holds = 0
+        while s.running:
+            assert s.waiting, s.status_dict()
+            holds += 1
+            # finding 11 in BOTH runs: the region row this replay computed at the hold is visible to it (a key
+            # without the partition dropped run 2's rows at the instants run 1 already used; hence replay_key in the key)
+            regions = await db.region_stats(region="GLOBAL")
+            assert regions and regions[-1].ts == s.clock, \
+                (f"run {run_no}, hold {holds} at {s.clock.isoformat()}: this replay's own region row is not visible "
+                 f"(replay {s.id}); newest visible: {[r.ts.isoformat() for r in regions][-3:]}")
+            await s.note("donald", f"Decision: step {holds} at {s.clock.date().isoformat()}")
+            await s.step()
+            for _ in range(600):
+                await asyncio.sleep(0.05)
+                if not s.running or s.waiting:
+                    break
+            else:
+                raise AssertionError("a step did not finish")
+        assert s.status == "done" and s.ended_at == s.end and holds == 4          # Mon hold .. Thu hold; Fri ends it
+        assert s.positions_published > 0 and s.bars_published == 10
+        sc = await s.score()
+        return {"id": s.id, "bot": sc["accounts"]["bot"], "counts": await history_counts(db),
+                "replayed": engine.replayed, "stored": engine.stored, "flushed": engine.flushed}
+
+    async def go():
+        db = await Database(tmp_path / "repeat.sqlite").connect()
+        engine = CargoEngine(db=db, flush_interval=0.05)
+        engine.subscribe()
+        tb = bot_mod.TradingBot(db, cfg)
+        try:
+            before = await seed_repeatable(db, start_day, 5)
+            await tb.start()
+            assert tb.running
+            one = await play(db, engine, 1)
+            two = await play(db, engine, 2)
+            await engine.stop()
+            rescored = (await replay.get(one["id"]).score())["accounts"]["bot"]     # run 1, scored after run 2
+            after_fills = await db.fills(limit=1000, account="bot", replay_id=one["id"])
+            visible_signals = await db.signals()
+            visible_regions = await db.region_stats(region="GLOBAL")
+            return before, one, two, rescored, after_fills, visible_signals, visible_regions
+        finally:
+            await tb.stop()
+            engine.unsubscribe()
+            await db.close()
+
+    before, one, two, rescored, fills1, visible_signals, visible_regions = run(go())
+    assert one["id"] != two["id"]
+    # the bot traded, and every hold flipped the signal
+    assert one["bot"]["n_trades"] >= 2 and one["bot"]["buys"] >= 1 and one["bot"]["sells"] >= 1
+    assert [d for _, d in flips][:4] == ["long", "short", "long", "short"]
+    assert [f.side for f in fills1] == ["buy", "sell", "buy", "sell"] and all(f.replay_id == one["id"] for f in fills1)
+    assert one["bot"]["end_equity"] != 100_000.0                                 # a real result, not an untouched book
+    # Donald's criterion: run 2 equals run 1
+    assert two["bot"]["end_equity"] == one["bot"]["end_equity"], (one["bot"], two["bot"])
+    assert two["bot"]["n_trades"] == one["bot"]["n_trades"] and two["bot"]["return_pct"] == one["bot"]["return_pct"]
+    assert two["bot"]["cash"] == one["bot"]["cash"] and two["bot"]["open_positions"] == one["bot"]["open_positions"]
+    # the shared history is untouched by either run (NULL replay_id rows), though the replays did compute rows
+    for table in ("signals", "region_stats", "cargo"):
+        assert before[table] == one["counts"][table] == two["counts"][table], (table, before, one["counts"], two["counts"])
+    assert one["counts"]["signals_all"] > before["signals_all"] and two["counts"]["signals_all"] > one["counts"]["signals_all"]
+    assert one["counts"]["region_stats_all"] > before["region_stats_all"]
+    # (c): re-published positions were estimated (and published) but no cargo row was stored, tagged or not
+    assert before["cargo_all"] == one["counts"]["cargo_all"] == two["counts"]["cargo_all"], (before, one["counts"], two["counts"])
+    assert two["stored"] == 0 and two["flushed"] == 0
+    assert one["replayed"] > 0 and two["replayed"] > one["replayed"]
+    # outside a replay the capped reads see history only: the seeded signal, none of the replays' hold signals
+    assert [x.name for x in visible_signals] == ["supply"]
+    assert visible_regions == []
+    # item 5: nothing is deleted or overwritten at replay end; run 1's rows are still its own after run 2
+    assert rescored["end_equity"] == one["bot"]["end_equity"] and rescored["n_trades"] == one["bot"]["n_trades"]
+    assert rescored["equity_points"] == one["bot"]["equity_points"] and rescored["max_drawdown_pct"] == one["bot"]["max_drawdown_pct"]

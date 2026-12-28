@@ -191,6 +191,53 @@ Two scheduler/simulator details the trading rules rely on:
   whenever 15 simulated minutes have passed (or 10 real seconds, whichever comes first), so the 30-minute price
   freshness rule of the briefing passes on the simulated clock and the paper bot can trade in simulation.
 
+### What a replay writes (Donald, PR #20 thread, 06:47 UTC)
+
+Donald ran the same 9-day step replay three times and got three bot results (-0.145 %, -0.077 %, -0.078 %; 2, 6, 6
+trades): **a replay wrote into the shared history and the next replay read it** — `signals` rows at every hold
+(re-published by the next run, which traded on them twice at one stop), `region_stats` rows at every hold, and
+about 4,940 `cargo` rows from re-published positions being estimated and stored again. The rule now:
+
+| what | written? | where it goes |
+|---|---|---|
+| bars, positions, stored signals the replay **re-publishes** | never | they *are* history; the events go out on the bus marked as replayed (`replay.mark_replayed` / `replay.is_replayed`, a side attribute that survives `model_copy`) |
+| cargo estimates for re-published positions | never | `CargoEngine.on_position` computes and publishes them (`cargo` topic, rate-limited, so the map and the tracker follow the replay) but they never reach `flush()`: the position's cargo row already exists in history. The engine keeps a separate draught memory per replay id (empty at every start) so the live memory and the next run are untouched; `engine.replayed` / `engine.replayed_published` count them |
+| `region_stats` and the `signal` the replay **computes** at its hold points | yes, stamped | `db.add_region_stats` / `db.add_signal` stamp `replay.current_id()` into the nullable `replay_id` column (migration: `ALTER TABLE ... ADD COLUMN replay_id TEXT` + an index), exactly as the ledger writes already did |
+| orders, fills, equity snapshots | yes, stamped | `replay_id`, as before (finding 3) |
+| `replay_notes`, kv `sim:replay*` | yes | the replay's own records |
+
+**Every read** of `signals`, `region_stats` and `cargo` (`db.signals`, `db.region_stats`, `db.latest_cargo`,
+`db.cargo_history` and the raw SQL in the briefing, Compare, Markets, fleet, signals, research and the leak check)
+carries one predicate, `db.replay_filter(column)`: `replay_id IS NULL` outside a replay, `replay_id IS NULL OR
+replay_id = <current>` inside one. A replay therefore sees the stored history plus what it computed itself, never
+another replay's rows, and the normal screens never see any replay's rows. **Nothing is deleted at replay end**: the
+rows stay for audit (`SELECT ... WHERE replay_id = 'rp-...'`), and a new session has a new id that matches none of
+them, so every replay starts from a clean slate automatically; `db.prune` leaves replay rows alone. The cargo
+engine's draught-memory seed at process start (`_seed_draught`, raw SQL on `cargo`) carries the same predicate.
+The leak check reports `history.replay_rows_hidden`: rows with `replay_id NOT NULL` per table, and that the capped
+reads return none of them outside their replay.
+
+`region_stats` and `equity_curve` are keyed with the partition: `PRIMARY KEY(region, ts, replay_key)` and
+`PRIMARY KEY(account, ts, replay_key)`, where `replay_key TEXT NOT NULL` is `replay_id` or `''` (the migration recreates
+both tables once, copying every row with `replay_key = COALESCE(replay_id, '')`). Two step replays over the same window
+hold at the same instants (23:59:59 of each trading day); with the old `(region, ts)` key run 2's hold rows collided with
+run 1's and were dropped, its briefing went stale and R5 blocked its bot, and a replay's equity snapshot at a bar
+instant replaced the practice book's or an earlier replay's row. Now every partition keeps its own row at every instant;
+inside a replay the reads return the history's row at an instant *and* the replay's own (the predicate is history + own).
+
+Donald's acceptance test, automated: `tests/test_replay.py::test_two_identical_step_replays_match_and_leave_the_history_unchanged`
+runs the signal bot and the cargo engine on the process bus through two identical step replays over one trading week
+with a hold-point signal that flips sign daily (so the bot buys, sells, buys, sells, each order filling at the next
+day's bar) and asserts equal bot `end_equity` and `n_trades`, the same `COUNT(*) ... WHERE replay_id IS NULL` of
+`signals`, `region_stats` and `cargo` before run 1, after run 1 and after run 2, not one cargo row stored (tagged or
+not), the replay's own region row visible at every hold of both runs, and run 1's score unchanged by run 2.
+`tests/test_cargo.py::TestEngine::test_replayed_positions_are_published_but_never_stored` covers the engine alone.
+
+**Known gap, live mode only:** while a replay runs in live/hybrid mode the AIS connector keeps publishing real
+positions; their cargo estimates are stored and stamped with the replay id, so they are hidden from the normal
+history afterwards (a gap of the replay's real duration). In simulation mode the simulator is paused and nothing
+live is written.
+
 ### Simulator clock protocol (`ingest/simulator.py`)
 
 `SimulatorConnector.set_speed(factor)` clamps to 0..600 and applies to the running loop at once (0 = paused,

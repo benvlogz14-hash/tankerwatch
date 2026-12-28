@@ -16,7 +16,7 @@ from typing import Any, Iterable, Optional
 
 from ..bus import bus
 from ..config import settings
-from ..db import Database, _dt, _iso
+from ..db import Database, _dt, _iso, replay_filter_for
 from ..models import PricePoint, clock_offset, end_of_day, read_cap, utcnow
 
 log = logging.getLogger("tankerwatch.analytics.markets")
@@ -236,10 +236,11 @@ async def signal_bands(db: Database, start_ms: int, end_ms: int) -> list[dict[st
         return []
     start = datetime.fromtimestamp(start_ms / 1000, timezone.utc)
     end = datetime.fromtimestamp(end_ms / 1000, timezone.utc)
+    part, pp = replay_filter_for(db, "replay_id", "signals")   # never another replay's signal rows
     cur = await db.conn.execute(  # the last signal before the window is the one in force when it opens
-        """SELECT ts, direction FROM signals WHERE name=? AND ts<=? AND ts>=COALESCE(
-             (SELECT MAX(ts) FROM signals WHERE name=? AND ts<=?), '') ORDER BY ts""",
-        (name, _iso(end), name, _iso(start)))
+        f"""SELECT ts, direction FROM signals WHERE name=? AND ts<=? AND {part} AND ts>=COALESCE(
+             (SELECT MAX(ts) FROM signals WHERE name=? AND ts<=? AND {part}), '') ORDER BY ts""",
+        (name, _iso(end), *pp, name, _iso(start), *pp))
     bands: list[dict[str, Any]] = []
     current: Optional[dict[str, Any]] = None
     for r in await cur.fetchall():
@@ -257,7 +258,9 @@ async def signal_bands(db: Database, start_ms: int, end_ms: int) -> list[dict[st
 
 async def latest_signal_name(db: Database) -> str | None:
     """Name of the newest signal as of the (replay) clock: a name, not a value, but capped like every other read."""
-    cur = await db.conn.execute("SELECT name FROM signals WHERE ts<=? ORDER BY ts DESC, id DESC LIMIT 1", (_iso(read_cap()),))
+    part, pp = replay_filter_for(db, "replay_id", "signals")
+    cur = await db.conn.execute(f"SELECT name FROM signals WHERE ts<=? AND {part} ORDER BY ts DESC, id DESC LIMIT 1",
+                                (_iso(read_cap()), *pp))
     r = await cur.fetchone()
     return r["name"] if r else None
 

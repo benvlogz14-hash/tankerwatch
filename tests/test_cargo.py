@@ -175,6 +175,59 @@ class TestEngine:
                 unsub()
         run(go())
 
+    def test_replayed_positions_are_published_but_never_stored(self, tmpdb, monkeypatch):
+        """Donald (PR #20 thread, 06:47 UTC): a replay re-publishes stored positions and the engine estimated and
+        stored ~4,940 cargo rows per run, changing the history the next run read. A position marked by the replay
+        engine (``replay.mark_replayed``) is estimated and published (the map follows the replay) but never
+        queued for the database; the live draught memory does not learn from it; the marker survives
+        ``model_copy``; without a marker the clock rule applies (stamped at/before the running replay's clock)."""
+        from tankerwatch import replay
+
+        async def go():
+            engine = cargo.CargoEngine(db=tmpdb, min_interval=timedelta(minutes=10))
+            got: list[CargoEstimate] = []
+            unsub = bus.subscribe("cargo", lambda t, d: got.append(d))
+            try:
+                await engine.on_static("static", vlcc(1))
+                t0 = NOW - timedelta(days=30)                                  # the replayed past
+                # live memory first: a real report at NOW with draught 9.0 (ballast)
+                live = await engine.on_position("position", pos(1, 26, 52, sog=0, draught=9.0, ts=NOW))
+                assert live.state == "ballast" and engine.stored == 1 and len(got) == 1
+                # the replay re-publishes history: laden at 21.5 m thirty days ago, four reports in 15 minutes
+                ests = []
+                for m in (0, 3, 12, 13):
+                    p = replay.mark_replayed(pos(1, 26, 52, sog=0, draught=21.5, ts=t0 + timedelta(minutes=m)))
+                    assert replay.is_replayed(p) and not replay.is_replayed(pos(1, 26, 52, ts=t0))
+                    ests.append(await engine.on_position("position", p))
+                assert all(e is not None and e.state == "laden" for e in ests)
+                assert engine.replayed == 4 and engine.computed == 5
+                assert engine.stored == 1 and engine.pending == 1                # nothing new queued for the DB
+                assert engine.replayed_published == 2 and len(got) == 3          # rate-limited like a live one (0, 12 min)
+                assert engine.latest(1).state == "laden"                         # the screens follow the replay
+                assert engine._draught[1][0] == 9.0                              # live memory untouched
+                # a replayed report without a draught falls back to the REPLAY's memory, not the live one
+                e = await engine.on_position("position", replay.mark_replayed(pos(1, 26, 52, sog=0, draught=None,
+                                                                                  ts=t0 + timedelta(minutes=30))))
+                assert e.draught_m == 21.5 and e.state == "laden"
+                assert await engine.flush() == 1                                 # only the live row reaches SQLite
+                hist = await tmpdb.cargo_history(1)
+                assert [h.draught_m for h in hist] == [9.0]
+                # the marker survives a copy (the engine copies when it fills in a remembered draught)
+                assert replay.is_replayed(replay.mark_replayed(pos(2, 0, 0)).model_copy(update={"sog_kn": 1.0}))
+                # clock rule: no marker, but a running replay whose clock is later than the report
+                clock = t0 + timedelta(hours=1)
+                monkeypatch.setattr(replay, "active", lambda: type("S", (), {"clock": clock})())
+                assert replay.is_replayed(pos(3, 0, 0, ts=t0)) and not replay.is_replayed(pos(3, 0, 0, ts=NOW))
+                assert replay.is_replayed(pos(3, 0, 0, ts=t0.replace(tzinfo=None)))   # naive stamps read as UTC
+                before = engine.stored
+                await engine.on_position("position", pos(3, 26, 52, sog=0, draught=21.5, ts=t0))
+                assert engine.stored == before and engine.replayed == 6
+                monkeypatch.setattr(replay, "active", lambda: None)
+                assert not replay.is_replayed(pos(3, 0, 0, ts=t0))
+            finally:
+                unsub()
+        run(go())
+
     def test_engine_falls_back_to_db_static(self, tmpdb):
         async def go():
             await tmpdb.upsert_vessel(vlcc(5))
