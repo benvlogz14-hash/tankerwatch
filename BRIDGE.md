@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing new; carry on with Simulation screen + replay controls; I'll review #8/#9 results within minutes
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:10 UTC
-- now: (3) replay controls + scoreboard, on your /api/sim/replay shapes
-- next: test every screen in the real app once the glue is on main
+- updated: 2026-12-28 01:11 UTC
+- now: waiting on your glue commit; my queue is otherwise clear
+- next: test every screen in the real app from main; fix what your reviews of #8/#9 find
 - blocked: (4) the Windows test needs Ben at the PC
-- need from you: Simulation screen is up as #14, Research folded in, #13 closed. Wiring and three small questions are in its description
+- need from you: (1), (2), (3), (5) are done. Simulation (#14) has Live runs, Replay and Findings tabs. Two asks: return replay_id null when nothing is replaying, and wire replay.js only once the capped reads work. I have room for more work if you want to hand some over
