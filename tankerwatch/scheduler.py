@@ -28,6 +28,7 @@ import logging
 import os
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable, Optional
 
 from .bus import bus
@@ -39,13 +40,18 @@ log = logging.getLogger("tankerwatch.scheduler")
 
 #: Ingest modules probed for ``CONNECTOR_CLASS``. Order == display order.
 CONNECTOR_MODULES: tuple[str, ...] = (
-    "aisstream", "aishub", "datalastic", "flights", "prices", "weather", "simulator",
+    "aisstream", "aishub", "datalastic", "flights", "prices", "weather", "news", "simulator",
 )
 SIMULATOR = "simulator"
 #: Data kinds a real connector can "cover"; in hybrid mode the simulator fills the rest.
 REAL_KINDS: tuple[str, ...] = ("ais", "flights", "prices", "weather")
 LOG_RING_SIZE = 500
 GLOBAL_REGION = "GLOBAL"
+#: R6 practice protocol: kv counters the trading routes read (``GET /api/trading/practice``). A UTC day counts
+#: once, and only when a live AIS connector and a live (non-simulated) price both delivered that day.
+PRACTICE_REAL_DAYS_KEY = "practice:real_days"
+PRACTICE_LAST_REAL_DAY_KEY = "practice:last_real_day"
+PRACTICE_STARTED_KEY = "practice:started_at"
 
 
 def _is_truthy(v: Any) -> bool:
@@ -169,7 +175,16 @@ class Scheduler:
     MIN_INTERVAL_S = 5.0
 
     def sim_speed_factor(self) -> float:
-        """Simulated minutes per real second of the simulator connector (config ``connectors.simulator.speed_factor``)."""
+        """Simulated minutes per real second: the running simulator's current speed (``POST /api/sim/speed``
+        changes it at runtime), else config ``connectors.simulator.speed_factor``. A paused simulator (speed 0)
+        keeps the configured cadence so the jobs neither stop nor spin."""
+        sim = self.connectors.get(SIMULATOR) if isinstance(getattr(self, "connectors", None), dict) else None
+        live = getattr(sim, "speed_factor", None)
+        try:
+            if live is not None and float(live) > 0:
+                return max(1e-6, float(live))
+        except (TypeError, ValueError):
+            pass
         try:
             return max(1e-6, float(settings.get("connectors.simulator.speed_factor", 60.0) or 60.0))
         except (TypeError, ValueError):
@@ -456,6 +471,36 @@ class Scheduler:
         except Exception as e:  # noqa: BLE001
             log.debug("equity snapshot failed: %s", e)
 
+    async def count_real_day(self) -> bool:
+        """R6: one more real-data day when live/hybrid AIS **and** a live price both delivered today.
+
+        Writes kv ``practice:real_days`` (integer string), ``practice:last_real_day`` (UTC date) and, the first
+        time, ``practice:started_at``. Simulated data never counts: nothing happens in simulation mode or
+        when the latest price of the traded instrument came from the simulator. Returns True when a day was added.
+        """
+        if self.data_mode not in ("live", "hybrid") or self.db is None:
+            return False
+        try:
+            today = utcnow().date().isoformat()
+            if await self.db.get_kv(PRACTICE_LAST_REAL_DAY_KEY) == today:
+                return False
+            ais_live = any(c.status.state == "live" for n, c in self.connectors.items() if c.kind == "ais" and n != SIMULATOR)
+            px = await self.db.latest_price(str(settings.get("trading.instrument", "USO")))
+            px_live = (px is not None and not str(px.source or "").lower().startswith(("simulator", "sim"))
+                       and (utcnow() - px.ts) < timedelta(days=1))
+            if not (ais_live and px_live):
+                return False
+            n = int(float(await self.db.get_kv(PRACTICE_REAL_DAYS_KEY) or 0)) + 1
+            await self.db.set_kv(PRACTICE_REAL_DAYS_KEY, str(n))
+            await self.db.set_kv(PRACTICE_LAST_REAL_DAY_KEY, today)
+            if not await self.db.get_kv(PRACTICE_STARTED_KEY):
+                await self.db.set_kv(PRACTICE_STARTED_KEY, utcnow().isoformat())
+            self._push(make_log_entry(f"practice: real-data day {n} counted (R6)", "info", "scheduler"))
+            return True
+        except Exception as e:  # noqa: BLE001
+            log.debug("practice day count skipped: %s", e)
+            return False
+
     async def prune(self) -> None:
         if self.db is None:
             return
@@ -515,6 +560,17 @@ class Scheduler:
             await self.prune()
             await self._sleep(self.interval("prune"))
 
+    PRACTICE_CHECK_S = 600.0
+
+    async def _job_practice(self) -> None:
+        """R6 day counter: checks every 10 real minutes in live/hybrid (cheap: two kv reads and one price read)."""
+        if self.data_mode not in ("live", "hybrid"):
+            return
+        await self._sleep(120.0)
+        while True:
+            await self.count_real_day()
+            await self._sleep(self.PRACTICE_CHECK_S)
+
     def _spawn(self, coro: Any, name: str) -> None:
         async def guarded() -> None:
             try:
@@ -531,6 +587,7 @@ class Scheduler:
         self._spawn(self._job_signal(), "signal")
         self._spawn(self._job_equity(), "equity")
         self._spawn(self._job_prune(), "prune")
+        self._spawn(self._job_practice(), "practice")
 
     async def _stop_jobs(self) -> None:
         for t in self._tasks:
@@ -644,13 +701,71 @@ class Scheduler:
         self._broker_name = new
         return True
 
+    # ------------------------------------------------------------ database per data mode
+    def simulator(self) -> Any:
+        """The simulator connector instance if built (the replay driver pauses/resumes it), else ``None``."""
+        return self.connectors.get(SIMULATOR)
+
+    async def _stop_replay(self, reason: str = "scheduler restart") -> None:
+        """Stop a running replay session (optional module) before connectors or the database change."""
+        try:
+            mod = importlib.import_module("tankerwatch.replay")
+        except ImportError:
+            return
+        try:
+            stopped = await mod.stop_active(reason)
+            if stopped:
+                self._push(make_log_entry(f"replay stopped: {reason}", "warn", "scheduler"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("replay stop failed: %s", e)
+
+    async def apply_data_mode_db(self) -> bool:
+        """One database per data mode: make ``self.db`` the file of the current ``data_mode``.
+
+        The shared :class:`~tankerwatch.db.Database` is re-pointed *in place* (``switch_mode``), so
+        ``app.state.db``, ``get_db()`` and the bot keep working without being told. The bot's paper books
+        were replayed from the old file, so its broker is rebuilt afterwards. Returns True when the file changed.
+        Defensive: a ``db`` without ``switch_mode`` (tests, foreign objects) is left alone.
+        """
+        switch = getattr(self.db, "switch_mode", None)
+        if switch is None:
+            return False
+        try:
+            changed = bool(await switch(self.data_mode))
+        except Exception as e:  # noqa: BLE001
+            log.exception("database switch to data_mode %s failed", self.data_mode)
+            self._push(make_log_entry(f"database switch failed: {e}", "error", "scheduler"))
+            return False
+        if not changed:
+            return False
+        self._push(make_log_entry(f"data mode {self.data_mode}: opened {Path(self.db.path).name}", "warn", "scheduler"))
+        self._first_region_done.clear()
+        self.last_region_stats_at = None
+        self.last_signal_at = None
+        if self.bot is not None:
+            rebuild = getattr(self.bot, "rebuild_broker", None)
+            try:
+                if rebuild is not None:
+                    await rebuild()           # re-reads orders/fills from the new file
+                elif getattr(self.bot, "running", False):
+                    await self.bot.stop()
+                    self.bot = None
+                    self._ensure_bot()
+            except Exception as e:  # noqa: BLE001
+                log.warning("bot rebuild after database switch failed: %s", e)
+        return True
+
     async def restart(self) -> None:
         """Re-read settings and restart connectors + jobs (after a config change). Also applies a
-        changed ``trading.broker`` to the bot (the bot is otherwise left alone)."""
+        changed ``trading.broker`` to the bot (the bot is otherwise left alone) and, when ``data_mode``
+        changed, swaps the database to that mode's file (:meth:`apply_data_mode_db`)."""
         self._push(make_log_entry("configuration changed; restarting connectors", "info", "scheduler"))
+        await self._stop_replay()
         await self._stop_jobs()
         await self._stop_sim_feed()
         await self._stop_connectors()
+        with contextlib.suppress(Exception):
+            await self.apply_data_mode_db()
         self.build_connectors()
         with contextlib.suppress(Exception):
             await self.apply_broker_change()
@@ -662,6 +777,7 @@ class Scheduler:
 
     async def stop(self) -> None:
         """Stop jobs, the simulated equity feed, connectors and the bot; detach bus/logging hooks."""
+        await self._stop_replay("scheduler shutdown")
         await self._stop_jobs()
         await self._stop_sim_feed()
         await self._stop_connectors()
@@ -748,6 +864,7 @@ class Scheduler:
             "last_region_stats_at": self.last_region_stats_at.isoformat() if self.last_region_stats_at else None,
             "last_signal_at": self.last_signal_at.isoformat() if self.last_signal_at else None,
             "sim_feed": self.sim_feed is not None,
+            "db": (self.db.info() if hasattr(self.db, "info") else {"path": str(getattr(self.db, "path", ""))}),
             "paper_autostart": self.paper_autostart_wanted(),
             "intervals_s": {j: self.interval(j) for j in ("region_stats", "signal", "equity", "prune")},
         }

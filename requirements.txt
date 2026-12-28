@@ -11,6 +11,7 @@ aiosqlite>=0.20
 yfinance>=0.2.40
 pywebview>=5.0
 pytest>=8
+tzdata>=2024.1            # IANA time zones for zoneinfo on Windows (bundled by tankerwatch.spec)
 
 # Optional extras (uncomment to enable):
 # ib_insync>=0.9.86        # Interactive Brokers CL/BZ futures via TWS / IB Gateway

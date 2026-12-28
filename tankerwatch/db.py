@@ -1,7 +1,21 @@
-"""SQLite persistence (aiosqlite). One Database instance shared via `get_db()`."""
+"""SQLite persistence (aiosqlite). One Database instance shared via `get_db()`.
+
+**One database per data mode** (Donald's finding 1): the file is ``<app.data_dir>/tankerwatch-<mode>.sqlite``
+for ``simulation`` | ``live`` | ``hybrid`` (:func:`db_path_for_mode`), so a synthetic fleet never mixes with
+real AIS/price history. A legacy ``tankerwatch.sqlite`` is renamed to the simulation file on first start.
+Switching ``data_mode`` at runtime swaps the file *in place* (:meth:`Database.switch_mode`): every holder of
+the shared instance (``app.state.db``, the scheduler, the bot, :func:`get_db`) follows automatically.
+
+**Clock-capped reads** (finding 2): every time-series "latest" read ignores rows with ``ts > models.read_cap()``
+(the simulated/replay clock), so a simulator or replay that wrote ahead can never leak the future to analytics,
+the bot, the briefing or the UI. Reference data (``vessels`` statics) and the trading ledger (orders, fills,
+equity) are *not* capped: statics have no history to hide and the paper broker must rebuild its books from
+every stored fill. Writes are never capped.
+"""
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -10,7 +24,9 @@ import aiosqlite
 
 from .config import settings
 from .models import (Aircraft, CargoEstimate, Fill, Order, Position, PricePoint, RegionStats, Signal,
-                     VesselStatic, utcnow)
+                     VesselStatic, read_cap, utcnow)
+
+log = logging.getLogger("tankerwatch.db")
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -44,10 +60,13 @@ CREATE TABLE IF NOT EXISTS region_stats (
 CREATE INDEX IF NOT EXISTS ix_region_stats_ts ON region_stats(ts);
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY, ts TEXT, symbol TEXT, side TEXT, qty REAL, type TEXT, limit_price REAL, status TEXT,
-  broker TEXT, note TEXT, account TEXT NOT NULL DEFAULT 'bot');
+  broker TEXT, note TEXT, account TEXT NOT NULL DEFAULT 'bot', briefing_json TEXT, replay_id TEXT, kind TEXT);
 CREATE TABLE IF NOT EXISTS fills (
   id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, ts TEXT, symbol TEXT, side TEXT, qty REAL, price REAL, commission REAL,
-  account TEXT NOT NULL DEFAULT 'bot');
+  account TEXT NOT NULL DEFAULT 'bot', replay_id TEXT, bar_ts TEXT);
+CREATE TABLE IF NOT EXISTS replay_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, replay_id TEXT NOT NULL, ts TEXT NOT NULL, account TEXT NOT NULL, text TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_replay_notes ON replay_notes(replay_id, ts);
 CREATE TABLE IF NOT EXISTS equity_curve (
   account TEXT NOT NULL DEFAULT 'bot', ts TEXT, equity REAL, cash REAL, PRIMARY KEY(account, ts));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
@@ -60,7 +79,72 @@ DEFAULT_ACCOUNT = "bot"
 #: so an existing database upgrades in place (SQLite has no ``ADD COLUMN IF NOT EXISTS``).
 MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("vessels", "specs_filled", "TEXT"),
+    ("orders", "briefing_json", "TEXT"),     # R5: the briefing an order was decided on
+    ("orders", "replay_id", "TEXT"),         # replay training mode
+    ("orders", "kind", "TEXT"),              # 'signal' | 'trim' | 'manual' | 'flatten'
+    ("fills", "replay_id", "TEXT"),
+    ("fills", "bar_ts", "TEXT"),             # the bar a replay fill was taken at (first bar after the decision)
 )
+
+#: Data modes that get their own database file (``data_mode`` in config).
+DB_MODES: tuple[str, ...] = ("simulation", "live", "hybrid")
+#: File name of databases created before one-file-per-mode; renamed to the simulation file on first start.
+LEGACY_DB_NAME = "tankerwatch.sqlite"
+#: SQLite WAL side files that must travel with the main file when it is renamed.
+_SIDE_SUFFIXES: tuple[str, ...] = ("-wal", "-shm")
+
+
+def normalise_mode(mode: str | None) -> str:
+    """``simulation`` | ``live`` | ``hybrid`` (anything else, including ``None``, is ``simulation``)."""
+    m = str(mode or "").strip().lower()
+    return m if m in DB_MODES else "simulation"
+
+
+def current_mode() -> str:
+    """The configured ``data_mode`` as a normalised database mode."""
+    return normalise_mode(settings.data_mode)
+
+
+def db_path_for_mode(mode: str | None = None, data_dir: str | Path | None = None) -> Path:
+    """``<data_dir>/tankerwatch-<mode>.sqlite`` for ``mode`` (default: the configured ``data_mode``)."""
+    base = Path(data_dir) if data_dir is not None else Path(settings.get("app.data_dir"))
+    return base / f"tankerwatch-{normalise_mode(mode if mode is not None else settings.data_mode)}.sqlite"
+
+
+def legacy_db_path(data_dir: str | Path | None = None) -> Path:
+    base = Path(data_dir) if data_dir is not None else Path(settings.get("app.data_dir"))
+    return base / LEGACY_DB_NAME
+
+
+def migrate_legacy_db(data_dir: str | Path | None = None) -> Path | None:
+    """Rename ``tankerwatch.sqlite`` (pre per-mode builds; it held simulated data) to the simulation file.
+
+    Runs only when the legacy file exists and the simulation file does not; WAL side files move with it.
+    Returns the new path when a rename happened, else ``None``. Safe to call on every start.
+    """
+    legacy = legacy_db_path(data_dir)
+    target = db_path_for_mode("simulation", data_dir)
+    if not legacy.exists() or target.exists():
+        return None
+    legacy.rename(target)
+    for sfx in _SIDE_SUFFIXES:
+        side = legacy.with_name(legacy.name + sfx)
+        if side.exists():
+            try:
+                side.rename(target.with_name(target.name + sfx))
+            except OSError as e:  # pragma: no cover - best effort
+                log.warning("could not move %s: %s", side.name, e)
+    log.warning("database: renamed legacy %s -> %s (one database per data mode)", legacy.name, target.name)
+    return target
+
+
+def _active_replay_id() -> str | None:
+    """Id of the running replay session (``replay.current_id()``), or ``None``; never raises."""
+    try:
+        from .replay import current_id
+        return current_id()
+    except Exception:  # noqa: BLE001 - replay module optional / import cycle during start-up
+        return None
 
 #: Price rows whose ``source`` ends with one of these are intraday ticks/bars (pruned after a few days).
 INTRADAY_SOURCE_SUFFIXES: tuple[str, ...] = (":5m", ":1m", ":15m", ":tick")
@@ -79,20 +163,66 @@ def _dt(s: str | None) -> datetime | None:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
+def _cap() -> str:
+    """ISO form of :func:`models.read_cap` for ``ts <= ?`` predicates (one call per query)."""
+    return _iso(read_cap())
+
+
 class Database:
-    def __init__(self, path: Optional[Path] = None):
-        self.path = Path(path or Path(settings.get("app.data_dir")) / "tankerwatch.sqlite")
+    """Async repository over one SQLite file.
+
+    ``Database()`` opens the file of the configured ``data_mode``; ``Database(path)`` a specific file (tests,
+    research scratch DBs); ``Database(mode="live")`` the file of another mode. :attr:`mode` is the mode the
+    open file belongs to (``None`` for an explicit path).
+    """
+
+    def __init__(self, path: Optional[Path | str] = None, mode: str | None = None):
+        if path is not None:
+            self.path = Path(path)
+            self.mode: str | None = normalise_mode(mode) if mode else None
+        else:
+            self.mode = normalise_mode(mode if mode is not None else settings.data_mode)
+            self.path = db_path_for_mode(self.mode)
         self._conn: aiosqlite.Connection | None = None
 
     async def connect(self) -> "Database":
         if self._conn is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            if self.mode is not None and self.path == db_path_for_mode(self.mode, self.path.parent):
+                migrate_legacy_db(self.path.parent)
             self._conn = await aiosqlite.connect(self.path)
             self._conn.row_factory = aiosqlite.Row
             await self._conn.executescript(SCHEMA)
             await self._conn.commit()
             await self._migrate()
+            log.info("database open: %s%s", self.path, f" (mode {self.mode})" if self.mode else "")
         return self
+
+    async def reopen(self, path: Path | str, mode: str | None = None) -> "Database":
+        """Close the current file and open ``path`` *on this instance* (every holder follows)."""
+        await self.close()
+        self.path = Path(path)
+        self.mode = normalise_mode(mode) if mode else None
+        return await self.connect()
+
+    async def switch_mode(self, mode: str | None = None) -> bool:
+        """Open the database of ``mode`` (default: the configured ``data_mode``) if it is not already open.
+
+        Returns True when the file changed. Used by the scheduler when ``data_mode`` changes at runtime.
+        """
+        mode = normalise_mode(mode if mode is not None else settings.data_mode)
+        target = db_path_for_mode(mode)
+        if self._conn is not None and self.path == target:
+            self.mode = mode
+            return False
+        old = self.path
+        await self.reopen(target, mode)
+        log.warning("database: switched %s -> %s (data_mode %s)", old.name, target.name, mode)
+        return True
+
+    def info(self) -> dict[str, Any]:
+        """``{path, mode, connected}`` for ``/api/status`` and logs."""
+        return {"path": str(self.path), "mode": self.mode, "connected": self._conn is not None}
 
     async def _columns(self, table: str) -> list[dict[str, Any]]:
         cur = await self.conn.execute(f"PRAGMA table_info({table})")
@@ -197,10 +327,12 @@ class Database:
         await self.conn.commit()
 
     async def latest_positions(self, max_age_hours: float = 48) -> list[Position]:
-        since = _iso(utcnow() - timedelta(hours=max_age_hours))
+        """Newest position per vessel within ``max_age_hours`` of the clock (never past :func:`read_cap`)."""
+        cap = _cap()
+        since = _iso(read_cap() - timedelta(hours=max_age_hours))
         cur = await self.conn.execute(
-            """SELECT p.* FROM positions p JOIN (SELECT mmsi, MAX(id) AS id FROM positions WHERE ts>=? GROUP BY mmsi) m ON p.id=m.id""",
-            (since,))
+            """SELECT p.* FROM positions p JOIN (SELECT mmsi, MAX(id) AS id FROM positions WHERE ts>=? AND ts<=? GROUP BY mmsi) m ON p.id=m.id""",
+            (since, cap))
         return [self._row_pos(r) for r in await cur.fetchall()]
 
     async def track(self, mmsi: int, hours: float = 24 * 14, limit: int = 5000, newest: bool = False) -> list[Position]:
@@ -209,20 +341,25 @@ class Database:
         With ``newest=True`` the *most recent* ``limit`` rows are returned (still oldest first) instead of the
         oldest ones, so a busy vessel's latest samples are never cut off by the row cap.
         """
-        since = _iso(utcnow() - timedelta(hours=hours))
+        cap = _cap()
+        since = _iso(read_cap() - timedelta(hours=hours))
         if newest:
             cur = await self.conn.execute(
-                "SELECT * FROM positions WHERE mmsi=? AND ts>=? ORDER BY ts DESC LIMIT ?", (mmsi, since, limit))
+                "SELECT * FROM positions WHERE mmsi=? AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT ?",
+                (mmsi, since, cap, limit))
             rows = [self._row_pos(r) for r in await cur.fetchall()]
             rows.reverse()
             return rows
         cur = await self.conn.execute(
-            "SELECT * FROM positions WHERE mmsi=? AND ts>=? ORDER BY ts ASC LIMIT ?", (mmsi, since, limit))
+            "SELECT * FROM positions WHERE mmsi=? AND ts>=? AND ts<=? ORDER BY ts ASC LIMIT ?",
+            (mmsi, since, cap, limit))
         return [self._row_pos(r) for r in await cur.fetchall()]
 
     async def positions_between(self, start: datetime, end: datetime, limit: int = 2_000_000) -> list[Position]:
+        """Positions with ``start <= ts < end`` (``end`` is clamped to :func:`read_cap`), oldest first."""
+        end_s = min(_iso(end), _cap())
         cur = await self.conn.execute("SELECT * FROM positions WHERE ts>=? AND ts<? ORDER BY ts ASC LIMIT ?",
-                                      (_iso(start), _iso(end), limit))
+                                      (_iso(start), end_s, limit))
         return [self._row_pos(r) for r in await cur.fetchall()]
 
     @staticmethod
@@ -240,8 +377,10 @@ class Database:
         await self.conn.commit()
 
     async def latest_cargo(self) -> dict[int, CargoEstimate]:
+        """Newest cargo estimate per vessel at or before :func:`read_cap`."""
         cur = await self.conn.execute(
-            "SELECT c.* FROM cargo c JOIN (SELECT mmsi, MAX(id) AS id FROM cargo GROUP BY mmsi) m ON c.id=m.id")
+            "SELECT c.* FROM cargo c JOIN (SELECT mmsi, MAX(id) AS id FROM cargo WHERE ts<=? GROUP BY mmsi) m ON c.id=m.id",
+            (_cap(),))
         out: dict[int, CargoEstimate] = {}
         for r in await cur.fetchall():
             d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"])
@@ -249,7 +388,8 @@ class Database:
         return out
 
     async def cargo_history(self, mmsi: int, limit: int = 2000) -> list[CargoEstimate]:
-        cur = await self.conn.execute("SELECT * FROM cargo WHERE mmsi=? ORDER BY ts ASC LIMIT ?", (mmsi, limit))
+        cur = await self.conn.execute("SELECT * FROM cargo WHERE mmsi=? AND ts<=? ORDER BY ts ASC LIMIT ?",
+                                      (mmsi, _cap(), limit))
         out = []
         for r in await cur.fetchall():
             d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); out.append(CargoEstimate(**d))
@@ -265,15 +405,16 @@ class Database:
         await self.conn.commit()
 
     async def list_aircraft(self, max_age_minutes: float = 30) -> list[Aircraft]:
-        since = _iso(utcnow() - timedelta(minutes=max_age_minutes))
-        cur = await self.conn.execute("SELECT * FROM aircraft WHERE ts>=?", (since,))
+        since = _iso(read_cap() - timedelta(minutes=max_age_minutes))
+        cur = await self.conn.execute("SELECT * FROM aircraft WHERE ts>=? AND ts<=?", (since, _cap()))
         out = []
         for r in await cur.fetchall():
             d = dict(r); d["ts"] = _dt(d["ts"]); d["on_ground"] = bool(d["on_ground"]); out.append(Aircraft(**d))
         return out
 
     async def aircraft_count_history(self) -> list[tuple[datetime, int]]:
-        cur = await self.conn.execute("SELECT key, value FROM kv WHERE key LIKE 'aircount:%' ORDER BY key")
+        cur = await self.conn.execute("SELECT key, value FROM kv WHERE key LIKE 'aircount:%' AND key<=? ORDER BY key",
+                                      (f"aircount:{_cap()}",))
         return [(_dt(r["key"].split(":", 1)[1]), int(r["value"])) for r in await cur.fetchall()]
 
     async def record_aircraft_count(self, ts: datetime, n: int) -> None:
@@ -287,7 +428,9 @@ class Database:
         await self.conn.commit()
 
     async def prices(self, symbol: str, limit: int = 2000) -> list[PricePoint]:
-        cur = await self.conn.execute("SELECT * FROM prices WHERE symbol=? ORDER BY ts DESC LIMIT ?", (symbol, limit))
+        """The newest ``limit`` rows of ``symbol`` at or before :func:`read_cap`, oldest first."""
+        cur = await self.conn.execute("SELECT * FROM prices WHERE symbol=? AND ts<=? ORDER BY ts DESC LIMIT ?",
+                                      (symbol, _cap(), limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return [PricePoint(**{**d, "ts": _dt(d["ts"])}) for d in rows]
@@ -296,16 +439,46 @@ class Database:
         p = await self.prices(symbol, 1)
         return p[0] if p else None
 
+    async def price_bars_between(self, symbols: Iterable[str], start: datetime, end: datetime, *,
+                                 uncapped: bool = False, limit: int = 1_000_000) -> list[PricePoint]:
+        """Rows of ``symbols`` with ``start <= ts <= end`` ordered by ``(ts, symbol)``.
+
+        Capped at :func:`read_cap` like every read unless ``uncapped=True``, which exists for the **replay
+        driver only**: it must pre-load the bars it is about to play forward. Nothing else may read the future.
+        """
+        syms = [str(s) for s in symbols]
+        if not syms:
+            return []
+        end_s = _iso(end) if uncapped else min(_iso(end), _cap())
+        marks = ",".join("?" for _ in syms)
+        cur = await self.conn.execute(
+            f"SELECT * FROM prices WHERE symbol IN ({marks}) AND ts>=? AND ts<=? ORDER BY ts ASC, symbol ASC LIMIT ?",
+            (*syms, _iso(start), end_s, limit))
+        return [PricePoint(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
+
+    async def price_span(self, symbols: Iterable[str]) -> tuple[datetime | None, datetime | None]:
+        """``(earliest, latest)`` stored timestamp over ``symbols`` — a coverage check, deliberately uncapped
+        (it tells the replay which window the history can serve; it returns no price values)."""
+        syms = [str(s) for s in symbols]
+        if not syms:
+            return None, None
+        marks = ",".join("?" for _ in syms)
+        cur = await self.conn.execute(f"SELECT MIN(ts) AS lo, MAX(ts) AS hi FROM prices WHERE symbol IN ({marks})", syms)
+        r = await cur.fetchone()
+        return (_dt(r["lo"]) if r and r["lo"] else None, _dt(r["hi"]) if r and r["hi"] else None)
+
     async def daily_closes(self, symbol: str, days: int = 400, end: datetime | None = None) -> list[PricePoint]:
         """One point per UTC day (the day's last stored row) for the ``days`` days up to ``end`` (default now),
         oldest first.  Aggregates in SQL so intraday rows can never crowd the daily history out of a
         row-capped read.
         """
-        since = _iso((end or utcnow()) - timedelta(days=days))
+        cap = read_cap()
+        end = min(end, cap) if end is not None else cap
+        since = _iso(end - timedelta(days=days))
         cur = await self.conn.execute(
             """SELECT symbol, MAX(ts) AS ts, open, high, low, close, volume, source
-                 FROM prices WHERE symbol=? AND ts>=? GROUP BY substr(ts, 1, 10) ORDER BY ts ASC""",
-            (symbol, since))
+                 FROM prices WHERE symbol=? AND ts>=? AND ts<=? GROUP BY substr(ts, 1, 10) ORDER BY ts ASC""",
+            (symbol, since, _iso(end)))
         return [PricePoint(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
 
     # ---- signals / regions ----
@@ -316,10 +489,12 @@ class Database:
         await self.conn.commit()
 
     async def signals(self, name: str | None = None, limit: int = 500) -> list[Signal]:
+        cap = _cap()
         if name:
-            cur = await self.conn.execute("SELECT * FROM signals WHERE name=? ORDER BY ts DESC LIMIT ?", (name, limit))
+            cur = await self.conn.execute("SELECT * FROM signals WHERE name=? AND ts<=? ORDER BY ts DESC LIMIT ?",
+                                          (name, cap, limit))
         else:
-            cur = await self.conn.execute("SELECT * FROM signals ORDER BY ts DESC LIMIT ?", (limit,))
+            cur = await self.conn.execute("SELECT * FROM signals WHERE ts<=? ORDER BY ts DESC LIMIT ?", (cap, limit))
         out = []
         for r in await cur.fetchall():
             d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); d["components"] = json.loads(d["components"] or "{}")
@@ -336,13 +511,14 @@ class Database:
 
     async def region_stats(self, region: str | None = None, limit: int = 5000,
                            since: datetime | None = None) -> list[RegionStats]:
-        """Region statistics, oldest first. ``since`` bounds the read by time (uses ``ix_region_stats_ts``)."""
-        where, params = [], []
+        """Region statistics at or before :func:`read_cap`, oldest first. ``since`` bounds the read by time
+        (uses ``ix_region_stats_ts``)."""
+        where, params = ["ts<=?"], [_cap()]
         if region:
             where.append("region=?"); params.append(region)
         if since is not None:
             where.append("ts>=?"); params.append(_iso(since))
-        sql = "SELECT * FROM region_stats" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts DESC LIMIT ?"
+        sql = "SELECT * FROM region_stats WHERE " + " AND ".join(where) + " ORDER BY ts DESC LIMIT ?"
         cur = await self.conn.execute(sql, (*params, limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
@@ -351,36 +527,92 @@ class Database:
     # ---- trading ----
     # Every method takes ``account`` (default 'bot'); pass ``account=None`` to address all accounts at once.
     async def upsert_order(self, o: Order) -> None:
+        """Insert or update an order. ``briefing_json`` / ``replay_id`` left ``None`` by the caller keep the
+        stored value (status updates never wipe them); a new order placed while a replay runs is stamped with
+        the active ``replay_id`` automatically, and the model is updated in place so callers see it."""
+        rid = getattr(o, "replay_id", None) or _active_replay_id()
+        bj = getattr(o, "briefing_json", None)
+        kind = getattr(o, "kind", None)
         await self.conn.execute(
-            "INSERT OR REPLACE INTO orders (id,ts,symbol,side,qty,type,limit_price,status,broker,note,account) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO orders (id,ts,symbol,side,qty,type,limit_price,status,broker,note,account,briefing_json,replay_id,kind) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET ts=excluded.ts, symbol=excluded.symbol, side=excluded.side, qty=excluded.qty, "
+            "type=excluded.type, limit_price=excluded.limit_price, status=excluded.status, broker=excluded.broker, "
+            "note=excluded.note, account=excluded.account, "
+            "briefing_json=COALESCE(excluded.briefing_json, orders.briefing_json), "
+            "replay_id=COALESCE(excluded.replay_id, orders.replay_id), "
+            "kind=COALESCE(excluded.kind, orders.kind)",
             (o.id, _iso(o.ts), o.symbol, o.side, o.qty, o.type, o.limit_price, o.status, o.broker, o.note,
-             o.account or DEFAULT_ACCOUNT))
+             o.account or DEFAULT_ACCOUNT, bj, rid, kind))
         await self.conn.commit()
+        if rid and getattr(o, "replay_id", None) is None:
+            try:
+                o.replay_id = rid
+            except Exception:  # noqa: BLE001 - frozen/foreign order object
+                pass
 
-    async def orders(self, limit: int = 500, account: str | None = DEFAULT_ACCOUNT) -> list[Order]:
-        if account is None:
-            cur = await self.conn.execute("SELECT * FROM orders ORDER BY ts DESC LIMIT ?", (limit,))
-        else:
-            cur = await self.conn.execute("SELECT * FROM orders WHERE account=? ORDER BY ts DESC LIMIT ?", (account, limit))
-        return [Order(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
+    @staticmethod
+    def _row_order(r: aiosqlite.Row) -> Order:
+        d = dict(r)
+        d["ts"] = _dt(d["ts"])
+        return Order(**d)
+
+    async def orders(self, limit: int = 500, account: str | None = DEFAULT_ACCOUNT,
+                     replay_id: str | None = None) -> list[Order]:
+        """Newest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session."""
+        where, params = [], []
+        if account is not None:
+            where.append("account=?"); params.append(account)
+        if replay_id is not None:
+            where.append("replay_id=?"); params.append(replay_id)
+        sql = "SELECT * FROM orders" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts DESC LIMIT ?"
+        cur = await self.conn.execute(sql, (*params, limit))
+        return [self._row_order(r) for r in await cur.fetchall()]
 
     async def add_fill(self, f: Fill) -> None:
+        """Store a fill; a fill without ``replay_id`` during a replay is stamped with the active session."""
+        rid = getattr(f, "replay_id", None) or _active_replay_id()
+        bar_ts = getattr(f, "bar_ts", None)
         await self.conn.execute(
-            "INSERT INTO fills (order_id,ts,symbol,side,qty,price,commission,account) VALUES (?,?,?,?,?,?,?,?)",
-            (f.order_id, _iso(f.ts), f.symbol, f.side, f.qty, f.price, f.commission, f.account or DEFAULT_ACCOUNT))
+            "INSERT INTO fills (order_id,ts,symbol,side,qty,price,commission,account,replay_id,bar_ts) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (f.order_id, _iso(f.ts), f.symbol, f.side, f.qty, f.price, f.commission, f.account or DEFAULT_ACCOUNT, rid,
+             _iso(bar_ts) if bar_ts else None))
         await self.conn.commit()
+        if rid and getattr(f, "replay_id", None) is None:
+            try:
+                f.replay_id = rid
+            except Exception:  # noqa: BLE001
+                pass
 
-    async def fills(self, limit: int = 2000, account: str | None = DEFAULT_ACCOUNT) -> list[Fill]:
-        if account is None:
-            cur = await self.conn.execute("SELECT * FROM fills ORDER BY ts ASC, id ASC LIMIT ?", (limit,))
-        else:
-            cur = await self.conn.execute("SELECT * FROM fills WHERE account=? ORDER BY ts ASC, id ASC LIMIT ?",
-                                          (account, limit))
+    async def fills(self, limit: int = 2000, account: str | None = DEFAULT_ACCOUNT,
+                    replay_id: str | None = None) -> list[Fill]:
+        """Oldest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session."""
+        where, params = [], []
+        if account is not None:
+            where.append("account=?"); params.append(account)
+        if replay_id is not None:
+            where.append("replay_id=?"); params.append(replay_id)
+        sql = "SELECT * FROM fills" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts ASC, id ASC LIMIT ?"
+        cur = await self.conn.execute(sql, (*params, limit))
         out = []
         for r in await cur.fetchall():
-            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); out.append(Fill(**d))
+            d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); d["bar_ts"] = _dt(d.get("bar_ts"))
+            out.append(Fill(**d))
         return out
+
+    # ---- replay notes (append-only: written at the replay clock, never edited or deleted) ----
+    async def add_replay_note(self, replay_id: str, ts: datetime, account: str, text: str) -> dict[str, Any]:
+        cur = await self.conn.execute(
+            "INSERT INTO replay_notes (replay_id, ts, account, text) VALUES (?,?,?,?)",
+            (replay_id, _iso(ts), account, text))
+        await self.conn.commit()
+        return {"id": cur.lastrowid, "replay_id": replay_id, "ts": _iso(ts), "account": account, "text": text}
+
+    async def replay_notes(self, replay_id: str, limit: int = 10_000) -> list[dict[str, Any]]:
+        """Notes of one replay, oldest first: ``[{id, replay_id, ts, account, text}]`` (``ts`` ISO string)."""
+        cur = await self.conn.execute(
+            "SELECT * FROM replay_notes WHERE replay_id=? ORDER BY ts ASC, id ASC LIMIT ?", (replay_id, limit))
+        return [dict(r) for r in await cur.fetchall()]
 
     async def add_equity(self, ts: datetime, equity: float, cash: float, account: str = DEFAULT_ACCOUNT) -> None:
         await self.conn.execute("INSERT OR REPLACE INTO equity_curve (account, ts, equity, cash) VALUES (?,?,?,?)",
@@ -396,6 +628,14 @@ class Database:
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return rows
+
+    async def equity_between(self, start: datetime, end: datetime, account: str = DEFAULT_ACCOUNT,
+                             limit: int = 100_000) -> list[dict[str, Any]]:
+        """Equity rows of ``account`` with ``start <= ts <= end``, oldest first (replay scoring)."""
+        cur = await self.conn.execute(
+            "SELECT * FROM equity_curve WHERE account=? AND ts>=? AND ts<=? ORDER BY ts ASC LIMIT ?",
+            (account, _iso(start), _iso(end), limit))
+        return [dict(r) for r in await cur.fetchall()]
 
     async def equity_before(self, ts: datetime, account: str = DEFAULT_ACCOUNT) -> float | None:
         """Last recorded equity strictly before ``ts`` for ``account`` (None when there is no history)."""
@@ -466,7 +706,12 @@ _db: Database | None = None
 
 
 async def get_db() -> Database:
+    """Process-wide shared instance (the database of the configured ``data_mode``)."""
     global _db
     if _db is None:
         _db = await Database().connect()
     return _db
+
+
+__all__ = ["Database", "get_db", "DEFAULT_ACCOUNT", "DB_MODES", "LEGACY_DB_NAME", "MIGRATIONS", "SCHEMA",
+           "db_path_for_mode", "legacy_db_path", "migrate_legacy_db", "normalise_mode", "current_mode"]

@@ -590,6 +590,9 @@ class SimulatorConnector(Connector):
     TICK_REAL_SECONDS = 1.0
     AIRCRAFT_REAL_SECONDS = 5.0
     PRICE_REAL_SECONDS = 10.0
+    #: Also emit a price tick whenever this much *simulated* time has passed (R5: a price older than 30 simulated
+    #: minutes blocks every trade, so at x60 the old 10-real-second cadence = 10 simulated hours left the bot stale).
+    PRICE_SIM_SECONDS = 15 * 60.0
     BACKFILL_DAYS = 60
     BACKFILL_STEP_HOURS = 6
     STORAGE_PLAYER_SHARE = 0.15   # ships that *may* do floating storage (~4 % of fleet sits in storage at any time)
@@ -617,8 +620,65 @@ class SimulatorConnector(Connector):
         self._db: Database | None = None
         self.backfilled = False
         self.laden_tonnes_history: list[tuple[datetime, float]] = []
+        #: False while something else (the replay driver) owns the process clock: the loop then neither
+        #: advances the world nor touches ``models.set_clock_offset`` until :meth:`reclaim_clock`.
+        self.owns_clock: bool = True
         self._build_fleet()
         self._build_aircraft()
+
+    # ------------------------------------------------------------------ speed / pause / clock ownership
+    MAX_SPEED_FACTOR = 600.0
+
+    def set_speed(self, factor: float) -> float:
+        """Set the speed (simulated minutes per real second), clamped to ``0..600``; ``0`` pauses the world
+        (the clock freezes at :attr:`sim_time`). Applies to the running loop at once. Returns the value set."""
+        try:
+            f = float(factor)
+        except (TypeError, ValueError):
+            f = self.speed_factor
+        if f != f:  # NaN
+            f = self.speed_factor
+        self.speed_factor = min(self.MAX_SPEED_FACTOR, max(0.0, f))
+        return self.speed_factor
+
+    @property
+    def paused(self) -> bool:
+        return self.speed_factor <= 0.0
+
+    def pause(self) -> float:
+        """Freeze the simulated world (speed 0); remembers the speed for :meth:`resume`."""
+        if self.speed_factor > 0:
+            self._resume_speed = self.speed_factor
+        self.speed_factor = 0.0
+        return self.speed_factor
+
+    def resume(self, factor: float | None = None) -> float:
+        """Continue at ``factor`` (default: the speed before :meth:`pause`, else the configured one)."""
+        if factor is None:
+            factor = getattr(self, "_resume_speed", None) or float(
+                (settings.get("connectors.simulator", {}) or {}).get("speed_factor", 60.0))
+        return self.set_speed(factor)
+
+    def release_clock(self) -> None:
+        """Hand the process clock to another driver (replay): the loop stops moving and stops re-asserting
+        the offset. The world is also paused so no row is written while the clock is not ours."""
+        if self.owns_clock:
+            self.pause()
+        self.owns_clock = False
+
+    def reclaim_clock(self, resume: bool = True) -> None:
+        """Take the process clock back: offset returns to ``sim_time - realnow()``; optionally resume moving."""
+        self.owns_clock = True
+        if self._task is not None and not self._task.done():
+            set_clock_offset(self.sim_time - realnow())
+        if resume:
+            self.resume()
+
+    def clock_state(self) -> dict[str, Any]:
+        """``{factor, paused, sim_time, vessels, owns_clock}`` for ``/api/sim/status``."""
+        return {"factor": self.speed_factor, "paused": self.paused, "sim_time": self.sim_time.isoformat(),
+                "vessels": len(self.fleet), "owns_clock": self.owns_clock,
+                "running": bool(self._task is not None and not self._task.done())}
 
     # ------------------------------------------------------------------ fleet generation
     def _class_counts(self) -> dict[VesselClass, int]:
@@ -1451,6 +1511,18 @@ class SimulatorConnector(Connector):
         current_day = self.sim_time.date()
         while not self._stop.is_set():
             t0 = time.monotonic()
+            if not self.owns_clock or self.speed_factor <= 0.0:
+                # Paused (speed 0) or the replay owns the clock: the world stands still. While we still own
+                # the clock keep it pinned at sim_time so utcnow() does not drift; when released, leave the
+                # offset alone entirely (the replay sets it). Nothing is emitted and nothing is written.
+                if self.owns_clock:
+                    set_clock_offset(self.sim_time - realnow())
+                last_air = last_price = time.monotonic()
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.TICK_REAL_SECONDS)
+                except asyncio.TimeoutError:
+                    pass
+                continue
             sim_dt = self.speed_factor * 60.0 * self.TICK_REAL_SECONDS
             # aircraft are advanced in emit_aircraft (so their motion is continuous between emissions)
             dirty = self.advance_ships_only(sim_dt)
@@ -1463,7 +1535,7 @@ class SimulatorConnector(Connector):
                 await self.emit_aircraft(air_sim_accum)
                 air_sim_accum = 0.0
                 last_air = now
-            if now - last_price >= self.PRICE_REAL_SECONDS:
+            if price_sim_accum >= self.PRICE_SIM_SECONDS or now - last_price >= self.PRICE_REAL_SECONDS:
                 await self.emit_price_tick(price_sim_accum)
                 price_sim_accum = 0.0
                 last_price = now

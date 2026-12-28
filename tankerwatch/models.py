@@ -41,6 +41,28 @@ def clock_offset() -> timedelta:
     return _CLOCK_OFFSET
 
 
+def read_cap() -> datetime:
+    """Newest timestamp a *read* may return: the simulated/replay clock (:func:`utcnow`).
+
+    ``db.py`` applies it to every "latest" query (``ts <= read_cap()``) so a simulator or a replay that
+    has already written rows *ahead* of the clock (or a database holding history past a replay's clock)
+    can never leak the future to analytics, the bot, the briefing or the UI. One cheap call per query.
+    """
+    return datetime.now(timezone.utc) + _CLOCK_OFFSET
+
+
+def realnow_capped() -> datetime:
+    """``min(realnow(), utcnow())``: the wall clock, but never past the simulated/replay clock.
+
+    Consumers of :func:`realnow` that decide *what the user may see* (the news reader's "latest items",
+    "as of" stamps, freshness checks against the wall clock) should use this instead, so a replay running
+    in the past hides everything after its clock. Uptime, rate limits and log stamps keep :func:`realnow`.
+    """
+    real = datetime.now(timezone.utc)
+    sim = real + _CLOCK_OFFSET
+    return sim if sim < real else real
+
+
 class VesselClass(str, Enum):
     VLCC = "VLCC"
     SUEZMAX = "SUEZMAX"
@@ -158,6 +180,14 @@ class Order(BaseModel):
     note: str = ""
     #: Named paper account ('bot' = the signal bot; 'jeffrey'/'donald' = the founders' practice desks).
     account: str = "bot"
+    #: R5: ``json.dumps(briefing)`` of the pre-trade briefing the order was decided on (the "why" shown in
+    #: the UI); ``None`` for orders placed without one (manual desk orders, legacy rows).
+    briefing_json: Optional[str] = None
+    #: Replay training mode: id of the replay session the order was placed in (``None`` outside a replay).
+    #: ``db.upsert_order`` stamps the active replay automatically when the caller leaves it ``None``.
+    replay_id: Optional[str] = None
+    #: 'signal' | 'trim' | 'manual' | 'flatten' — why the order exists (R3 trims are tagged so the UI can show them).
+    kind: Optional[str] = None
 
 
 class Fill(BaseModel):
@@ -169,6 +199,11 @@ class Fill(BaseModel):
     price: float
     commission: float = 0.0
     account: str = "bot"
+    #: Replay session the fill belongs to (see :attr:`Order.replay_id`); scored by ``replay.score()``.
+    replay_id: Optional[str] = None
+    #: Timestamp of the price bar the fill was taken at (replay rule: the first stored bar strictly after
+    #: the decision, never a price already shown). ``None`` for ordinary mark-at-submit paper fills.
+    bar_ts: Optional[datetime] = None
 
 
 class TradingPosition(BaseModel):
@@ -197,7 +232,7 @@ class Portfolio(BaseModel):
     stale: bool = False
 
 
-ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai"]
+ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai", "news"]
 ConnectorState = Literal["idle", "connecting", "live", "degraded", "error", "disabled"]
 
 

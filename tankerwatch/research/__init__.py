@@ -43,9 +43,23 @@ def research_dir(data_dir: Optional[str | Path] = None) -> Path:
 
 
 def main_db_path(data_dir: Optional[str | Path] = None) -> Path:
-    """Path of the app's main SQLite database (read-only source of real prices for bootstrap scenarios)."""
+    """Path of the SQLite file holding **real** prices (read-only source for bootstrap scenarios).
+
+    One database per data mode (``docs/REPLAY.md``): real Yahoo/EIA closes live in ``tankerwatch-live.sqlite``,
+    else ``tankerwatch-hybrid.sqlite``; the legacy single ``tankerwatch.sqlite`` is the last resort so an old
+    layout still works. The simulation file is never used: simulated closes are not real prices.
+    """
     base = Path(data_dir) if data_dir is not None else Path(settings.get("app.data_dir"))
-    return base / "tankerwatch.sqlite"
+    try:
+        from ..db import db_path_for_mode
+        candidates = [db_path_for_mode("live", base), db_path_for_mode("hybrid", base)]
+    except Exception:  # noqa: BLE001 - db module optional at import time
+        candidates = [base / "tankerwatch-live.sqlite", base / "tankerwatch-hybrid.sqlite"]
+    for c in candidates:
+        if c.exists():
+            return c
+    legacy = base / "tankerwatch.sqlite"
+    return legacy if legacy.exists() else candidates[0]
 
 
 __all__ = ["research_dir", "main_db_path", "RUNS_FILE", "KNOWLEDGE_JSON", "KNOWLEDGE_MD", "BRIEF_MD", "LAST_SWEEP_JSON"]

@@ -30,6 +30,7 @@ import httpx
 from ..bus import bus
 from ..config import settings
 from ..db import get_db
+from ..models import read_cap
 from ..models import PricePoint, utcnow
 from .base import Connector
 from .flights import RequestMeter
@@ -219,6 +220,15 @@ def yahoo_range_for_days(days: int) -> str:
 
 
 # ----------------------------------------------------------------------------- connector
+
+def _replay_active() -> bool:
+    """True while a replay session owns the clock (``tankerwatch.replay.current_id()``); never raises."""
+    try:
+        from .. import replay
+        return replay.current_id() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
 
 class PricesConnector(Connector):
     """Polls oil benchmarks from Yahoo (always) plus EIA / Alpha Vantage when keys exist."""
@@ -422,8 +432,16 @@ class PricesConnector(Connector):
                     self.latest[sym] = p
             if rows:
                 self.mark_live(len(rows))
-            for p in latest.values():
-                await bus.publish("price", p)
+            # Clock-capped publishing: a bar newer than the simulated/replay clock is stored (history must be
+            # complete) but never pushed to the bot, the briefing or the Markets screen. While a replay owns
+            # the clock nothing is published at all - the replay driver re-publishes the stored bars itself.
+            cap = read_cap()
+            if _replay_active():
+                log.debug("prices: replay active, %d rows stored and not published", len(rows))
+            else:
+                for p in latest.values():
+                    if p.ts <= cap:
+                        await bus.publish("price", p)
             self.last_poll_at = utcnow()
             self.last_errors = errors
             self.status.detail = self._detail(errors)

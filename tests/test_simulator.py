@@ -356,6 +356,7 @@ def test_ensure_backfilled_runs_once(tmp_db: Database):
 
 
 def test_live_step_persists_and_publishes(tmp_db: Database):
+    from tankerwatch import models
     from tankerwatch.bus import bus
 
     c = SimulatorConnector(fleet_size=60, aircraft=10, speed_factor=60.0, seed=5)
@@ -373,6 +374,10 @@ def test_live_step_persists_and_publishes(tmp_db: Database):
             air = await c.emit_aircraft(300)
             ticks = await c.emit_price_tick(600)
             bars = await c.emit_daily(datetime(2026, 7, 1, tzinfo=timezone.utc))
+            # The rows above are stamped at the simulator's clock, ~1 h ahead of the process clock; the
+            # connector loop sets the offset before writing, so the test does the same for the reads below
+            # (every "latest" read in db.py ignores rows after models.read_cap()).
+            models.set_clock_offset(c.sim_time - models.realnow())
             cur = await tmp_db.conn.execute("SELECT COUNT(*) FROM positions")
             npos = (await cur.fetchone())[0]
             return out, air, ticks, bars, npos
@@ -389,9 +394,12 @@ def test_live_step_persists_and_publishes(tmp_db: Database):
     assert all(a.on_ground or 200 <= a.velocity_ms <= 280 for a in air)
     assert len(ticks) == 4 and len(bars) == 4 and len(got["price"]) == 8
     assert len(run(tmp_db.list_vessels())) == 60
-    assert len(run(tmp_db.list_aircraft(max_age_minutes=10 ** 9))) == 10
-    assert c.status.state == "live" and c.status.messages > 0
-    assert run(tmp_db.latest_price("CL=F")) is not None
+    try:
+        assert len(run(tmp_db.list_aircraft(max_age_minutes=10 ** 9))) == 10
+        assert c.status.state == "live" and c.status.messages > 0
+        assert run(tmp_db.latest_price("CL=F")) is not None
+    finally:
+        models.set_clock_offset(None)
 
 
 def test_step_emit_fraction_and_statics_on_change():
