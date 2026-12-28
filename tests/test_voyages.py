@@ -246,7 +246,7 @@ def test_legs_stop_at_the_replay_clock(tmp_path, ports, monkeypatch):
         await db.add_positions(voyage(t0))
         return await vg.legs_payload(db, MMSI)
     out = with_db(tmp_path, go)
-    assert out["points"] and max(p["t"] for p in out["points"]) <= clock.timestamp() * 1000
+    assert out["points"] and max(p["t"] for p in out["points"]) <= vg._ms(clock)
     assert not [leg for leg in out["legs"] if leg["to"] == "Bravo"]
 
 

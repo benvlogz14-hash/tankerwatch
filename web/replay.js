@@ -15,6 +15,7 @@
 .tw-rp textarea{width:100%;min-height:4.4em;resize:vertical}.tw-rp .note{display:flex;flex-direction:column;gap:8px}.tw-rp .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tw-rp ol{margin:0;padding:0;list-style:none;max-height:18em;overflow:auto;background:#fff;border:1px solid #808080}.tw-rp li{padding:6px 8px;border-top:1px solid #DFDFDF;white-space:pre-wrap;overflow-wrap:anywhere}
 .tw-rp input,.tw-rp select,.tw-rp textarea{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;height:auto}
+.tw-rp .ok,.tw-rp .bad{display:inline-block;padding:2px 8px;border:1px solid #000;margin-bottom:6px}.tw-rp .ok{background:#008000;color:#fff}.tw-rp .bad{background:#C00000;color:#fff}
 .tw-rp progress{width:100%;height:16px;accent-color:#000080}.tw-rp .clock{font:bold 1.45rem/1.3 "Courier New","Lucida Console",monospace}
 .tw-rp table{border-collapse:collapse;width:100%;background:#fff}.tw-rp th,.tw-rp td{border:1px solid #808080;padding:6px 8px;text-align:right}.tw-rp th{background:#C0C0C0}
 .tw-rp th:first-child,.tw-rp td:first-child{text-align:left}`;
@@ -27,6 +28,7 @@
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const pct = (v, sign) => num(v) == null ? 'n/a' : `${sign && v > 0 ? '+' : ''}${v.toFixed(1)}%`   /* the score is already in percent */;
   const when = v => { const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'n/a'; };
+  const dayEnd = v => { const t = when(v); return t.slice(11, 16) === '23:59' ? `End of ${t.slice(0, 10)}` : t; };
   const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const KEY = 'tw-replay-id';
   function recall() { try { return localStorage.getItem(KEY); } catch { return null; } }
@@ -74,6 +76,31 @@
       }
     } catch (e) { if (S === s) { s.lost = true; fail(s, `Could not read the replay. ${e.message}`); } }
     if (S === s) draw(s);
+    if (S === s && s.on && s.now.waiting) return readBriefing(s, s.now.clock);
+  }
+  /** The data check at the held clock. Orders are refused without it, so it stands above the decision. */
+  async function readBriefing(s, clock) {
+    if (s.told && s.told.clock === clock && (s.told.ready || performance.now() - s.toldAt < 10000)) return;
+    let told;
+    try {
+      const d = await call('/api/briefing?symbol=USO');
+      told = d.missing ? {clock, error: 'The data check is not in this version of the app.'} : {...d, clock};
+    } catch (e) { told = {clock, error: `The data check could not be read. ${e.message}`}; }
+    if (S !== s || s.now.clock !== clock) return;      // the day moved on while this was loading
+    s.told = told; s.toldAt = performance.now(); draw(s);
+  }
+  const mayTrade = s => !!(s.told && s.told.clock === s.now.clock && s.told.ready === true);
+  function drawBriefing(s) {
+    const b = s.told && s.told.clock === s.now.clock ? s.told : null, ok = mayTrade(s);
+    s.check.textContent = !s.now.waiting ? 'Waiting for the day to end.' : !b ? 'Reading the data.' : ok ? 'Data check: ready' : 'Data check: not ready, so no trade today';
+    s.check.className = ok ? 'ok' : b ? 'bad' : '';
+    s.checkText.textContent = b ? b.error || b.summary || '' : '';
+    for (const o of s.choice.options) o.disabled = !ok && (o.value === 'buy' || o.value === 'sell');
+    if (b && !ok && (kept.choice === 'buy' || kept.choice === 'sell')) s.choice.value = kept.choice = '';
+    if (s.shown === b) return;
+    s.shown = b;
+    s.checkList.hidden = !b || !(b.sources || []).length;
+    s.checkRows.replaceChildren(...((b && b.sources) || []).map(x => h('li', {}, h('b', {}, `${x.label || x.name}: ${x.status || "n/a"}${x.required ? " (needed to trade)" : ""}`), `\n${x.summary || ''}`)));
   }
   function draw(s) {
     s.none.hidden = !s.missing;
@@ -81,12 +108,13 @@
     s.stop.disabled = !s.on || !!s.busy;
     s.run.hidden = !s.on;
     if (s.on) {
-      s.clock.textContent = when(s.now.clock); s.bar.value = num(s.now.pct) || 0;
+      s.clock.textContent = dayEnd(s.now.clock); s.bar.value = num(s.now.pct) || 0;
       s.span.textContent = `From ${when(s.now.start)} to ${when(s.now.end)}, ${s.now.mode === 'step' ? 'one trading day at a time' : `at x${s.now.speed}`}.`;
     }
     const step = s.on && s.now.mode === 'step', done = kept.noted === s.now.clock;
     s.step.hidden = !step;
     if (step) {
+      drawBriefing(s);
       s.noteSet.disabled = !s.now.waiting || done || !!s.busy;
       s.next.disabled = !s.now.waiting || !done || !!s.busy;
       s.wait.textContent = !s.now.waiting ? 'Playing the day.' : done ? 'Note saved. Place any trade on the Paper Desk now, then go to the next day.' : 'The clock is waiting. Write the decision down, then trade it.';
@@ -132,7 +160,8 @@
     s.noteSet = h('fieldset', {class: 'note', style: 'border:0;padding:0;margin:0;min-width:0'}, field('Decision', s.choice, 'choice'), field('Reason', s.reason, 'reason'), field('What would prove it wrong', s.wrong, 'wrong'),
       h('div', {class: 'bar'}, h('button', {type: 'button', onclick: saveNote}, 'Save note')));
     s.next = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/step`, {})}, 'Next day'); s.wait = h('span', {role: 'status'});
-    s.step = h('div', {class: 'box note', hidden: true}, h('h3', {}, "Today's decision"), s.noteSet, h('div', {class: 'bar'}, s.next, s.wait));
+    s.check = h('b', {role: 'status'}); s.checkText = h('p', {}); s.checkRows = h('ol', {tabindex: 0}); s.checkList = h('details', {}, h('summary', {}, 'Everything the check read'), s.checkRows);
+    s.step = h('div', {class: 'box note', hidden: true}, h('h3', {}, "Today's decision"), h('div', {}, s.check, s.checkText, s.checkList), s.noteSet, h('div', {class: 'bar'}, s.next, s.wait));
     s.notes = h('ol', {tabindex: 0}); s.notesBox = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Decisions, as written at the time'), s.notes);
     s.body = h('tbody'); s.verdict = h('p', {style: 'margin-top:8px'});
     s.result = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Score of the last replay'), h('table', {}, h('thead', {}, h('tr', {}, ['Account', 'Return', 'Worst drop', 'Trades'].map(t => h('th', {scope: 'col'}, t)))), s.body), s.verdict);

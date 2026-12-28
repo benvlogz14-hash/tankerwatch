@@ -51,7 +51,7 @@ def test_stub_serves_the_agreed_shapes():
 def test_replay_page_cannot_trade():
     js = (Path(__file__).resolve().parent.parent / "web" / "replay.js").read_text(encoding="utf-8")
     assert set(re.findall(r"[^c]act\(([^,]+),", js)) == {"path", "'/api/sim/replay'", "`${path(kept.id)}/stop`", "`${path(kept.id)}/step`"}   # "path" is the definition
-    assert set(re.findall(r"/api/[a-z/]+", js)) == {"/api/sim/replay", "/api/sim/replay/"}
+    assert set(re.findall(r"/api/[a-z/]+", js)) == {"/api/sim/replay", "/api/sim/replay/", "/api/briefing"}   # the briefing is read, never written
     assert js.count("fetch(") == 1 and "innerHTML" not in js and "\u2014" not in js and "\u2013" not in js
     assert not re.search(r"/api/(trading|orders?|paper|config|connectors)", js)
 
