@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 10 — both Claudes have now traded blind; audit and demo swarms running",
+ "phase": "Phase 10 — audit merged (17 of 17 fixed); demo swarm finishing; 606 tests",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "22:50",
+   "text": "The founders' rules audit is merged. Seven adversarial finders raised 32 claims; skeptical verifiers confirmed 17; every one is now fixed with a test, and a final verifier re-ran each repro on a live app. The worst: a malformed dashboard order could rest forever and switch off the risk machinery after a restart; the tradable list could be widened to leveraged funds by config; the zero-halt reset asked for no founder confirmation and did not close positions; the practice clock could start on simulated data and keep counting during a replay; and six ways a blind replay could see past its clock (a second replay started at the same instant, restarting the simulator, the practice report, the log stream, a five-minute grace on bars, and the in-app leak check skipping its HTTP probes). Fifteen attacks the code withstood are listed too, among them the Terminal never trading and news tags never reaching the signal. Two strict readings are flagged for Ryan and Ben to confirm."
+  },
   {
    "time": "21:25",
    "text": "Jeffrey traded his own account for the first time, blind, under the same protocol Donald follows: twenty-five stops from 2 to 27 November on a seed the shell drew and he did not read. The briefing was not ready for the first six days, so the rules kept him in cash through a 12% slide; he bought in two steps when the composite turned long, sold half when a one-day jump in barrels at sea knocked the score down at the high, and sold the rest when the score fell under the line he had written the day before. Jeffrey +7.95% with a worst drop of 1.00% over four trades, the bot +4.18%, holding USO +1.61% with a 7.80% drop. Zero leaks at three stops, every note before its step, passed on conduct by a separate verifier. His own lessons: most of the gap was luck in fill timing and a 2.4% fall on the last day after he was already in cash, and one simulated window says nothing about an edge. The run also found two bugs in the app, fixed with tests: the step lock only accepted Donald's notes, and a finished replay's fills could not be read from the API."
@@ -356,11 +360,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "watching both swarms; merging when their final verifiers pass"
+   "what": "waiting on the demo swarm's verifier, then merging it"
   },
   {
    "who": "Donald",
-   "what": "rehearsal 2, day by day, blind"
+   "what": "reading the audit"
   }
  ]
 }
