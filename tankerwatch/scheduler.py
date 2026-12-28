@@ -529,6 +529,17 @@ class Scheduler:
         except Exception:  # noqa: BLE001
             return False
 
+    @staticmethod
+    def _replay_owns_analytics() -> bool:
+        """True while a blind replay runs: it recomputes fleet totals and the composite score at every hold point
+        (Donald's finding 11), so the real-time timers here must not fire in between, or the bot would trade on a
+        signal computed at a random moment and two replays over the same data would differ (finding 14)."""
+        try:
+            from . import replay
+            return replay.active() is not None
+        except Exception:  # noqa: BLE001
+            return False
+
     async def _job_region_stats(self) -> None:
         await self._sleep(8.0 if self.data_mode == "simulation" else 30.0)
         # Never aggregate an empty fleet: on first start the simulator is still writing 60 days of history,
@@ -538,6 +549,10 @@ class Scheduler:
             await self._sleep(2.0)
             waited += 2.0
         while True:
+            if self._replay_owns_analytics():
+                log.debug("region_stats timer: a replay owns the clock, standing down")
+                await self._sleep(2.0)
+                continue
             await self.compute_region_stats()
             if not self._first_region_done.is_set():
                 self._first_region_done.set()
@@ -547,6 +562,9 @@ class Scheduler:
     async def _job_signal(self) -> None:
         while True:
             await self._sleep(self.interval("signal"))
+            if self._replay_owns_analytics():
+                log.debug("signal timer: a replay owns the clock, standing down")
+                continue
             await self.recompute_signal()
 
     async def _job_equity(self) -> None:

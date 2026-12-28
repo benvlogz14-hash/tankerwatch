@@ -744,8 +744,8 @@ class ReplaySession:
         Accounts: fills carrying this ``replay_id`` (cash flow incl. commissions) applied to the equity the
         account had at the window start (its last equity row before ``start``, else ``trading.starting_cash``);
         open positions are marked at the last replayed close. Drawdown uses the stored equity rows inside the
-        window plus the start/end points. Benchmark: ``starting_cash`` into whole USO shares at the first
-        replayed USO close, held to the last one.
+        window plus the start/end points. Benchmark: ``starting_cash`` into whole USO shares at the first USO
+        close AFTER the start hold (the first fill a trader could get), held to the last one.
         """
         start_cash = float(settings.get("trading.starting_cash", 100_000.0) or 100_000.0)
         assert self.end is not None
@@ -770,7 +770,11 @@ class ReplaySession:
         bench: dict[str, Any] = {"symbol": BENCHMARK_SYMBOL, "return_pct": 0.0, "max_drawdown_pct": 0.0, "shares": 0,
                                  "start_equity": start_cash, "end_equity": start_cash, "first_close": None,
                                  "last_close": None, "bars": 0}
-        series = closes.get(BENCHMARK_SYMBOL) or []
+        # Donald's (13), fairness: a trader's first order fills at the first bar after the start hold, so buy-and-hold
+        # buys there too, never at the start close the trader was only shown.
+        entry_after = end_of_day(self.start) if self.mode == "step" else self.start
+        series = [(ts, c) for ts, c in (closes.get(BENCHMARK_SYMBOL) or []) if ts > entry_after]
+        bench["entry_after"] = entry_after.isoformat()
         if series:
             first = series[0][1]
             shares = int(start_cash // first) if first > 0 else 0
