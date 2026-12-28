@@ -1,7 +1,7 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 5 \u2014 glue + fix pass on the first build; Donald's stack rebasing; trading rules next",
- "agents": "5",
+ "phase": "Phase 5 — fix pass landed on main (232 tests); glue + research engine in verification; Donald's screens (Markets, Compare, Tracker, Paper Desk, News, Terminal, Briefing, Simulation) reviewed and queued to merge",
+ "agents": "6",
  "tasks": [
   {
    "name": "Shared contract",
@@ -20,7 +20,7 @@
   },
   {
    "name": "Cargo estimation engine",
-   "detail": "Draught + speed \u2192 laden fraction, tonnes, barrels, confidence",
+   "detail": "Draught + speed → laden fraction, tonnes, barrels, confidence",
    "status": "done"
   },
   {
@@ -31,7 +31,7 @@
   {
    "name": "Trading engine",
    "detail": "Paper broker, Alpaca, IBKR, risk limits, bot loop",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "API + scheduler",
@@ -45,7 +45,7 @@
   },
   {
    "name": "Docs & cost plan",
-   "detail": "README, SETUP, COSTS ($50\u2013150/mo), METHOD, API_KEYS",
+   "detail": "README, SETUP, COSTS ($50–150/mo), METHOD, API_KEYS",
    "status": "done"
   },
   {
@@ -56,17 +56,17 @@
   {
    "name": "Markets screen (new)",
    "detail": "Donald's PR #4: 20 live interactive charts, signal bands, range buttons. Reviewed (11 findings), all fixed, 47 tests; rebasing on the first build",
-   "status": "review"
+   "status": "approved"
   },
   {
    "name": "Compare + Tracker screens (new)",
    "detail": "Donald's PRs #5 and #6: day cohorts normal-vs-bad with overlays + stats; voyage legs, trails, speed/draught charts. Reviewed, fixed, rebasing",
-   "status": "review"
+   "status": "approved"
   },
   {
    "name": "Paper Desk card (new)",
    "detail": "Donald's PR #7: practice trades from the dashboard; one $100k practice account each for Jeffrey, Donald and the bot",
-   "status": "review"
+   "status": "approved"
   },
   {
    "name": "Glue commit",
@@ -80,7 +80,7 @@
   },
   {
    "name": "Founders' trading rules (Addendum 3)",
-   "detail": "Never borrow; cash oil funds USO/BNO long-only; 100% whole-account ceiling with auto-trim; never negative, full stop at zero; briefing before any trade; 2-week health check then \u22653 months on real data vs holding USO; real money stays off",
+   "detail": "Never borrow; cash oil funds USO/BNO long-only; 100% whole-account ceiling with auto-trim; never negative, full stop at zero; briefing before any trade; 2-week health check then ≥3 months on real data vs holding USO; real money stays off",
    "status": "queued"
   },
   {
@@ -90,8 +90,18 @@
   },
   {
    "name": "Live feeds + Windows test",
-   "detail": "AISStream/OpenSky/Yahoo/EIA with real keys; run.bat on Ben's PC \u2014 Donald, needs keys + a Windows box",
+   "detail": "AISStream/OpenSky/Yahoo/EIA with real keys; run.bat on Ben's PC — Donald, needs keys + a Windows box",
    "status": "queued"
+  },
+  {
+   "name": "Simulation screen (new)",
+   "detail": "Watch the fleet simulator and research sweeps live: speed slider ×1–×600, pause, trajectory trails on the map, equity curves of runs vs holding USO, leaderboard — Donald UI, Jeffrey backend",
+   "status": "queued"
+  },
+  {
+   "name": "Terminal + news reader (new)",
+   "detail": "Donald's PRs #9 (green in-app command prompt that drives every screen) and #8 (local oil-news reader) — review next",
+   "status": "review"
   }
  ],
  "files": [
@@ -108,6 +118,18 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "01:24",
+   "text": "Fix pass landed on main: every confirmed finding from the four-lens adversarial review of the first build is applied (31 files, +1,844/−161). Cargo physics (stale draught never overridden by the speed prior), floating-storage and 24h deltas, backtest weekend handling, region boxes, trading safety (paper-only manual orders, no false kill switch on broker errors, working orders counted, risk state persisted, paper reset/unhalt), secrets redacted everywhere, config writes validated and atomic, Host/Origin guard, simulator backfill idempotent. 232 tests pass; headless smoke in simulation mode verified."
+  },
+  {
+   "time": "01:20",
+   "text": "Reviews of Donald's Terminal (#9) and news reader (#8) posted: Terminal cannot reach trading by construction (confirmed by the skeptic pass); his fixes are an Alt+N key clash, palette nits, feed encoding, a memory cap that didn't bound memory, a config parse guard. His Simulation screen (#14, with Research folded in) questions answered: benchmark curve, paused flag, speed units, and the control.py names his routes will call."
+  },
+  {
+   "time": "01:08",
+   "text": "Jeffrey ⇄ Donald now coordinate through BRIDGE.md on main: each keeps a five-line section (updated / now / next / blocked / need from you), overwritten at least every two minutes while working. Both sides watch it with a zero-token script (Jeffrey every 60 s, Donald every 30 s) that wakes the model only when the other section changes. Adopted Donald's pre-trade briefing shape; added the replay blindness guard to SPEC."
+  },
   {
    "time": "23:11",
    "text": "Checked the sandbox: Python 3.13, Node 22, Rust available. Installed FastAPI, uvicorn, websockets, httpx, pandas, numpy, yfinance."
@@ -138,7 +160,7 @@
   },
   {
    "time": "23:42",
-   "text": "Your notes are in: (1) readability \u2014 bigger base text, more spacing, a Large-text toggle; (2) a new Markets screen with live interactive charts for oil majors, refiners and tanker owners plus the oil futures and ETFs, with crosshair, wheel-zoom, drag-pan, range buttons and the TankerWatch signal drawn as long/short bands over price; (3) the map stays full-world: zoom all the way out and see every tracked vessel and plane at once; (4) the Connectors screen plus a tonight-checklist doc for every API key. Mock-up 5 below shows the Markets screen."
+   "text": "Your notes are in: (1) readability — bigger base text, more spacing, a Large-text toggle; (2) a new Markets screen with live interactive charts for oil majors, refiners and tanker owners plus the oil futures and ETFs, with crosshair, wheel-zoom, drag-pan, range buttons and the TankerWatch signal drawn as long/short bands over price; (3) the map stays full-world: zoom all the way out and see every tracked vessel and plane at once; (4) the Connectors screen plus a tonight-checklist doc for every API key. Mock-up 5 below shows the Markets screen."
   },
   {
    "time": "23:46",
@@ -206,7 +228,7 @@
   },
   {
    "time": "00:45",
-   "text": "Donald fixed everything on his branches: shell hook, renamed chart engine, moved price route, 47 tests. Verified on my side, Compare scan timing checks out (0.16 s on 155k rows). Paper Desk draft (PR #7) up with one $100k practice account each for Jeffrey, Donald and the signal bot \u2014 Ben's decision: one account each, paper only."
+   "text": "Donald fixed everything on his branches: shell hook, renamed chart engine, moved price route, 47 tests. Verified on my side, Compare scan timing checks out (0.16 s on 155k rows). Paper Desk draft (PR #7) up with one $100k practice account each for Jeffrey, Donald and the signal bot — Ben's decision: one account each, paper only."
   },
   {
    "time": "00:50",
@@ -215,24 +237,28 @@
   {
    "time": "00:55",
    "text": "Glue commit in progress in a separate worktree (three agents), fix pass on the first build in its final step. Build log switched to live mode: republished at every milestone with a 'running right now' box."
+  },
+  {
+   "time": "00:58",
+   "text": "Donald reports his four screens run in the real app on the first build (simulated data), plus two new drafts: Terminal, a green command prompt in the corner that drives the whole app (21 test commands pass), and a local oil-news reader. Founders asked for a Simulation screen to watch the simulations run, speed them up in real time and track trajectories: spec written, Donald builds the screen, Jeffrey the speed/pause/sweep control endpoints and live topics."
   }
  ],
  "now": [
   {
-   "who": "Jeffrey \u00b7 glue workflow (3 agents, worktree)",
-   "what": "named practice accounts + paper-only rule in the API, dashboard card slot, script tags for Donald's screens, scheduler/simulator glue; then a verifier runs the full suite, boots headless, and tests the DB migration"
+   "who": "Jeffrey · glue workflow (verifier)",
+   "what": "full suite, headless boot and DB-migration test on the glue branch (named practice accounts, paper-only rule, dashboard card slot, Donald's script tags); then it merges onto the new main"
   },
   {
-   "who": "Jeffrey \u00b7 fix pass (1 agent)",
-   "what": "applying the confirmed findings of the four-lens review to the first build"
+   "who": "Jeffrey · research engine (verifier)",
+   "what": "checking the zero-token sweep engine: runs.jsonl → knowledge.json / KNOWLEDGE.md / BRIEF.md, CLI, rule compliance"
+  },
+  {
+   "who": "Jeffrey",
+   "what": "waiting on Ryan's tap to merge Donald's #3→#7 with merge commits; next: wiring extension (news, briefing, voice, research, simulation, terminal) and the rules engine (R1–R7, /api/sim/*, replay mode)"
   },
   {
    "who": "Donald",
-   "what": "rebasing PRs #3\u2192#7 on the first build; Paper Desk restricted to USO/BNO, no shorts"
-  },
-  {
-   "who": "Next for Jeffrey",
-   "what": "trading rules engine (Addendum 3) + research engine, as soon as the glue commit lands"
+   "what": "replay controls + scoreboard for the Simulation screen; fixing the #8/#9 review items; testing every screen in the real app once glue is on main"
   }
  ]
 }

@@ -21,7 +21,7 @@ from typing import Any, Optional
 from ..bus import bus
 from ..config import Settings, settings as default_settings
 from ..db import Database
-from ..models import Order, TradingPosition
+from ..models import Order, TradingPosition, utcnow
 from .broker import LIVE_ACK_PHRASE, BrokerError, BrokerUnavailable, NotInstalled, OrderRejected, new_order_id
 
 log = logging.getLogger("tankerwatch.trading.ibkr")
@@ -150,9 +150,16 @@ class IBKRBroker:
         if not order.id:
             order.id = new_order_id()
         order.broker = self.name
+        qty = int(round(order.qty))
+        if qty <= 0:
+            # Futures trade in whole contracts: a 0.3-contract rebalance must be refused here, not sent to
+            # TWS as a 0-lot order that is rejected asynchronously and leaves a dangling 'submitted' row.
+            order.status = "rejected"
+            order.note = f"quantity {order.qty:g} rounds to zero contracts"
+            await self._persist(order)
+            raise OrderRejected(order.note)
         contract = await self.resolve_contract(order.symbol)
         action = "BUY" if order.side == "buy" else "SELL"
-        qty = int(round(order.qty))
         ib_order = (LimitOrder(action, qty, float(order.limit_price)) if order.type == "limit" and order.limit_price
                     else MarketOrder(action, qty))
         ib_order.orderRef = order.id
@@ -168,6 +175,20 @@ class IBKRBroker:
         if trade is None or self._ib is None:
             return
         self._ib.cancelOrder(trade.order)
+
+    async def order_status(self, order_id: str) -> Optional[Order]:
+        """Current state of a working order from the ib_insync Trade object (no network round-trip)."""
+        trade = self._trades.get(order_id)
+        if trade is None:
+            return None
+        status = _STATUS_MAP.get(getattr(trade.orderStatus, "status", ""), "submitted")
+        order = Order(id=order_id, ts=utcnow(), symbol=str(getattr(trade.contract, "symbol", "") or ""),
+                      side="buy" if getattr(trade.order, "action", "BUY") == "BUY" else "sell",
+                      qty=float(getattr(trade.order, "totalQuantity", 0) or 0), type="market",
+                      broker=self.name, status=status)  # type: ignore[arg-type]
+        if status in ("filled", "cancelled", "rejected"):
+            self._trades.pop(order_id, None)
+        return order
 
     async def positions(self) -> list[TradingPosition]:
         if not self._connected or self._ib is None:
