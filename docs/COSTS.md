@@ -23,7 +23,7 @@ Connectors screen against `budget.monthly_cap_usd`.
 | **Yahoo Finance** (unofficial chart API) | Live-ish intraday/daily prices for the whole watchlist | Free, no key, unofficial | None | Can rate-limit (HTTP 429) or change without notice. Primary price source anyway because it is the only free intraday one. |
 | **Open-Meteo** | Marine wave height, wind at vessel position | Free for non-commercial, no key | Commercial API from ~EUR 29/mo (**verify**) | We stay well under free limits (one call per region per 30 min). |
 | **Alpaca** | Paper trading of USO/BNO ETFs | Free paper account; free IEX-sourced data | Live account free to open; "Algo Trader Plus" market data ~$99/mo (**verify**) | Paper is enough for this project. |
-| **Interactive Brokers** | CL/BZ futures via TWS/Gateway (`ib_insync`) | Delayed data free; paper account free with a funded live account | Non-pro "US Securities Snapshot and Futures Value Bundle" **$10/mo** (waived with $30+ commissions). NYMEX real-time snapshots $0.03/quote. CME non-pro top-of-book ~$1.55/exchange/mo per 2025 fee list (**verify**). | Requires TWS or IB Gateway running locally. Only needed if you trade futures for real. |
+| **Interactive Brokers** | Alternative broker for the USO/BNO funds via TWS/Gateway (`ib_insync`); CL/BZ futures are reference prices only | Delayed data free; paper account free with a funded live account | Non-pro "US Securities Snapshot and Futures Value Bundle" **$10/mo** (waived with $30+ commissions). NYMEX real-time snapshots $0.03/quote. CME non-pro top-of-book ~$1.55/exchange/mo per 2025 fee list (**verify**). | Requires TWS or IB Gateway running locally. Only needed if you prefer IBKR to Alpaca; the bot never trades futures (R1) and real money is off (R7). |
 | **Anthropic API** (optional AI analyst) | Plain-English notes on each signal | No free tier; minimum $5 credit purchase | Sonnet 5.6: $2 in / $10 out per MTok. Opus 5.6: $4 / $20. | See estimate below. The app's default model is `claude-opus-5-6`; switch to `claude-sonnet-5-6` in `connectors.ai_analyst.model` to halve it. |
 
 ### AI analyst estimate (labelled estimate)
@@ -76,7 +76,7 @@ the Alpha Vantage route first because price data quality affects the backtest di
 | Connector | Cost |
 |---|---|
 | $50 stack | ≈ $50 |
-| Interactive Brokers paper account + Futures Value Bundle (real CL/BZ ticks for realistic fills) | $10 |
+| Interactive Brokers paper account + data bundle (real-time CL/BZ reference ticks; the bot still trades USO/BNO only) | $10 |
 | AI analyst on Opus 5.6 | ≈ $13 (estimate) |
 | Vessel particulars top-up: VesselFinder credits or Datalastic trial/smallest plan for the ~15% of tankers with no DWT (**verify** prices) | ≈ $60–75 |
 | **Total** | **≈ $135–150** |

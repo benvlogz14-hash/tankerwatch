@@ -1414,7 +1414,7 @@
       simulator: { url: '', unlocks: 'Offline synthetic fleet — always available' },
       ai_analyst: { url: 'https://console.anthropic.com', unlocks: 'AI analyst commentary on signals (optional)' },
       alpaca: { url: 'https://alpaca.markets', unlocks: 'Paper/live ETF trading (USO, BNO)' },
-      ibkr: { url: 'https://www.interactivebrokers.com', unlocks: 'CL/BZ futures via TWS / Gateway' },
+      ibkr: { url: 'https://www.interactivebrokers.com', unlocks: 'USO/BNO via TWS / Gateway (reference prices only for CL/BZ; the bot never trades futures)' },
       paper: { url: '', unlocks: 'Internal paper broker' }
     },
     init() {
