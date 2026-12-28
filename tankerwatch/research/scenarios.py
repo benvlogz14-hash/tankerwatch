@@ -112,6 +112,10 @@ async def _sim_backfill_frame(seed: int, total_days: int, fleet_size: int, aircr
     db = await Database(workdir / f"scenario-{seed}.sqlite").connect()
     try:
         sim = SimulatorConnector(fleet_size=fleet_size, aircraft=aircraft, seed=seed)
+        # This instance exists only to write history into its own file: it must not publish its (past-stamped,
+        # different-world) price bars on the process bus, where the running bot would mark its USO position at
+        # them and trip the drawdown kill switch when the sweep starts from the Simulation screen.
+        sim.quiet = True
         await sim.backfill(db, days=total_days, end=ANCHOR_END)
         region_stats = await db.region_stats(limit=500_000)
         prices = await db.prices(PRICE_SYMBOL, limit=50_000)

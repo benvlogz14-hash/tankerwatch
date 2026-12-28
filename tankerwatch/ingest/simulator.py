@@ -612,6 +612,9 @@ class SimulatorConnector(Connector):
         self.aircraft_n = int(aircraft if aircraft is not None else cfg.get("aircraft", 300))
         self.speed_factor = float(speed_factor if speed_factor is not None else cfg.get("speed_factor", 60.0))
         self.seed = int(seed if seed is not None else cfg.get("seed", 7))
+        #: True for a throw-away instance (research scenario builder): write to its own database but publish
+        #: nothing on the process-wide bus, or the live bot marks its positions at made-up history prices.
+        self.quiet = False
         self.rng = random.Random(self.seed)
         self.sim_time: datetime = utcnow()
         self.ports: list[Port] = list(PORTS)
@@ -1216,7 +1219,8 @@ class SimulatorConnector(Connector):
         if self._db is not None:
             await self._db.add_prices(ticks)
         for t in ticks:
-            await bus.publish("price", t)
+            if not self.quiet:
+                await bus.publish("price", t)
         return ticks
 
     async def emit_daily(self, day: datetime) -> list[PricePoint]:
@@ -1246,6 +1250,8 @@ class SimulatorConnector(Connector):
         if not due:
             return
         self._unpublished_daily = [b for b in self._unpublished_daily if b.ts > now]
+        if self.quiet:
+            return
         for b in sorted(due, key=lambda b: (b.ts, b.symbol)):
             await bus.publish("price", b)
 
