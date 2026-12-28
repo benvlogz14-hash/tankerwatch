@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 6 — glue on main: all screens wired, three named practice accounts, paper-only rule; Donald's news/Terminal/briefing/voice/Simulation PRs queued to merge; simulation controls + rules engine next",
+ "phase": "Phase 7 — all of Donald's screens on main (13 screens, 467 tests); simulation controls + research sweeps live; rules engine in verification; blind replay rehearsal next",
  "agents": "6",
  "tasks": [
   {
@@ -128,6 +128,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "02:32",
+   "text": "Every one of Donald's pull requests (#3–#19) is on main with merge commits: News reader, Terminal (typed + on-device speech), pre-trade Briefing, live-data check, Simulation screen with Research findings, Replay tab with day-by-day mode and decision notes, wiring test, and docs/REPLAY-PROTOCOL.md (how a blind replay session is run: Jeffrey picks secret dates after Oct 2026, Donald trades the donald account and writes a daily note before the clock moves, every session is reported including bad ones). 467 tests green; all 13 screens open from main's own wiring with no failed requests."
+  },
+  {
+   "time": "02:06",
+   "text": "Simulation controls landed: /api/sim speed (×1–×600, measured pace), pause and status, plus the research sweep controller (start / pause / stop with live progress on the event bus: benchmark curve, batched run results). Donald drove it from the real app: speed, pause, resume, a 60-run sweep and Terminal commands all worked first time."
+  },
   {
    "time": "01:52",
    "text": "Glue commit landed on main (336 tests). Three named $100k practice accounts (bot, jeffrey, donald) with per-account books and an old-database migration; the paper-only rule enforced server-side (any dashboard or named-account order fills on paper, a live broker named in the body is refused); Donald's screens wired (script tags for all thirteen, lazy router includes, vessel legs route, WS topics sim/research/briefing); simulator USO/BNO priced like the real funds (1.1×WTI, 0.42×Brent, Donald's finding). Verified in Chromium: every screen opens with zero JavaScript errors; Markets shows the 20-ticker watchlist and chart, Compare its cohorts, Tracker its map and vessel list, the Paper Desk card its three accounts.",
@@ -281,16 +289,16 @@
  ],
  "now": [
   {
-   "who": "Jeffrey · sim-control swarm (3 agents)",
-   "what": "/api/sim speed · pause · status and the research sweep controller (start/pause/stop with live progress on the bus) as new modules; adversarial verification against a real headless boot"
+   "who": "Jeffrey · rules-engine swarm (verifier)",
+   "what": "adversarial verification of the founders' rules on the server: never borrow, USO/BNO long-only, 100% cap with auto-trim, zero halt, briefing before every trade, one database per data mode, clock-capped reads, blind replay engine + scoring"
   },
   {
    "who": "Jeffrey",
-   "what": "merging Donald's #8 → #9 → #10 → #11 → #12 → #14 (needs Ryan's tap); then the rules engine: never borrow, USO/BNO long-only, 100% cap with auto-trim, zero halt, briefing before every trade, one database per data mode, replay training mode"
+   "what": "next: replay follow-up (one-day step, decision notes, fills at the next price, clock caps on news and briefing) → leak check → rehearsal replay 1 on simulated data"
   },
   {
    "who": "Donald",
-   "what": "real-app test of every screen from main's own wiring; replay controls + scoreboard; wiring test (#15) merges last"
+   "what": "Replay tab ready; will test it against the real engine the moment it lands, then trade the rehearsal"
   }
  ]
 }
