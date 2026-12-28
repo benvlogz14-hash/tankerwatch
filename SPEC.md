@@ -299,7 +299,12 @@ can read in one go.
 - **Rules.** The screen never places orders. Speed > ×60 may thin the position batches; the backend sends at most
   10 position batches per real second regardless of factor.
 
-### Briefing interface (R5) — split between Donald (builder) and Jeffrey (consumer), 2026-12-28 01:00 UTC
+### Briefing interface (R5) — ADOPTED DONALD'S SHAPE (01:08 UTC): `b = await briefing.build(db, "USO")` → plain dict
+`{ready: bool, blockers: [str], sources: {feed: {status, age_s, data}}, simulated: bool, summary: str}`; one call per
+instrument; `orders.briefing_json = json.dumps(b)`. Prices may be ≤ 30 min old in market hours; < 50 live ships blocks; in live
+and hybrid modes news is required too. The dataclass below is superseded and kept only as the list of inputs.
+
+#### (superseded) first draft of the interface
 Donald owns `tankerwatch/analytics/briefing.py` + `tests/test_briefing.py`. Jeffrey's bot/risk engine only calls it.
 ```python
 @dataclass
@@ -342,3 +347,6 @@ is hidden. At the end the result is scored and reported back. The bot's account 
   scenario `replay` so it enters KNOWLEDGE.md ("what Donald learned").
 - Guard: replay never runs while `trading.live_enabled` is true; replay orders are paper-only by construction (R1–R4).
 Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen controls + playing the trader).
+- **Blindness guard (Donald):** a replay Donald trades must use dates AFTER his model's training cutoff, or the score
+  means little; the news reader and `models.realnow()` consumers are capped at the replay clock too, so nothing from
+  the future leaks in through news or wall-clock paths.
