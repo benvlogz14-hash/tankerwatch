@@ -374,7 +374,16 @@ def test_score_is_checked_by_value_on_a_running_replay(client, tmp_path: Path):
     rid = r.json()["replay_id"]
     report = client.get(f"/api/sim/replay/{rid}/leakcheck").json()
     c = by_name(report)["score.by_value"]
-    assert c["status"] == "ok" and c["last_close"] == c["expected_last_close"] and c["final"] is False, c
+    # at the start hold the benchmark has not entered yet (it buys at the first bar after the hold, Donald's 13)
+    assert c["status"] == "ok" and c["last_close"] is None and c["final"] is False, c
+    client.post(f"/api/sim/replay/{rid}/note", json={"account": "donald", "text": "Decision: hold"})
+    assert client.post(f"/api/sim/replay/{rid}/step").status_code == 200
+    for _ in range(100):
+        time.sleep(0.1)
+        if client.get(f"/api/sim/replay/{rid}").json()["waiting"]:
+            break
+    c = by_name(client.get(f"/api/sim/replay/{rid}/leakcheck").json())["score.by_value"]
+    assert c["status"] == "ok" and c["last_close"] == c["expected_last_close"] and c["last_close"] is not None, c
     # a score that quoted a later close would be caught
     from tankerwatch import replay as rp
     session = rp.get(rid)

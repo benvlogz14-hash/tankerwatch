@@ -195,3 +195,12 @@ def test_api_does_not_start_the_bot_itself():
     from tankerwatch import api as api_mod
     src = Path(api_mod.__file__).read_text()
     assert "autostart" not in src and "_autostart_paper" not in src
+
+
+def test_analytics_timers_stand_down_while_a_replay_runs(monkeypatch):
+    """Donald's finding 14: the bot's signal must come only from the replay's hold-point recompute, never from the
+    real-time timers, or two replays over the same data differ."""
+    from tankerwatch import replay, scheduler as sched_mod
+    assert sched_mod.Scheduler._replay_owns_analytics() is False
+    monkeypatch.setattr(replay, "active", lambda: object())
+    assert sched_mod.Scheduler._replay_owns_analytics() is True

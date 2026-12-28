@@ -281,11 +281,14 @@ def test_score_from_fills_and_benchmark(seeded: Database):
     assert j["n_trades"] == 1 and j["open_positions"] == {"USO": 10.0}
     assert abs(j["end_equity"] - (100_000.0 - 10 * first - 1.0 + 10 * last)) < 0.01
     bench = sc["benchmark_uso"]
-    shares = int(100_000.0 // first)
-    assert bench["shares"] == shares and bench["first_close"] == first and bench["last_close"] == last
-    assert abs(bench["end_equity"] - (100_000.0 - shares * first + shares * last)) < 0.01
-    assert bench["return_pct"] == round(((100_000.0 - shares * first + shares * last) / 100_000.0 - 1) * 100, 4)
-    assert bench["max_drawdown_pct"] >= 0 and bench["bars"] == 48
+    # Donald's (13): buy-and-hold enters at the first bar AFTER the start, the first fill a trader could get
+    bfirst = uso_close(start + timedelta(hours=1))
+    shares = int(100_000.0 // bfirst)
+    assert bench["entry_after"] == start.isoformat()
+    assert bench["shares"] == shares and bench["first_close"] == bfirst and bench["last_close"] == last
+    assert abs(bench["end_equity"] - (100_000.0 - shares * bfirst + shares * last)) < 0.01
+    assert bench["return_pct"] == round(((100_000.0 - shares * bfirst + shares * last) / 100_000.0 - 1) * 100, 4)
+    assert bench["max_drawdown_pct"] >= 0 and bench["bars"] == 47
     assert sc["donald"] == d and sc["bot"] == b and "donald" in sc["verdict"] and "bot: no trades" in sc["verdict"]
     assert sc["window"]["start"] == start.isoformat() and sc["window"]["bars"] == 48 * 4
 
@@ -573,7 +576,7 @@ def test_score_while_running_is_to_the_clock_not_the_end(seeded: Database):
     assert sc["window"]["bars"] == len(visible) and sc["window"]["bars"] < sc["window"]["bars_total"]
     last_seen = uso_close(visible[-1])
     bench = sc["benchmark_uso"]
-    assert bench["last_close"] == last_seen and bench["bars"] == len(visible)
+    assert bench["last_close"] == last_seen and bench["bars"] == len(visible) - 1   # (13): the start bar is shown, not bought
     assert bench["last_close"] != uso_close(end)                                        # not the future price
     d = sc["accounts"]["donald"]
     assert d["open_positions"] == {"USO": 100.0}

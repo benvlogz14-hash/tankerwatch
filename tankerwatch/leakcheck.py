@@ -485,6 +485,8 @@ async def _probe_score(db: Any, rep: _Report) -> None:
             later = await cur.fetchone()
             stamps.append(to_ts(later["ts"]) if later else rep.limit() + timedelta(seconds=1))
             return stamps, f"benchmark last_close {got} is not the close at the clock ({expected}); it comes from a later bar.", extra
+        if got is None:
+            return stamps, f"benchmark not entered yet (it buys at the first bar after the start hold); {len(stamps)} timestamps in the payload.", extra
         return stamps, f"benchmark last_close {got} equals the close at the clock; {len(stamps)} timestamps in the payload.", extra
     await rep.probe("score.by_value", "read", one)
 

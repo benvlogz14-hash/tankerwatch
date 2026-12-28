@@ -193,7 +193,14 @@ def hidden_during_replay() -> bool:
     """True while the read cap is earlier than the real clock (a replay is active, or the simulated clock is
     offset back). Then the ``vessels`` statics' *latest* fields (destination, ETA) are today's values, not the
     clock's, and are hidden (Donald's finding 7)."""
-    return clock_offset() < -timedelta(seconds=1)
+    try:
+        from . import replay
+        if replay.active() is not None:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    # a deliberate set-back (research, the CLI leak check); the plain simulator lags real time by seconds, not hours
+    return clock_offset() < -timedelta(hours=1)
 
 
 def active_replay_id() -> Optional[str]:
@@ -323,7 +330,7 @@ def create_app() -> FastAPI:
         """Vessel statics are reference data and deliberately uncapped (docs/REPLAY.md), but ``destination``, ``eta``
         and ``updated_at`` describe the voyage *now*: while the app clock is behind real time (a replay) they are
         hidden / capped so the Tracker never shows where a ship is heading after the replay clock."""
-        if v is None or clock_offset() >= timedelta(0):
+        if v is None or not hidden_during_replay():      # Donald's (12): never blank 420 ships for a few seconds of sim lag
             return v
         cap = read_cap()
         return v.model_copy(update={"destination": None, "eta": None, "updated_at": min(v.updated_at, cap)})
