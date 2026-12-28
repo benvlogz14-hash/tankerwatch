@@ -280,6 +280,7 @@
             <button class="btn icon" id="bot-stop"><span data-icon="stop"></span>Stop bot</button>
             <button class="btn icon" id="bot-reset"><span data-icon="refresh"></span>Reset paper account</button>
             <button class="btn icon" id="bot-unhalt" disabled title="Clear the drawdown kill switch without touching the account"><span data-icon="warning"></span>Clear kill switch</button>
+            <button class="btn icon" id="bot-reset-halt" disabled title="Clear the zero-balance halt (R4) after a founder has looked at why the paper account hit zero"><span data-icon="warning"></span>Reset zero halt</button>
           </span>
           <div class="notice locked" id="live-notice">
             <span data-icon="key"></span>
@@ -287,7 +288,7 @@
             <button class="btn sm" id="live-toggle">Unlock…</button>
           </div>
         </div>
-        <div class="cols-2">
+        <div>
           <div class="stack">
             <h3 class="section-title">Positions</h3>
             <div class="table-wrap" style="max-height:220px">
@@ -309,19 +310,19 @@
               </form>
             </fieldset>
           </div>
-          <div class="stack">
-            <div class="row between">
-              <h3 class="section-title">Orders</h3>
-              <button class="btn sm" id="orders-refresh">Refresh</button>
-            </div>
-            <div class="table-wrap" style="max-height:330px">
-              <table class="grid" id="orders-table">
-                <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Broker</th></tr></thead>
-                <tbody id="orders-body"></tbody>
-              </table>
-            </div>
-            <div id="orders-empty"></div>
+        </div>
+        <div class="stack" style="margin-top:8px">
+          <div class="row between">
+            <h3 class="section-title">Orders</h3>
+            <span class="row" style="gap:8px"><span class="muted">Click a row for the full briefing behind a bot trade.</span><button class="btn sm" id="orders-refresh">Refresh</button></span>
           </div>
+          <div class="table-wrap" style="max-height:330px">
+            <table class="grid" id="orders-table">
+              <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Why</th><th>Broker</th></tr></thead>
+              <tbody id="orders-body"></tbody>
+            </table>
+          </div>
+          <div id="orders-empty"></div>
         </div>
       </section>
 

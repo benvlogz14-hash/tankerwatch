@@ -347,6 +347,19 @@
       setTimeout(() => { (opts.input ? input : (defBtn || btns.firstChild)).focus(); }, 0);
     });
   }
+  /** The bot's internal order note ("signal oil_supply_composite long +0.26 | flatten") in plain words. */
+  function plainOrderNote(o) {
+    o = o || {}; const n = String(o.note || '').trim();
+    const m = n.match(/^signal\s+(\S+)\s+(long|short|flat)\s+([+-]?\d+(?:\.\d+)?)(.*)$/i);
+    if (!m) return n || '—';
+    const dir = m[2].toLowerCase(); const score = m[3];
+    let s = dir === 'flat' ? 'Signal went flat (score ' + score + ')' : 'Signal says ' + dir + ' (score ' + score + ')';
+    const side = String(o.side || '').toLowerCase();
+    if (/flatten/i.test(m[4]) || o.flatten) s += ' — closing the position';
+    else if (/trim/i.test(m[4]) || o.kind === 'trim') s += ' — trimming to the size limit';
+    else if ((dir === 'long' && side === 'sell') || (dir === 'short' && side === 'buy')) s += ' — resizing to the new score';
+    return s;
+  }
   const confirmBox = (title, message, okLabel, ic) => dialog({ title, message, icon: ic || 'question', buttons: [{ label: okLabel || 'OK', value: true, default: true }, { label: 'Cancel', value: false, cancel: true }] });
   const alertBox = (title, message, ic) => dialog({ title, message, icon: ic || 'info', buttons: [{ label: 'OK', value: true, default: true, cancel: true }] });
 
@@ -1237,6 +1250,8 @@
       $('#bot-stop').addEventListener('click', () => this.stopBot());
       $('#bot-reset').addEventListener('click', () => this.resetBot());
       const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.addEventListener('click', () => this.unhaltBot());
+      const rz = $('#bot-reset-halt'); if (rz) rz.addEventListener('click', () => this.resetZeroHalt());
+      $('#orders-body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) this.showWhy(tr.dataset.id); });
       $('#live-toggle').addEventListener('click', () => this.toggleLive());
       $('#orders-refresh').addEventListener('click', () => this.refresh());
       $('#ord-type').addEventListener('change', (e) => { $('#ord-limit').disabled = e.target.value !== 'limit'; });
@@ -1278,6 +1293,7 @@
         this.tile('pf-bot', pf.halted ? 'HALTED' : pf.bot_running ? 'RUNNING' : 'STOPPED', pf.halted ? (pf.halt_reason || 'risk halt') : pf.bot_running ? 'signal-driven' : 'idle', pf.halted ? 'neg' : pf.bot_running ? 'pos' : null);
         $('#bot-start').disabled = !!pf.bot_running; $('#bot-stop').disabled = !pf.bot_running;
         const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.disabled = !pf.halted;
+        const rz = $('#bot-reset-halt'); if (rz) rz.disabled = !pf.zero_halted;
         $('#trading-meta').textContent = (pf.broker || 'paper') + ' · ' + fmt.dateTime(pf.ts) + ' UTC';
         const pos = asList(pf.positions, 'positions');
         if (pos.length) {
@@ -1288,7 +1304,7 @@
       const orders = store.orders.slice().sort((a, b) => (toMs(b.ts) || 0) - (toMs(a.ts) || 0));
       if (orders.length) {
         $('#orders-table').parentElement.classList.remove('hidden'); emptyBox($('#orders-empty'), null);
-        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono">' + esc(String(o.id || '').slice(0, 8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td>' + esc(o.broker) + '</td></tr>').join('');
+        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr' + (o.has_briefing ? ' class="clickable" data-id="' + esc(o.id) + '" title="Click for the briefing behind this trade"' : '') + '><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono" title="' + esc(o.id || '') + '">' + esc(String(o.id || '').slice(-8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td title="' + esc(o.note || '') + '">' + esc(plainOrderNote(o)) + (o.has_briefing ? ' <span class="muted">(details…)</span>' : '') + '</td><td>' + esc(o.broker) + '</td></tr>').join('');
       } else { $('#orders-table').parentElement.classList.add('hidden'); emptyBox($('#orders-empty'), 'No orders yet.', { icon: 'list', title: 'Orders' }); }
       const sym = $('#ord-symbol'); if (sym && !sym.dataset.set && cfg.instrument) { sym.value = cfg.instrument; sym.dataset.set = '1'; }
     },
@@ -1316,6 +1332,27 @@
       try { await api.post('/api/trading/bot/unhalt'); toast('Kill switch cleared'); log('bot: kill switch cleared (risk state reset)'); }
       catch (e) { toast('Unhalt failed: ' + e.message, true); }
       this.refresh();
+    },
+    /** R4: the zero-balance halt is cleared only by a founder, on purpose (POST /api/trading/reset_halt). */
+    async resetZeroHalt() {
+      const ok = await confirmBox('Reset zero halt', 'The paper account hit zero and the bot stopped (rule R4). Clear that halt and let the bot trade the paper account again? Reset the paper account first if you want fresh starting cash.', 'Reset halt', 'warning');
+      if (!ok) return;
+      try { await api.post('/api/trading/reset_halt'); toast('Zero halt cleared'); log('bot: zero halt cleared by founder'); }
+      catch (e) { toast('Reset halt failed: ' + e.message, true); }
+      this.refresh();
+    },
+    /** The "why" of a bot trade: its note and the stored pre-trade briefing (SPEC: shown in the UI as the why of each trade). */
+    async showWhy(id) {
+      const o = store.orders.find((x) => String(x.id) === String(id)); if (!o) return;
+      let b = null; try { b = o.briefing_json ? JSON.parse(o.briefing_json) : null; } catch (e) { b = null; }
+      const lines = [plainOrderNote(o) + '.', 'Order: ' + o.side + ' ' + fmt.fixed(o.qty, 2) + ' ' + o.symbol + ' (' + o.status + ', ' + fmt.dateTime(o.ts) + ' UTC).'];
+      if (b) {
+        lines.push('', 'Data check before the trade: ' + (b.ready ? 'ready' : 'NOT ready') + (b.simulated ? ' (simulated data)' : '') + '.');
+        if (b.summary) lines.push(String(b.summary));
+        const src = Array.isArray(b.sources) ? b.sources : [];
+        if (src.length) { lines.push(''); src.forEach((x) => { if (x && x.summary) lines.push('• ' + (x.label || x.name) + ': ' + x.summary); }); }
+      } else lines.push('', 'No briefing was stored with this order.');
+      await alertBox('Why this trade — ' + String(o.id || '').slice(-8), lines.join('\n'), 'info');
     },
     async toggleLive() {
       const cfg = (store.config && store.config.trading) || {};
@@ -1622,6 +1659,6 @@
     set selectedMmsi(v) { store.selectedMmsi = v == null ? null : Number(v); },
     selectVessel(mmsi) { store.selectedMmsi = Number(mmsi); navigate('cargo'); },
     screens, mapBridge, registerScreen, registerDashboardCard, unregisterDashboardCard, dashboardCards,
-    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress
+    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress, plainOrderNote
   };
 })();
