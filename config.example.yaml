@@ -14,6 +14,9 @@ keys:
   alpaca_key: ""           # free paper trading — https://alpaca.markets
   alpaca_secret: ""
   anthropic: ""            # optional AI analyst — https://console.anthropic.com
+connectors:
+  prices:
+    symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK]
 trading:
   broker: paper            # paper | alpaca | ibkr
   autostart_paper: true    # start the strategy loop on launch *only* while broker is paper (live venues never auto-start)
