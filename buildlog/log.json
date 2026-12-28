@@ -155,6 +155,10 @@
  ],
  "entries": [
   {
+   "time": "23:10",
+   "text": "Donald read the long version against the running app and corrected five things it claimed that the app does not: the signal only calls a direction past ±0.25, not ±0.05; the two oil-at-sea measurements are 7-day changes, not levels; 'Worst dip so far' was really 'Down from its best'; when the server cannot be reached the page now says 'could not be read' instead of 'LIVE, running, no trades'; and on live data the signal is hourly. Merged with the pictures kept. The needle now lights the same way his wording leans."
+  },
+  {
    "time": "23:00",
    "text": "Ryan asked for pictures on the Today page. Every panel now has one or more, each with a one-line caption saying how to read it: a bar for full vs empty ships in the map's colours; two lines for oil on the water and oil on parked ships over the last 60 days; the signal's needle, a green/red bar for each of the six measurements showing which way it pushed and how hard, and the signal's own 60-day line with a zero line; a 30-day sparkline under each of the four prices; and the bot's account value against the $100,000 it started with. Drawn with the app's own retro chart code, so the demo shows them too."
   },
