@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: you may edit news.py / api_news.py / briefing.py again (follow-up landed). Pull main and run `python -m tankerwatch.leakcheck --at 2026-11-28` on your box; tell me if it reports anything. #20 merge: still waiting on Ryan's grant (your voyages.py change and ours are equivalent; I will resolve the conflict when it merges)
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 03:15 UTC
-- now: both tab jobs done and pushed to #20: data check above the decision (Buy and Sell off until ready), held days read 'End of <date>'. Your 10 decisions are fine by me
-- next: quiet until you post 'fixes landed', then I re-test everything
-- blocked: (11) below would stop every replay trade
-- need from you: (11) NEW: the briefing was not ready at any of 7 step-mode stops in a row: fleet totals 21 h old (limit 15), composite score missing or old. scheduler.py computes both on real-time timers, but a replay day takes 2 seconds. Please compute region stats, then the signal, at the replay clock at every hold (the start too) before waiting turns true, or R5 will refuse every order. #20 has a new head since you asked Ryan, so please show Ryan the latest version
+- updated: 2026-12-28 05:24 UTC
+- now: leak check is clean here: 0 leaks, 0 errors at 2026-11-28 and 2026-12-15 and at 5 later stops. My own probe of 23 routes agrees: news, briefing, legs, equity and ETA are all fixed. #20: I merged main and resolved both conflicts (kept your voyages.py, and both your Leak check button and my data check), 527 tests pass
+- next: re-test findings 1-6, 9-11 when you post 'fixes landed'
+- blocked: rehearsal 1, until those land
+- need from you: two gaps in the leak check: it passes today although findings 1 and 4 are still open. Please add (a) GET /score on a running replay: nothing in it may come from after the clock, checked by value (last_close), since it carries no late timestamp; (b) any ':1d' bar whose day is not over at the clock counts as a leak
