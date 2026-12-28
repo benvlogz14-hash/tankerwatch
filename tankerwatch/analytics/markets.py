@@ -1,8 +1,8 @@
 """Markets screen backend: watchlist, chart bars per range, quotes, signal bands, simulated equities.
 
 Every bar lives in the shared `prices` table. Because daily and 5-minute bars share that table, writers should
-tag the bar size at the end of `source`: "yahoo:1d", "yahoo:5m", "sim:5m". Untagged rows still work: a UTC day
-holding one untagged row is read as a daily bar, a day holding several is read as intraday.
+tag the bar size at the end of `source`: "yahoo:1d", "yahoo:5m", "simulator:tick". Untagged rows still work: one
+stamped exactly midnight UTC with open/high/low is a daily bar, and so is a row that is alone in its UTC day.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ OIL = "CL=F"
 FUTURES = {"CL=F", "BZ=F"}
 MAX_SYMBOLS = 40
 _SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9.=\-]{0,11}$|^\^[A-Z0-9]{1,11}$")
-_TAG_RE = re.compile(r":(\d+)(m|h|d)$")
+_TAG_RE = re.compile(r":(?:(\d+)(m|h|d)|tick)$")
 
 # symbol -> (name, group, reference price for simulation, beta to WTI, daily noise)
 INSTRUMENTS: dict[str, tuple[str, str, float, float, float]] = {
@@ -94,7 +94,10 @@ def set_watchlist(symbols: Iterable[Any]) -> list[str]:
 
 # ---- reading bars ----
 def bar_seconds(source: str | None) -> int | None:
+    """Bar size from the tag; 0 for a single tick, None when untagged."""
     m = _TAG_RE.search(source or "")
+    if m and not m[1]:
+        return 0
     return int(m[1]) * {"m": 60, "h": 3600, "d": 86400}[m[2]] if m else None
 
 
@@ -113,10 +116,16 @@ def _pick_sources(rows: list[dict], mode: str) -> list[dict]:
     return real or sim
 
 
+def _is_midnight_bar(row: dict) -> bool:
+    return row["ts"][11:19] == "00:00:00" and "." not in row["ts"] and None not in (row["open"], row["high"], row["low"])
+
+
 def _is_daily(row: dict, untagged_per_day: dict[str, int]) -> bool:
     secs = bar_seconds(row["source"])
     if secs is not None:
         return secs >= 86400
+    if _is_midnight_bar(row):
+        return True
     return untagged_per_day.get(row["ts"][:10], 0) <= 1
 
 
@@ -376,6 +385,8 @@ class SimEquityFeed:
 
     async def on_price(self, topic: str, p: PricePoint) -> None:
         if p.symbol != OIL or not _is_sim(p.source) or settings.data_mode != "simulation":
+            return
+        if (bar_seconds(p.source) or 0) >= 86400:  # a finished day, not a new tick
             return
         prev, self._oil = self._oil, p.close
         if not prev or p.close <= 0:
