@@ -141,16 +141,6 @@ async def research_status() -> dict[str, Any]:
             "eta_s": (J["total"] - J["done"]) / rate * 60 if rate else None, "current": J["current"]}
 
 
-@router.get("/api/research/summary")
-async def summary() -> dict[str, Any]:
-    return {"brief": "Stub brief. Not real findings."}
-
-
-@router.get("/api/research/runs")
-async def past_runs(limit: int = 200) -> dict[str, Any]:
-    return {"runs": []}
-
-
 def build(missing: bool = False) -> Any:
     """The real app plus these routes, and the script tag if index.html does not have it yet."""
     from fastapi.responses import HTMLResponse
@@ -161,10 +151,12 @@ def build(missing: bool = False) -> Any:
 
     @extra.get("/", include_in_schema=False)
     async def index() -> HTMLResponse:
-        page, tag = (Path(api.WEB_DIR) / "index.html").read_text(encoding="utf-8"), '<script src="simulation.js"></script>'
+        page, tag = (Path(api.WEB_DIR) / "index.html").read_text(encoding="utf-8"), '<script src="research.js"></script><script src="simulation.js"></script>'
         return HTMLResponse(page if tag in page else page.replace("</body>", tag + "</body>"))
     if not missing:
+        from tankerwatch import api_research
         extra.include_router(router)
+        extra.include_router(api_research.router)
     n = len(app.router.routes)
     app.include_router(extra)
     new = app.router.routes[n:]          # ahead of the static files mounted at "/"

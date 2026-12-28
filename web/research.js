@@ -1,4 +1,4 @@
-/* Research screen: what the local simulations found. Adds its own page to the shell through TW.registerScreen.
+/* Research findings: what the local simulations found. Shown as the Findings tab of the Simulation screen (simulation.js).
    Reads /api/research/summary and /api/research/runs. The engine's file shapes are not fixed, so every field is optional and
    may have any type; all file text goes in as text nodes. Returns and drawdowns are fractions (0.12 = 12%), as in the backtest. */
 (function () {
@@ -382,13 +382,4 @@
   }
 
   (window.TWScreens = window.TWScreens || {}).research = {title: 'TANKER.WATCH / RESEARCH', mount, unmount, refresh: load};
-  if (window.TW && window.TW.registerScreen) {
-    if (!document.getElementById('screen-research')) {
-      const after = document.getElementById('screen-news') || document.getElementById('screen-tracker') || document.querySelector('.screen:last-of-type');
-      after.after(h('section', {class: 'screen', id: 'screen-research', 'data-screen': 'research', 'aria-labelledby': 'h-research'},
-        h('header', {class: 'module-header'}, h('h2', {id: 'h-research'}, 'TANKER.WATCH/RESEARCH')), h('div', {class: 'planned-body'})));
-    }
-    window.TW.registerScreen('research', {init() {}, enter() { return mount(document.querySelector('#screen-research .planned-body')); }, leave: unmount, refresh: load},
-      {label: 'Research', icon: 'list', key: 'A'});
-  }
 })();
