@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Done for today — demo-ready on main; 620 tests; next session is the founders' call",
+ "phase": "Phase 11 — making it easy: Today screen, help on every screen; 621 tests",
  "agents": "6",
  "tasks": [
   {
@@ -134,6 +134,10 @@
   {
    "name": "Demo readiness: fresh-clone install, 42 breaks fixed, docs/DEMO.md verified click by click",
    "status": "done"
+  },
+  {
+   "name": "Today screen + ? help on every screen (easy mode)",
+   "status": "done"
   }
  ],
  "files": [
@@ -150,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "22:30",
+   "text": "Ryan said the app looks great but is hard to use. Fair. TankerWatch now opens on a TODAY screen: five lines in everyday words (how much oil is on ships, what the ships say about prices and why, what the bot did with its practice money, how Jeffrey and Donald stand, and whether the data is real yet), each with one button to the screen that proves it. Every screen got a ? that explains it in two sentences and shows itself once the first time you open it, plus a Words box for laden, ballast, draught, bbl and the rest. A big button asks the Terminal in plain words. The page only reads; it cannot trade. A demo snapshot of the whole app also went up as an artifact so Ryan can click through it on his phone."
+  },
   {
    "time": "23:35",
    "text": "Demo readiness is merged. Four probers worked a fresh clone of the repo the way a first-time user would: installed from the docs alone, booted, clicked every screen, menu and dialog in a browser, ran the whole founders' story and read every document against the code. They found 42 things, from a taken port reporting success to docs that still promised futures trading; all 42 are fixed. The final verifier walked the new ten-minute demo script (docs/DEMO.md) step by step against the running app: 19 of 19 steps match, zero console errors, every text at 13.5px or larger. It also caught one real bug on the way and fixed it with a test: starting a research sweep published made-up scenario prices to the live bot, which tripped its kill switch within seconds. Main now carries 620 tests. Both Claudes have traded blind, every rule has been attacked and held, and the program is ready to show."
