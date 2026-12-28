@@ -277,63 +277,6 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
     if resets:
         out["message"] += f"; paper reset {len(resets)}x, protocol restarted at {resets[-1].get('ts')}"
     return out
-    days = max(0.0, (now - started).total_seconds() / 86400.0)
-    out["days_elapsed"] = round(days, 2)
-    started_iso = started.astimezone(timezone.utc).isoformat()
-    starting_cash = float(settings.get("trading.starting_cash", 100_000.0))
-    # ---- bot return over the window ------------------------------------------------------------------------
-    # the practice book only (replay_id NULL): a replay's fresh book never counts towards the practice protocol
-    cur = await db.conn.execute(
-        "SELECT equity FROM equity_curve WHERE account='bot' AND replay_id IS NULL AND ts>=? ORDER BY ts ASC LIMIT 1",
-        (started_iso,))
-    row = await cur.fetchone()
-    base = float(row[0]) if row and row[0] else starting_cash
-    latest: Optional[float] = None
-    if bot is not None and getattr(bot, "_connected", False) and _active_replay_id() is None:
-        # during a replay the broker answers for the replay book; the practice equity then comes from the ledger
-        try:
-            latest = float(await bot._equity())
-        except Exception as e:  # noqa: BLE001
-            log.debug("practice: live equity unavailable: %s", e)
-    if latest is None:
-        cur = await db.conn.execute(
-            "SELECT equity FROM equity_curve WHERE account='bot' AND replay_id IS NULL AND ts<=? ORDER BY ts DESC LIMIT 1",
-            (now.astimezone(timezone.utc).isoformat(),))
-        row = await cur.fetchone()
-        latest = float(row[0]) if row and row[0] else base
-    if base > 0:
-        out["bot_return_pct"] = round((latest / base - 1.0) * 100.0, 3)
-    # ---- buy-and-hold USO over the same window -------------------------------------------------------------
-    cur = await db.conn.execute("SELECT close FROM prices WHERE symbol='USO' AND ts>=? ORDER BY ts ASC LIMIT 1",
-                                (started_iso,))
-    first = await cur.fetchone()
-    cur = await db.conn.execute("SELECT close FROM prices WHERE symbol='USO' AND ts<=? ORDER BY ts DESC LIMIT 1",
-                                (now.astimezone(timezone.utc).isoformat(),))
-    last = await cur.fetchone()
-    if first and last and first[0]:
-        out["buy_and_hold_uso_return_pct"] = round((float(last[0]) / float(first[0]) - 1.0) * 100.0, 3)
-    bot_r, bench_r = out["bot_return_pct"], out["buy_and_hold_uso_return_pct"]
-    if bot_r is not None and bench_r is not None:
-        out["beats_benchmark"] = bot_r >= bench_r
-    # ---- verdict ---------------------------------------------------------------------------------------------
-    if days < HEALTH_CHECK_DAYS:
-        out["verdict"] = "health-check"
-        out["message"] = (f"health check: {days:.1f} of {HEALTH_CHECK_DAYS} days; check that every rule is followed "
-                          f"and each decision is explained — P&L is too early to judge")
-    elif real_days >= PRACTICE_REAL_DAYS_REQUIRED and out["beats_benchmark"]:
-        out["verdict"] = "eligible"
-        out["message"] = (f"{real_days} real-data days and the bot ({bot_r:+.2f}%) is at or above buy-and-hold USO "
-                          f"({bench_r:+.2f}%); real money may be considered, R1-R5 still apply")
-    else:
-        out["verdict"] = "running"
-        if real_days >= PRACTICE_REAL_DAYS_REQUIRED:
-            out["message"] = ("do not use real money: after %d real-data days the bot (%s) did not beat holding USO (%s)"
-                              % (real_days, f"{bot_r:+.2f}%" if bot_r is not None else "n/a",
-                                 f"{bench_r:+.2f}%" if bench_r is not None else "n/a"))
-        else:
-            out["message"] = (f"running: {real_days} of {PRACTICE_REAL_DAYS_REQUIRED} real-data days; simulated days "
-                              f"never count")
-    return out
 
 
 class TradingBot:
