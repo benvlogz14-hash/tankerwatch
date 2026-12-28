@@ -319,13 +319,14 @@
           </div>
         </div>
         <div class="stack" style="margin-top:8px">
+          <div id="route-card" aria-live="polite"></div>
           <div class="row between">
             <h3 class="section-title">Orders</h3>
             <span class="row" style="gap:8px"><span class="muted">Click a row for the full briefing behind a bot trade.</span><button class="btn sm" id="orders-refresh">Refresh</button></span>
           </div>
           <div class="table-wrap" style="max-height:330px">
             <table class="grid" id="orders-table">
-              <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Why</th><th>Broker</th></tr></thead>
+              <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Why</th><th>Broker</th><th>Broker app</th></tr></thead>
               <tbody id="orders-body"></tbody>
             </table>
           </div>
@@ -486,6 +487,7 @@
 <script src="paperdesk.js" defer onerror="this.remove()"></script>
 <script src="voice-input.js" defer onerror="this.remove()"></script>
 <script src="terminal.js" defer onerror="this.remove()"></script>
+<script src="handoff.js" defer onerror="this.remove()"></script>
 <script src="today.js" defer onerror="this.remove()"></script>
 </body>
 </html>

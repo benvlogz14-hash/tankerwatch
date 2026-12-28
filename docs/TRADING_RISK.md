@@ -96,6 +96,32 @@ again. When you do go live:
 2. Set `trading.starting_cash` to the real account size so the percentages mean something.
 3. Watch the first week daily. The bot halts itself on limits (below) but it will not call you.
 
+## Handing a trade to your own broker
+
+**What it is.** On the Trading screen, on Today's bot panel and on the Paper Desk there is a button
+"Open in my broker". It shows one trade in plain words (for example `BUY 10 USO at market, about
+$800 at the last price`), a "Copy the order" button, and one button per well-known broker app
+(Alpaca, Robinhood, Webull, Schwab, Fidelity, E*TRADE, Interactive Brokers). Your own app, chosen in
+the "My broker app" box on the Trading screen, comes first. Each button opens that broker's web page
+for the fund in a new tab. **You** type the amount there and press the broker's own button.
+
+**What it is not.** TankerWatch sends nothing through these buttons. It does not log in to your
+broker, does not hold your broker password, and cannot place, change or cancel anything in your
+account. No broker lets a web link fill in the quantity reliably, so the link only opens the page
+for the symbol; if the page does not open on the symbol, search for it there. The URL shapes were
+written from public knowledge and may change when a broker redesigns its site.
+
+**The rules do not change.** Only USO and BNO can be handed over, and only `buy` or `sell` (never a
+short sale): anything else is refused with a 422 (R1/R2). A hand-off built from a bot order says
+whether a briefing sat behind it (R5); a hand-off you typed in yourself carries the warning
+"This is your own idea, not the bot's: no briefing sits behind it." The live gate (R7) is untouched:
+TankerWatch's own money still moves only through the double lock above. What you do in your own
+broker account is your decision and your money.
+
+API: `GET /api/trading/handoff?order_id=<id>` or `?symbol=USO&side=buy&qty=10`, and
+`GET /api/trading/route` (where TankerWatch's own orders go right now, and the one next step to
+move up a level). Config: `trading.my_broker_app` = `none` or one of the seven app ids.
+
 ## Risk limits (`trading/risk.py`)
 
 | Limit | Default | Config key | What happens |

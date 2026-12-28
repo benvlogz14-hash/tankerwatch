@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .bus import bus
-from .config import ROOT, redact_secrets, settings
+from .config import ROOT, TRADABLE_ALLOWED, redact_secrets, settings
 from .db import Database, _iso, get_db
 from .models import Order, clock_offset, read_cap, realnow, utcnow
 from .scheduler import Scheduler
@@ -966,6 +966,118 @@ def create_app() -> FastAPI:
         except Exception as e:  # noqa: BLE001
             log.exception("practice report failed")
             return JSONResponse(status_code=500, content={"error": "practice report failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
+
+    async def _last_mark(request: Request, symbol: str) -> Optional[float]:
+        """Last known price for ``symbol``: the paper book's mark when it has one, else the last stored price."""
+        with contextlib.suppress(Exception):
+            pb = await paper_broker_of(request)
+            m = pb.marks.get(symbol)
+            if m is not None:
+                return float(m)
+        with contextlib.suppress(Exception):
+            lp = await db_of(request).latest_price(symbol)
+            if lp is not None:
+                return float(lp.close)
+        return None
+
+    @app.get("/api/trading/handoff")
+    async def api_trading_handoff(request: Request, order_id: Optional[str] = Query(None, max_length=64),
+                                  symbol: Optional[str] = Query(None, max_length=12),
+                                  side: Optional[str] = Query(None, max_length=12),
+                                  qty: Optional[float] = Query(None)) -> Any:
+        """Plain words + "open my broker" links for one trade, so the person places it by hand in their own
+        broker app. TankerWatch sends nothing through these links. ``order_id`` mirrors a stored order (any
+        account, any book); else ``symbol`` + ``side`` + ``qty`` describe a trade the person typed in (source
+        kind ``typed``). 404 unknown order; 422 for a symbol outside USO/BNO, a short side or a bad quantity."""
+        try:
+            handoff = lazy("trading.handoff")
+        except ImportError as e:
+            return unavailable("trading", e)
+        my_broker = str(settings.get("trading.my_broker_app", "none") or "none")
+        try:
+            if order_id:
+                cur = await db_of(request).conn.execute("SELECT * FROM orders WHERE id=?", (order_id,))
+                row = await cur.fetchone()
+                if row is None:
+                    raise HTTPException(404, "order not found")
+                o = dict(row)
+                cur = await db_of(request).conn.execute(
+                    "SELECT SUM(qty*price)/SUM(qty) FROM fills WHERE order_id=? AND qty>0", (order_id,))
+                frow = await cur.fetchone()
+                price = float(frow[0]) if frow and frow[0] else await _last_mark(request, str(o["symbol"]).upper())
+                src = {"order_id": o["id"], "account": o.get("account") or "bot",
+                       "has_briefing": bool(o.get("briefing_json"))}
+                return handoff.build_handoff(o["symbol"], o["side"], o["qty"], price, my_broker, src)
+            if not (symbol and side and qty is not None):
+                raise HTTPException(422, "give either order_id, or symbol + side + qty")
+            sym = symbol.strip().upper()
+            price = await _last_mark(request, sym) if sym in TRADABLE_ALLOWED else None
+            return handoff.build_handoff(symbol, side, qty, price, my_broker, {"kind": "typed"})
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+
+    @app.get("/api/trading/route")
+    async def api_trading_route(request: Request) -> Any:
+        """Where orders go right now and the one next step to move up a level. Config only: no network call,
+        no key values (``keys_present`` is a bool)."""
+        broker = str(settings.get("trading.broker", "paper") or "paper").lower()
+        if broker not in ("paper", "alpaca", "ibkr"):
+            broker = "paper"
+        alpaca_paper = settings.get("trading.alpaca_paper", True)
+        alpaca_paper = alpaca_paper if isinstance(alpaca_paper, bool) else str(alpaca_paper).strip().lower() in ("1", "true", "yes")
+        live_enabled = settings.get("trading.live_enabled", False)
+        live_enabled = live_enabled if isinstance(live_enabled, bool) else str(live_enabled).strip().lower() in ("1", "true", "yes")
+        live_ack_ok = str(settings.get("trading.live_ack", "") or "").strip() == "I UNDERSTAND"
+        if broker == "alpaca":
+            keys_present = settings.has_key("alpaca_key", "alpaca_secret")
+        elif broker == "ibkr":
+            keys_present = bool(settings.get("trading.ibkr.host"))
+        else:
+            keys_present = settings.has_key("alpaca_key", "alpaca_secret")
+        verdict: Optional[str] = None
+        try:
+            bot_mod = lazy("trading.bot")
+            verdict = str((await bot_mod.practice_report(db_of(request), settings, bot_or_none(request))).get("verdict"))
+        except Exception as e:  # noqa: BLE001
+            log.debug("route: practice report unavailable: %s", e)
+        real_money_possible = bool(live_enabled and live_ack_ok and verdict == "eligible")
+        unlocked = live_enabled and live_ack_ok
+        if broker == "paper":
+            mode, label = "paper_book", "Practice money in TankerWatch's own book"
+            if not keys_present:
+                next_step = "To practise on a real broker's paper account, put your Alpaca paper keys in Connectors."
+            else:
+                next_step = "Your Alpaca keys are in. Set Settings > Broker to 'alpaca' to send practice orders to Alpaca paper."
+        elif broker == "alpaca":
+            if alpaca_paper or not unlocked:
+                mode, label = "alpaca_paper", "Practice money at Alpaca (paper account)"
+                if not keys_present:
+                    next_step = "Put your Alpaca paper keys in Connectors; until then orders cannot reach Alpaca."
+                elif alpaca_paper:
+                    next_step = ("Leave 'trading.alpaca_paper: true' in config.yaml (it is on by default; there is no switch "
+                                 "for it on the Settings screen). Real money only after the 90-day practice run says "
+                                 "'eligible' and you type the acknowledgement (rule R7).")
+                else:
+                    next_step = "Real money is off because the live switch and the typed acknowledgement are not both set (R7)."
+            else:
+                mode, label = "alpaca_live", "REAL money at Alpaca"
+                next_step = ("You are on real money. Stay on USO or BNO, long-only, and watch the first week daily."
+                             if real_money_possible else
+                             "Real money is unlocked in config but the practice run is not 'eligible' yet, so orders are refused (R7).")
+        else:
+            if unlocked:
+                mode, label = "ibkr_live", "REAL money at Interactive Brokers"
+                next_step = ("You are on real money. Stay on USO or BNO, long-only, and watch the first week daily."
+                             if real_money_possible else
+                             "Real money is unlocked in config but the practice run is not 'eligible' yet, so orders are refused (R7).")
+            else:
+                mode, label = "ibkr_paper", "Practice money at Interactive Brokers (paper TWS)"
+                next_step = ("Keep practising on paper. Real money only after the 90-day practice run says 'eligible' "
+                             "and you type the acknowledgement (rule R7).")
+        return {"broker": broker, "mode": mode, "label": label, "keys_present": bool(keys_present),
+                "live_enabled": bool(live_enabled), "live_ack_ok": live_ack_ok, "practice_verdict": verdict,
+                "real_money_possible": real_money_possible, "next_step": next_step,
+                "my_broker_app": str(settings.get("trading.my_broker_app", "none") or "none")}
 
     @app.post("/api/trading/reset_halt")
     async def api_trading_reset_halt(request: Request) -> Any:

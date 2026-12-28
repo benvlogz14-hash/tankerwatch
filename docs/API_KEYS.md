@@ -47,6 +47,29 @@ Time budget: the free ones (1–6) take about 15 minutes total. Items 7–9 are 
 1. https://www.alphavantage.co/support/#api-key → fill the one-field form → key shown on screen.
 2. Connectors → `prices` row → Alpha Vantage field → paste.
 
+### 5. Alpaca paper (10 min) — practice orders at a real broker, no real money
+
+Alpaca is a US broker with a free "paper" account: pretend money, real prices. TankerWatch can send
+its practice orders there instead of keeping them in its own book.
+
+1. Sign up at alpaca.markets and log in to the dashboard.
+2. At the top of the dashboard switch from **Live** to **Paper**. Paper keys only work on the paper
+   account, so nothing you do here can touch real money.
+3. In the paper dashboard open **API Keys** and press **Generate**. You get a key id and a secret.
+   Copy both now; the secret is shown once.
+4. Put them in TankerWatch, one of two ways:
+   - **Connectors screen** → the `alpaca_key` and `alpaca_secret` rows → paste → Save. They land in
+     your git-ignored `config.yaml` under `keys:`.
+   - Or environment variables: `TW_KEYS__ALPACA_KEY` and `TW_KEYS__ALPACA_SECRET` (see below).
+5. **Settings → Broker** → choose `alpaca`. Leave `trading.alpaca_paper: true` in your `config.yaml` (it is on by
+   default; there is no switch for it on the Settings screen).
+6. The "Where orders go" card on the Trading screen should now read "Practice money at Alpaca
+   (paper account)". Press **Test** on the Connectors row to check the keys work.
+
+Real money needs more than keys: `trading.live_enabled`, the typed acknowledgement and an
+`eligible` practice verdict (rule R7 in `TRADING_RISK.md`). The card tells you which of the three is
+missing. Never put a key in a URL, a log, a commit or a doc.
+
 ## After pasting
 
 - Connectors → **Test** on each row, then Settings → **Data mode** → `live`.

@@ -10,7 +10,7 @@ What each screen shows and which routes it calls. Every route is served by the a
 | Fleet | Alt+F | Sortable list of ships | `/api/vessels` |
 | Cargo | Alt+C | Cargo estimates and where the oil is | `/api/cargo/summary`, `/api/fleet/regions` |
 | Signals | Alt+S | The oil signal, what drives it, and a backtest | `/api/signals`, `/api/signals/backtest`, `/api/signals/compute` |
-| Trading | Alt+T | Account, orders and the practice bot | `/api/trading/*` |
+| Trading | Alt+T | Account, orders and the practice bot. **Where orders go** card: which book takes orders right now (TankerWatch's own practice book, Alpaca paper, Alpaca live or IBKR), the one next step to move up a level, a **My broker app** choice, and why real money is off. Each USO/BNO order row has an **Open in my broker** button | `/api/trading/*`, `/api/trading/route`, `/api/trading/handoff`, `/api/config` |
 | Connectors | Alt+N | Data feeds and whether each one is working | `/api/status`, `/api/config`, `/api/connectors/*` |
 | Settings | Alt+E | Data mode, keys and options | `/api/config` |
 | Markets | Alt+K | Interactive price charts for oil, oil funds and oil companies | `/api/markets/watchlist`, `/api/markets/prices` |
@@ -22,8 +22,10 @@ What each screen shows and which routes it calls. Every route is served by the a
 
 Live updates arrive over the WebSocket at `/ws`.
 
+**Hand-off to your own broker (`web/handoff.js`):** the "Open in my broker" button (Trading orders table, Today's "Last trades" lines) and "Do the same in my broker" (Paper Desk, after a fill) open a small window that says the trade in plain words, has a "Copy the order" button and one button per broker app (your own app first, marked "your app"). Each button only opens that broker's page for USO or BNO in a new tab; you type the amount there and press the broker's own button. TankerWatch sends nothing through these links, never has your broker login, and the Terminal cannot use them. Details and the founders' rules: [TRADING_RISK.md](TRADING_RISK.md).
+
 **No screen of its own:** `/api/briefing?symbol=USO` is the check that all ship and market data is present and fresh. It must be ready before any trade is made or suggested.
 
 **Before switching to live data:** run `livecheck.bat`. Keys go in Settings or `config.yaml`, never in a commit ([API_KEYS.md](API_KEYS.md)).
 
-**Adding a screen:** put it in `web/<name>.js`, call `TW.registerScreen(...)`, add its script tag before `terminal.js`, and add a row here. `tests/test_wiring.py` fails if a script is not loaded or calls a route that does not exist.
+**Adding a screen:** put it in `web/<name>.js`, call `TW.registerScreen(...)`, add its script tag before `terminal.js` (`handoff.js` sits between `terminal.js` and `today.js`; `today.js` stays last), and add a row here. `tests/test_wiring.py` fails if a script is not loaded or calls a route that does not exist.

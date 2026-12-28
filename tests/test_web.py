@@ -71,7 +71,7 @@ def test_index_has_all_screens_and_scripts():
 
 
 MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
-                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "today.js"]   # terminal.js LAST
+                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "handoff.js", "today.js"]   # today.js LAST
 
 
 def test_index_loads_addendum_modules_lazily_in_order():
@@ -356,3 +356,109 @@ def test_simulation_caveats_and_about_box():
     assert "store.dataMode !== 'simulation'" in js
     assert "TankerWatch 1.0" not in js and "oil-futures" not in js
     assert "'TankerWatch ' + (store.version || '0.1.0')" in js and "if (st.version) store.version" in js
+
+
+# ---------------------------------------------------------------- hand-off to the person's own broker
+
+def test_handoff_module_is_wired_and_never_trades():
+    html = (WEB / "index.html").read_text(); js = (WEB / "handoff.js").read_text(); app = (WEB / "app.js").read_text()
+    assert 'id="route-card"' in html and "<th>Broker app</th>" in html
+    assert html.index('src="handoff.js"') < html.index('src="today.js"')
+    assert "/api/trading/handoff" in js and "/api/trading/route" in js
+    assert "TankerWatch sends nothing through them." in js
+    assert "rel: 'noopener noreferrer'" in js and "target: '_blank'" in js
+    assert "/api/trading/order'" not in js and "api.post(" not in js     # the hand-off never places an order
+    assert "tw-ho-open" in app and "TW.handoff.open({ order_id: ho.dataset.orderId })" in app
+    assert "TW.handoff.button({ order_id: o.id })" in (WEB / "today.js").read_text()
+    assert "Do the same in my broker" in (WEB / "paperdesk.js").read_text()
+    for name in ("handoff.js",):
+        assert not re.search(r"font-size:\s*0?\.\d+rem", js), "text under 1rem"
+
+
+@pytest.mark.skipif(not _playwright_ok(), reason="playwright for node not available")
+def test_handoff_modal_opens_from_the_orders_table_and_today(static_server, tmp_path):
+    """Routes fake /api/trading/orders, /handoff and /route answers (the backend may not be there), opens Trading,
+    presses "Open in my broker" and checks the plain words, the https-only broker buttons and the route card;
+    then checks Today's bot panel shows the same button. No console errors."""
+    script = r"""
+    const { chromium } = require('playwright');
+    (async () => {
+      const base = process.argv[2];
+      const browser = await chromium.launch();
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|net::ERR/.test(m.text())) errors.push(m.text()); });
+      const orders = [{ id: 'ord-20260101-abcdef12', ts: '2026-01-01T15:00:00Z', symbol: 'USO', side: 'buy', qty: 1100, type: 'market', status: 'filled', note: 'signal bullish', broker: 'paper', account: 'bot', has_briefing: true },
+                      { id: 'ord-20260101-ffff0000', ts: '2026-01-01T16:00:00Z', symbol: 'CL=F', side: 'buy', qty: 1, type: 'market', status: 'rejected', note: 'R1', broker: 'paper', account: 'bot' }];
+      const handoff = { symbol: 'USO', side: 'buy', qty: 1100, price: 88.64, notional: 97504, text: 'BUY 1,100 USO at market, about $97,504 at the last price',
+        links: [{ id: 'schwab', name: 'Schwab', url: 'https://client.schwab.com/app/trade/tom/#/trade?Symbol=USO', note: 'You type the amount yourself.', mine: true },
+                { id: 'alpaca', name: 'Alpaca', url: 'https://app.alpaca.markets/trade/USO', note: 'Switch the dashboard to Paper at the top while you are practising. You type the amount yourself.' }],
+        warnings: ['Practice trade: the bot used pretend money.'], source: { order_id: 'ord-20260101-abcdef12', account: 'bot', has_briefing: true } };
+      const route = { broker: 'paper', mode: 'paper_book', label: "Practice money in TankerWatch's own book", keys_present: false, live_enabled: false, live_ack_ok: false,
+        practice_verdict: null, real_money_possible: false, next_step: 'Put your Alpaca paper keys in Connectors, then set Settings > Broker to alpaca.', my_broker_app: 'schwab' };
+      const json = (route_, body) => route_.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      let handoffQuery = null, saved = null;
+      await page.route('**/api/trading/orders**', (r) => json(r, orders));
+      await page.route('**/api/trading/handoff**', (r) => { handoffQuery = new URL(r.request().url()).search; json(r, handoff); });
+      await page.route('**/api/trading/route**', (r) => json(r, route));
+      await page.route('**/api/config', (r) => { if (r.request().method() === 'PUT') { saved = JSON.parse(r.request().postData()); json(r, { trading: Object.assign({ broker: 'paper' }, saved.trading) }); } else json(r, { data_mode: 'simulation', trading: { broker: 'paper', my_broker_app: 'schwab' } }); });
+      await page.goto(base + '#trading', { waitUntil: 'load' });
+      await page.waitForSelector('#orders-body button.tw-ho-open', { timeout: 10000 });
+      await page.waitForSelector('#tw-route-card #tw-route-mode', { timeout: 10000 });
+      const table = await page.evaluate(() => ({
+        buttons: document.querySelectorAll('#orders-body button.tw-ho-open').length, rows: document.querySelectorAll('#orders-body tr').length,
+        mode: document.getElementById('tw-route-mode').textContent, next: document.getElementById('tw-route-next').textContent,
+        off: (document.getElementById('tw-route-off') || {}).textContent || '', app: document.getElementById('tw-route-app').value,
+        fontOk: parseFloat(getComputedStyle(document.querySelector('#orders-body button.tw-ho-open')).fontSize) >= parseFloat(getComputedStyle(document.documentElement).fontSize) - 0.01 }));
+      await page.selectOption('#tw-route-app', 'alpaca'); await page.waitForTimeout(200);
+      // R7 honesty: all three locks open but the broker still on the paper book must NOT read "Real money is ON"
+      await page.unroute('**/api/trading/route**');
+      await page.route('**/api/trading/route**', (r) => json(r, Object.assign({}, route, { live_enabled: true, live_ack_ok: true, practice_verdict: 'eligible', real_money_possible: true })));
+      await page.evaluate(() => window.TW.handoff.renderRoute(document.getElementById('route-card')));
+      await page.waitForFunction(() => (document.getElementById('tw-route-card') || {}).textContent.includes('locks are open'), null, { timeout: 5000 });
+      const unlockedPaper = await page.evaluate(() => document.getElementById('tw-route-card').textContent);
+      // the first-visit "what this screen is" pop-up opens 400ms after load; close it so it cannot sit over the button
+      await page.waitForTimeout(500);
+      await page.evaluate(() => { const m = document.getElementById('modal'); if (m && m.classList.contains('open')) { const b = m.querySelector('#dlg-buttons button'); if (b) b.click(); } });
+      await page.click('#orders-body button.tw-ho-open');
+      await page.waitForSelector('#tw-ho-modal', { timeout: 5000 });
+      const modal = await page.evaluate(() => {
+        const links = [...document.querySelectorAll('#tw-ho-modal a.tw-ho-link')];
+        return { text: document.getElementById('tw-ho-text').textContent, body: document.getElementById('tw-ho-modal').textContent,
+          hrefs: links.map((a) => a.getAttribute('href')), targets: links.map((a) => a.target + '|' + a.rel), first: links[0].textContent, copy: !!document.getElementById('tw-ho-copy') };
+      });
+      await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+      const closed = await page.evaluate(() => !document.getElementById('tw-ho-modal'));
+      // Today's bot panel: "Last trades" lines carry the same button
+      await page.evaluate(() => { location.hash = '#today'; });
+      await page.waitForSelector('#screen-today button.tw-ho-open', { timeout: 10000 });
+      const today = await page.evaluate(() => ({ buttons: document.querySelectorAll('#screen-today button.tw-ho-open').length, foot: document.querySelector('.tw-today-foot').textContent }));
+      // narrow phone width still shows the modal inside the viewport
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.click('#screen-today button.tw-ho-open'); await page.waitForSelector('#tw-ho-modal');
+      const narrow = await page.evaluate(() => { const r = document.querySelector('#tw-ho-modal .tw-ho').getBoundingClientRect(); return r.right <= 390 && r.width > 200; });
+      console.log(JSON.stringify({ errors, table, modal, closed, today, narrow, handoffQuery, saved, unlockedPaper }));
+      await browser.close();
+    })().catch((e) => { console.error(e); process.exit(2); });
+    """
+    js = tmp_path / "handoff.js"; js.write_text(script)
+    r = subprocess.run([NODE, str(js), static_server], capture_output=True, text=True, timeout=180)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["errors"] == [], out["errors"]
+    t = out["table"]
+    assert t["rows"] == 2 and t["buttons"] == 1          # the CL=F row gets no button (R1/R2)
+    assert t["mode"] == "Practice money in TankerWatch's own book" and "Alpaca paper keys" in t["next"]
+    assert "Real money is OFF" in t["off"] and t["app"] == "schwab" and t["fontOk"] is True
+    assert out["saved"] == {"trading": {"my_broker_app": "alpaca"}}
+    assert "Real money is ON" not in out["unlockedPaper"] and "Real money is OFF" in out["unlockedPaper"]
+    assert out["handoffQuery"] == "?order_id=ord-20260101-abcdef12"
+    m = out["modal"]
+    assert m["text"].startswith("BUY 1,100 USO at market") and m["copy"] is True
+    assert m["hrefs"] and all(h.startswith("https://") for h in m["hrefs"]) and m["first"].startswith("Schwab") and "your app" in m["first"]
+    assert all(x == "_blank|noopener noreferrer" for x in m["targets"])
+    assert "TankerWatch sends nothing through them." in m["body"] and "Practice trade" in m["body"]
+    assert out["closed"] is True
+    assert out["today"]["buttons"] >= 1 and "cannot place, suggest or change a trade" in out["today"]["foot"]
+    assert out["narrow"] is True

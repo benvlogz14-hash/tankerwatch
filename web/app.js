@@ -1266,7 +1266,10 @@
       $('#bot-reset').addEventListener('click', () => this.resetBot());
       const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.addEventListener('click', () => this.unhaltBot());
       const rz = $('#bot-reset-halt'); if (rz) rz.addEventListener('click', () => this.resetZeroHalt());
-      $('#orders-body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) this.showWhy(tr.dataset.id); });
+      $('#orders-body').addEventListener('click', (e) => {
+        const ho = e.target.closest('button.tw-ho-open'); if (ho) { e.stopPropagation(); if (window.TW.handoff) TW.handoff.open({ order_id: ho.dataset.orderId }); return; }
+        const tr = e.target.closest('tr[data-id]'); if (tr) this.showWhy(tr.dataset.id);
+      });
       $('#live-toggle').addEventListener('click', () => this.toggleLive());
       $('#orders-refresh').addEventListener('click', () => this.refresh());
       $('#ord-type').addEventListener('change', (e) => { $('#ord-limit').disabled = e.target.value !== 'limit'; });
@@ -1320,7 +1323,7 @@
       const orders = store.orders.slice().sort((a, b) => (toMs(b.ts) || 0) - (toMs(a.ts) || 0));
       if (orders.length) {
         $('#orders-table').parentElement.classList.remove('hidden'); emptyBox($('#orders-empty'), null);
-        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr' + (o.has_briefing ? ' class="clickable" data-id="' + esc(o.id) + '" title="Click for the briefing behind this trade"' : '') + '><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono" title="' + esc(o.id || '') + '">' + esc(String(o.id || '').slice(-8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td title="' + esc(o.note || '') + '">' + esc(plainOrderNote(o)) + (o.has_briefing ? ' <span class="muted">(details…)</span>' : '') + '</td><td>' + esc(o.broker) + '</td></tr>').join('');
+        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr' + (o.has_briefing ? ' class="clickable" data-id="' + esc(o.id) + '" title="Click for the briefing behind this trade"' : '') + '><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono" title="' + esc(o.id || '') + '">' + esc(String(o.id || '').slice(-8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td title="' + esc(o.note || '') + '">' + esc(plainOrderNote(o)) + (o.has_briefing ? ' <span class="muted">(details…)</span>' : '') + '</td><td>' + esc(o.broker) + '</td><td>' + (/^(USO|BNO)$/.test(String(o.symbol)) && /^(buy|sell)$/.test(String(o.side)) && o.id ? '<button type="button" class="tw-ho-small tw-ho-open" data-order-id="' + esc(o.id) + '" title="Opens your broker\'s page for this symbol in a new tab. You type the amount there.">Open in my broker</button>' : '') + '</td></tr>').join('');
       } else { $('#orders-table').parentElement.classList.add('hidden'); emptyBox($('#orders-empty'), 'No orders yet.', { icon: 'list', title: 'Orders' }); }
       const sym = $('#ord-symbol'); if (sym && !sym.dataset.set && cfg.instrument) { sym.value = cfg.instrument; sym.dataset.set = '1'; }
     },

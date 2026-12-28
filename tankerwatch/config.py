@@ -56,7 +56,10 @@ DEFAULTS: dict[str, Any] = {
                 # autostart_paper: start the strategy loop on boot when the broker is the paper broker (SPEC "Paper
                 # Desk": in simulation mode paper trades appear on first run). Never auto-starts a live broker.
                 "autostart_paper": True, "paper_accounts": ["bot", "jeffrey", "donald"],
-                "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7}},
+                "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7},
+                # my_broker_app: the person's own broker app, shown first on the "Open in my broker" buttons
+                # (trading/handoff.py BROKER_APPS ids, or "none"). Those buttons only open a web page.
+                "my_broker_app": "none"},
     # ui: cosmetic preferences the Settings screen persists (also mirrored in localStorage by the front-end)
     "ui": {"crt": False, "large_text": False},
 }
@@ -137,6 +140,12 @@ def validate_shape(user: dict[str, Any]) -> None:
         if bad:
             raise ValueError(f"trading.tradable may only name {', '.join(TRADABLE_ALLOWED)} (R1/R2: cash oil funds, "
                              f"long-only, no leverage); rejected: {', '.join(bad)}")
+    if isinstance(trading, dict) and "my_broker_app" in trading:
+        from .trading.handoff import MY_BROKER_CHOICES   # local import: handoff imports TRADABLE_ALLOWED from here
+        app_choice = trading["my_broker_app"]
+        if not isinstance(app_choice, str) or app_choice.strip().lower() not in MY_BROKER_CHOICES:
+            raise ValueError("trading.my_broker_app must be one of: " + ", ".join(MY_BROKER_CHOICES)
+                             + " (pick 'none' if your broker is not listed)")
 
 
 def _deep_merge(base: dict, override: dict) -> dict:

@@ -103,6 +103,7 @@
     s.sell = h('button', {type: 'button', class: 'sell', onclick: () => send('sell')}, 'SELL');
     s.preview = h('div', {class: 'muted'});
     s.msg = h('div', {class: 'tw-pd-msg', role: 'status'});
+    s.handoff = h('button', {type: 'button', class: 'tw-ho-small tw-ho-open', hidden: true, title: 'Opens your broker\'s page for this symbol in a new tab. You type the amount there.', onclick: () => { if (window.TW && window.TW.handoff && s.lastFill) window.TW.handoff.open(s.lastFill); }}, 'Do the same in my broker');
     s.position = h('div');
     s.bot = h('button', {type: 'button', onclick: toggleBot});
     s.botText = h('span', {class: 'muted'}); s.botBriefText = h('div', {class: 'muted'});
@@ -112,7 +113,7 @@
       h('div', {class: 'tw-pd-row'}, h('span', {class: 'tw-pd-tag'}, 'PRACTICE MONEY'), h('span', {class: 'muted'}, 'No order from this card can reach a real broker.')),
       s.tiles,
       h('div', {class: 'tw-pd-row'}, h('label', {}, 'Instrument', s.symbol), h('label', {}, 'Quantity', s.qty), s.buy, s.sell),
-      s.preview, s.msg, s.position,
+      s.preview, h('div', {class: 'tw-pd-row'}, s.msg, s.handoff), s.position,
       h('div', {class: 'tw-pd-x'}, h('table', {}, h('thead', {}, h('tr', {}, ['Time (UTC)', 'Trade', 'Price', 'Fee'].map((t, i) => h('th', {class: i > 1 ? 'num' : null}, t)))), s.fillRows)),
       h('div', {class: 'tw-pd-row'}, s.bot, s.resetHalt, s.botText), s.botBriefText));
 
@@ -185,6 +186,7 @@
         const ok = o && (o.status === 'filled' || o.status === 'partial');
         const text = `${side === 'buy' ? 'Buy' : 'Sell'} ${qty} ${symbol} for ${NAMES[account] || account}`;
         say(o && o.status === 'rejected' ? `${text} was refused. ${o.note || ''}` : ok ? `${text}: ${o.status}.` : `${text}: sent, not filled yet.`, o && o.status === 'rejected');
+        s.lastFill = ok ? (o.id ? {order_id: o.id} : {symbol, side, qty}) : null; s.handoff.hidden = !(ok && window.TW && window.TW.handoff);
       } catch (e) { say(`The order was not confirmed. ${e.message} Check the trades below before trying again.`, true); }
       s.busy = false;
       await load();
