@@ -24,7 +24,7 @@
     trading:    ['Trading', 'The bot\'s practice account: $100,000 of pretend money. Equity is what it is worth now. Every order shows why it was placed. Real money is off and stays off until Ryan and Ben unlock it. "Where orders go" says which book takes the orders right now. "Open in my broker" opens the same trade on your own broker\'s page. You place it there by hand.'],
     simulation: ['Simulation', 'Where we test. "Live runs" shows the made-up fleet moving, and tries the trading rules on many made-up or reshuffled markets; "Replay" lets Donald or Jeffrey trade past days blind; "Findings" is what the research engine learned. Nothing here is real.'],
     news:       ['News', 'Headlines tagged by topic. For reading only: news never touches the trading signal, by rule.'],
-    connectors: ['Connectors', 'Where the real data comes in. Paste a key, press Save key, then press Test to see if it works. The light turns green once Settings is on live and data arrives. Keys stay on this computer and never go into the public repo.'],
+    connectors: ['Connectors', 'Where the real data comes in. Follow the two steps: paste your ship key and press Connect, then switch to real data. It says Working once real data arrives. Keys stay on this computer and never go into the public repo.'],
     settings:   ['Settings', 'Data mode is the big one: simulation = made-up world, live = real feeds. Hybrid is only for a look around; days with simulated gaps do not count as practice.']
   };
   const WORDS = [
