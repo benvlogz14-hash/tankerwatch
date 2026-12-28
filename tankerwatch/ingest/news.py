@@ -35,6 +35,7 @@ FEEDS: dict[str, str] = {
 HEADERS = {"User-Agent": "TankerWatch/0.1"}
 MAX_BYTES = 3_000_000
 KEEP_DAYS = 30
+GDELT_EVERY = timedelta(minutes=30)      # GDELT turns away callers who ask often, so it is asked less than the feeds
 
 _OIL = re.compile(r"\b(oil|crude|brent|wti|opec\+?|petroleum|tankers?|refiner(?:y|ies)|barrels?|bpd|diesel|gasoline|jet fuel|hormuz)\b", re.I)
 _NOT_OIL = re.compile(r"\b((?:olive|palm|cooking|vegetable|essential|coconut|fish|seed|sunflower|hair|motor|soybean) oils?|(?:water|milk|air|aerial|fuel) tankers?)\b", re.I)
@@ -184,6 +185,10 @@ class NewsConnector(Connector):
     name = "news"
     kind = "news"
 
+    def __init__(self) -> None:
+        super().__init__()
+        self._gdelt_after: Optional[datetime] = None
+
     @property
     def poll_seconds(self) -> float:
         return max(300.0, float(settings.get("connectors.news.poll_seconds", 900) or 900))  # be polite to free services
@@ -207,7 +212,11 @@ class NewsConnector(Connector):
         async def feed(source: str, url: str) -> list[dict[str, Any]]:
             return parse_feed((await self._get(client, url)).text, source, now)
 
-        jobs = {"GDELT": gdelt(), **{s: feed(s, u) for s, u in FEEDS.items()}}
+        jobs = {s: feed(s, u) for s, u in FEEDS.items()}
+        if self._gdelt_after is None or now >= self._gdelt_after:
+            self._gdelt_after = now + GDELT_EVERY
+            jobs["GDELT"] = gdelt()
+        self._asked = len(jobs)
         results = await asyncio.gather(*jobs.values(), return_exceptions=True)
         stories, errors = [], {}
         for source, r in zip(jobs, results):
@@ -221,7 +230,7 @@ class NewsConnector(Connector):
 
     async def poll(self, client: httpx.AsyncClient) -> int:
         stories, errors = await self.fetch(client)
-        if len(errors) == 1 + len(FEEDS):
+        if len(errors) == self._asked:
             raise RuntimeError("no news source answered; " + "; ".join(errors.values()))
         db = await get_db()
         new = await store(db, stories)
@@ -246,7 +255,7 @@ class NewsConnector(Connector):
         async with httpx.AsyncClient(headers=HEADERS) as client:
             stories, errors = await self.fetch(client)
         bad = f"; not answering: {', '.join(errors)}" if errors else ""
-        return len(errors) < 1 + len(FEEDS), f"{len(stories)} oil stories found{bad}"
+        return len(errors) < self._asked, f"{len(stories)} oil stories found{bad}"
 
 
 CONNECTOR_CLASS = NewsConnector
