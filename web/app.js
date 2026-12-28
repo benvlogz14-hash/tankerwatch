@@ -436,6 +436,7 @@
       case 'aircraft': {
         const items = Array.isArray(data) ? data : [data];
         for (const a of items) if (a && a.icao24) store.aircraft.set(a.icao24, a);
+        evictStaleAircraft();
         aircraftDirty = true; scheduleFlush();
         break;
       }
@@ -714,6 +715,7 @@
     const cb = $('#set-large'); if (cb) cb.checked = !!on;
     try { localStorage.setItem('tw.largeText', on ? '1' : '0'); } catch (e) { /* ignore */ }
     mapBridge.invalidate();
+    if (window.TWCharts && TWCharts.rerenderAll) { try { TWCharts.rerenderAll(); } catch (e) { /* ignore */ } }
   }
 
   function setCrt(on, persist) {
@@ -786,9 +788,22 @@
     if (list.length) { mapBridge.setVessels(); screens.fleet.scheduleRender(); screens.dashboard.updateMapMeta(); }
     return list.length;
   }
+  /** Aircraft older than this (relative to the newest report) are dropped from the client store: without it a
+   *  24 h session accumulated every icao24 ever seen, since the server only ever *adds* to the live set. */
+  const AIRCRAFT_MAX_AGE_MS = 2 * 3600 * 1000;
+  function evictStaleAircraft() {
+    let newest = 0;
+    for (const a of store.aircraft.values()) { const t = Date.parse(a.ts || a.last_seen || 0); if (t > newest) newest = t; }
+    if (!newest) return;
+    for (const [k, a] of store.aircraft) { const t = Date.parse(a.ts || a.last_seen || 0); if (!t || newest - t > AIRCRAFT_MAX_AGE_MS) store.aircraft.delete(k); }
+  }
   async function loadAircraft() {
     const list = asList(await tryGet('/api/aircraft', []), 'aircraft');
-    for (const a of list) if (a && a.icao24) store.aircraft.set(a.icao24, a);
+    // The server list *is* the live set: rebuild rather than merge so vanished aircraft disappear here too.
+    const fresh = new Map();
+    for (const a of list) if (a && a.icao24) fresh.set(a.icao24, a);
+    if (list.length || store.aircraft.size) { store.aircraft.clear(); for (const [k, v] of fresh) store.aircraft.set(k, v); }
+    evictStaleAircraft();
     if (list.length) { mapBridge.setAircraft(); screens.dashboard.updateMapMeta(); }
   }
   async function loadPrices(symbol) {
@@ -1218,6 +1233,7 @@
       $('#bot-start').addEventListener('click', () => this.startBot());
       $('#bot-stop').addEventListener('click', () => this.stopBot());
       $('#bot-reset').addEventListener('click', () => this.resetBot());
+      const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.addEventListener('click', () => this.unhaltBot());
       $('#live-toggle').addEventListener('click', () => this.toggleLive());
       $('#orders-refresh').addEventListener('click', () => this.refresh());
       $('#ord-type').addEventListener('change', (e) => { $('#ord-limit').disabled = e.target.value !== 'limit'; });
@@ -1258,6 +1274,7 @@
         this.tile('pf-broker', String(pf.broker || cfg.broker || 'paper').toUpperCase(), live ? 'LIVE' : 'paper · ' + (cfg.instrument || 'CL=F'));
         this.tile('pf-bot', pf.halted ? 'HALTED' : pf.bot_running ? 'RUNNING' : 'STOPPED', pf.halted ? (pf.halt_reason || 'risk halt') : pf.bot_running ? 'signal-driven' : 'idle', pf.halted ? 'neg' : pf.bot_running ? 'pos' : null);
         $('#bot-start').disabled = !!pf.bot_running; $('#bot-stop').disabled = !pf.bot_running;
+        const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.disabled = !pf.halted;
         $('#trading-meta').textContent = (pf.broker || 'paper') + ' · ' + fmt.dateTime(pf.ts) + ' UTC';
         const pos = asList(pf.positions, 'positions');
         if (pos.length) {
@@ -1287,6 +1304,14 @@
       if (!ok) return;
       try { await api.post('/api/trading/bot/reset'); toast('Paper account reset'); log('bot: paper account reset'); }
       catch (e) { toast('Reset not available: ' + e.message, true); }
+      this.refresh();
+    },
+    /** Clear the drawdown kill switch (risk state only; positions, orders and equity history are kept). */
+    async unhaltBot() {
+      const ok = await confirmBox('Clear kill switch', 'Re-arm the risk manager? The drawdown peak and daily baseline restart from current equity; the account itself is untouched. Only do this after you understand why the bot halted.', 'Clear', 'warning');
+      if (!ok) return;
+      try { await api.post('/api/trading/bot/unhalt'); toast('Kill switch cleared'); log('bot: kill switch cleared (risk state reset)'); }
+      catch (e) { toast('Unhalt failed: ' + e.message, true); }
       this.refresh();
     },
     async toggleLive() {

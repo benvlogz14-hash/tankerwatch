@@ -163,6 +163,16 @@ class PaperBroker:
         await self.db.upsert_order(order)
         await bus.publish("order", order)
 
+    async def order_status(self, order_id: str) -> Optional[Order]:
+        """Current state of an order: the resting copy if it is still pending, else the stored row."""
+        pending = self._book.pending.get(order_id)
+        if pending is not None:
+            return pending
+        for o in await self.db.orders(limit=10_000):
+            if o.id == order_id:
+                return o
+        return None
+
     async def positions(self) -> list[TradingPosition]:
         return [p.snapshot(self._book.marks.get(s)) for s, p in sorted(self._book.positions.items()) if p.qty != 0]
 

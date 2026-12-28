@@ -19,6 +19,7 @@ connectors:
     symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK]
 trading:
   broker: paper            # paper | alpaca | ibkr
+  autostart_paper: true    # start the strategy loop on launch *only* while broker is paper (live venues never auto-start)
   instrument: CL=F
   starting_cash: 100000
   # Risk limits (see docs/TRADING_RISK.md). One CL=F contract is ~$70k notional, so the cap must be

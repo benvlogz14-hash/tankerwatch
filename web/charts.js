@@ -167,6 +167,7 @@
       el.appendChild(canvas);
       st = { el: el, canvas: canvas, ctx: canvas.getContext('2d'), type: null, data: null, opts: {}, view: null, hover: null, raf: 0, handlers: null, ro: null };
       if (charts) charts.set(el, st); else el.__twChart = st;
+      registry.push(st);
       if (global.ResizeObserver) {
         st.ro = new ResizeObserver(function () { schedule(st); });
         st.ro.observe(el);
@@ -677,6 +678,14 @@
     resetRange: function (el) { el = resolve(el); var st = el && (charts ? charts.get(el) : el.__twChart); if (!st) return; st.view = null; schedule(st); },
     /** Re-render (e.g. after a theme change). */
     refresh: function (el) { el = resolve(el); var st = el && (charts ? charts.get(el) : el.__twChart); if (st) schedule(st); },
+    /** Re-render every live chart (after the root font size changed: "Large text" toggle). */
+    rerenderAll: function () {
+      syncFonts();
+      registry = registry.filter(function (st) { return st.canvas && st.canvas.isConnected !== false && (charts ? charts.get(st.el) === st : st.el.__twChart === st); });
+      registry.forEach(schedule);
+    },
+    /** Current chart font size in CSS px (>= 12). */
+    fontSize: function () { syncFonts(); return fontPx; },
     destroy: function (el) {
       el = resolve(el); if (!el) return;
       var st = charts ? charts.get(el) : el.__twChart;
@@ -686,6 +695,7 @@
       if (st.raf) global.cancelAnimationFrame(st.raf);
       if (st.canvas.parentNode) st.canvas.parentNode.removeChild(st.canvas);
       if (charts) charts.delete(el); else delete el.__twChart;
+      registry = registry.filter(function (x) { return x !== st; });
     }
   };
   global.TWCharts = TWCharts;
