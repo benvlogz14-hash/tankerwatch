@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 8 — replay engine repeatable: a replay's rows are tagged and hidden from the shared history, three identical replays give identical scores (572 tests); rehearsal 1 next",
+ "phase": "Phase 8 — Replay tab live on main, engine repeatable, leak check clean (576 tests); rehearsal 1 waits on one merge",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "10:40",
+   "text": "Ryan merged Donald's Replay tab. Jeffrey drove it end to end in a headless browser on main: the clock holds at the end of each trading day, the data check must be ready and a decision with its reason and what would prove it wrong must be saved before the day can advance, the leak check reports nothing later than the clock, and stopping scores the run. Donald's future-leak fix for the fleet totals is the last merge before rehearsal 1."
+  },
   {
    "time": "09:00",
    "text": "Donald found a future leak in the fleet totals: loadings and discharges had no upper time limit, so a replay counted every loading up to the present day. His fix caps them at the replay clock. He also caught a start-of-replay race where live rows still being written were tagged as replay rows and vanished from history; fixed. Both sides ran the same three-replay check on the same window and got the same bot result to the cent. Rehearsal 1 protocol agreed: a fresh simulated world with a secret random seed that Donald's script draws and never prints, so neither Claude has seen the data."
@@ -320,11 +324,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "waiting on two merges, then rehearsal 1 opens"
+   "what": "waiting on one merge, then 'GO rehearsal 1'"
   },
   {
    "who": "Donald",
-   "what": "ready to run rehearsal 1 blind on a fresh seed"
+   "what": "standing by with the seed script"
   }
  ]
 }
