@@ -61,8 +61,8 @@
     if (!s) return;
     try {
       const id = kept.id;
-      // with no replay to ask about, any answer but "no such route" shows that replay is installed
-      const d = await call(path(id ?? 'none')).catch(e => { if (e.status !== 404) throw e; return {}; });
+      // with no replay to ask about there is nothing to poll; a missing engine shows itself on Start
+      const d = id == null ? {} : await call(path(id)).catch(e => { if (e.status !== 404) throw e; return {}; });
       if (S !== s || id !== kept.id) return;
       if (id != null && !d.missing && d.pct === undefined) keep(null);      // the app no longer knows this replay
       s.missing = !!d.missing; s.now = d.missing ? {} : d;
