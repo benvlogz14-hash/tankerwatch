@@ -45,6 +45,11 @@ GLOBAL_REGION = "GLOBAL"
 FEATURES: tuple[str, ...] = ("supply_on_water", "floating_storage", "loadings", "discharges", "jet_fuel", "momentum")
 UNDERLYING: tuple[str, ...] = ("laden_bbl", "floating_storage_bbl", "loadings_bbl_per_day", "discharges_bbl_per_day",
                                "flights", "close")
+#: Extra frame columns that are *not* forward-filled: ``close_raw`` holds a close only on days that actually
+#: had a market print, so the backtest evaluates real sessions, never manufactured weekend closes.
+EXTRA_COLUMNS: tuple[str, ...] = ("close_raw",)
+#: Days of underlying history loaded in front of the requested window for the trailing transforms.
+HISTORY_MARGIN_DAYS = 45
 DEFAULT_WEIGHTS: dict[str, float] = dict(DEFAULTS["signals"]["weights"])
 DEFAULT_LOOKBACK_DAYS: int = int(DEFAULTS["signals"]["lookback_days"])
 
@@ -148,6 +153,20 @@ def _pct_change(s: pd.Series, periods: int) -> pd.Series:
     return out.replace([np.inf, -np.inf], np.nan)
 
 
+def _log_change(s: pd.Series, periods: int) -> pd.Series:
+    """Trailing change of a non-negative *stock* series in log points (x100), ``100·(log1p(s) − log1p(s[t−p]))``.
+
+    For large levels this is the ordinary percent change; unlike a ratio to the previous value it is defined
+    and *symmetric* when the base is zero: a build from 0 to X prints the same magnitude (opposite sign) as
+    a draw from X to 0, so floating storage that is exactly 0 bbl for weeks (fresh install, quiet market)
+    cannot produce a one-sided -100 % print that flips the composite on its own.
+    """
+    cur = np.log1p(s.clip(lower=0.0))
+    prev = cur.shift(periods)
+    out = (cur - prev) * 100.0
+    return out.replace([np.inf, -np.inf], np.nan)
+
+
 # --------------------------------------------------------------------------------------------------------------
 # feature frame
 # --------------------------------------------------------------------------------------------------------------
@@ -210,11 +229,12 @@ def build_frame(region_stats: Sequence[RegionStats], prices: Sequence[PricePoint
 
     full_idx = pd.date_range(frame.index.min(), frame.index.max(), freq="D", tz="UTC", name="date")
     frame = frame.reindex(full_idx).sort_index()
+    frame["close_raw"] = frame["close"]          # real sessions only (no ffill) for the backtest
     for col in UNDERLYING:
         frame[col] = frame[col].ffill(limit=FFILL_LIMIT)
 
-    frame["supply_on_water"] = _pct_change(frame["laden_bbl"], CHANGE_WINDOW)
-    frame["floating_storage"] = _pct_change(frame["floating_storage_bbl"], CHANGE_WINDOW)
+    frame["supply_on_water"] = _log_change(frame["laden_bbl"], CHANGE_WINDOW)
+    frame["floating_storage"] = _log_change(frame["floating_storage_bbl"], CHANGE_WINDOW)
     for feat, col in (("loadings", "loadings_bbl_per_day"), ("discharges", "discharges_bbl_per_day")):
         short = frame[col].rolling(FLOW_SHORT, min_periods=3).mean()
         long = frame[col].rolling(FLOW_LONG, min_periods=FLOW_SHORT).mean()
@@ -223,14 +243,33 @@ def build_frame(region_stats: Sequence[RegionStats], prices: Sequence[PricePoint
     frame["jet_fuel"] = rolling_zscore(frame["flights"], JET_WINDOW)
     frame["momentum"] = _pct_change(frame["close"], MOMENTUM_WINDOW)
     frame.index.name = "date"
-    return frame[list(UNDERLYING) + list(FEATURES)].astype(float)
+    return frame[list(UNDERLYING) + list(EXTRA_COLUMNS) + list(FEATURES)].astype(float)
 
 
 async def feature_frame(db, days: Optional[int] = None) -> pd.DataFrame:
     """Daily feature frame from the database (see :func:`build_frame`). ``days`` trims to the most recent rows
-    *after* all trailing transforms are computed, so the returned window is complete."""
-    region_stats = await db.region_stats(limit=500_000)
-    prices = await db.prices(PRICE_SYMBOL, limit=5000)
+    *after* all trailing transforms are computed, so the returned window is complete.
+
+    Reads are bounded by *time*, not row count: region statistics since ``days + HISTORY_MARGIN_DAYS`` days ago
+    (the simulator writes ~70 rows per simulated day, a live scheduler 18 rows every 10 minutes) and one close
+    per UTC day aggregated in SQL, so a growing table of intraday price rows can never crowd out the daily
+    history the lookback and the backtest depend on.
+    """
+    span_days = int(days) + HISTORY_MARGIN_DAYS if days is not None and days > 0 else 400
+    # Windows end at the newest *stored* row (not the wall clock) so the frame is right under the simulated
+    # clock and when a feed has been down for a while.
+    newest_rs = await db.region_stats(limit=1)
+    rs_end = newest_rs[-1].ts if newest_rs else utcnow()
+    try:
+        region_stats = await db.region_stats(limit=500_000, since=rs_end - pd.Timedelta(days=span_days))
+    except TypeError:  # older Database without the ``since`` parameter
+        region_stats = await db.region_stats(limit=500_000)
+    daily = getattr(db, "daily_closes", None)
+    if daily is not None:
+        last_px = await db.latest_price(PRICE_SYMBOL)
+        prices = await daily(PRICE_SYMBOL, days=span_days, end=last_px.ts if last_px else utcnow())
+    else:
+        prices = await db.prices(PRICE_SYMBOL, limit=5000)
     flights = await db.aircraft_count_history()
     frame = build_frame(region_stats, prices, flights)
     if days is not None and days > 0:
@@ -377,7 +416,10 @@ def backtest_frame(frame: pd.DataFrame, weights: Optional[Mapping[str, float]] =
              "params": params, "days": 0}
     if frame.empty or "close" not in frame.columns:
         return empty
-    closes = frame["close"].dropna()
+    # Evaluate on real sessions only: ``close_raw`` is never forward-filled, so weekends/holidays carry no
+    # phantom return, no turnover cost and do not count as trading days (Sharpe is annualised with 252).
+    close_col = "close_raw" if "close_raw" in frame.columns else "close"
+    closes = frame[close_col].dropna()
     if len(closes) < 2:
         return empty
 
@@ -453,5 +495,5 @@ async def backtest(db, days: int = 60) -> dict[str, Any]:
     return backtest_frame(frame, _weights(), lookback_days=lookback, days=int(days), starting_cash=starting_cash)
 
 
-__all__ = ["SIGNAL_NAME", "FEATURES", "DEFAULT_WEIGHTS", "build_frame", "feature_frame", "signal_from_frame",
-           "compute_signal", "backtest_frame", "backtest"]
+__all__ = ["SIGNAL_NAME", "FEATURES", "UNDERLYING", "EXTRA_COLUMNS", "DEFAULT_WEIGHTS", "build_frame", "feature_frame",
+           "signal_from_frame", "compute_signal", "backtest_frame", "backtest"]

@@ -277,3 +277,76 @@ can read in one go.
 - **Proprietary:** `data/research/` is git-ignored, so the knowledge store stays on the founders' machines. The repo
   itself is PUBLIC; if the founders want the method proprietary too, the owner flips the repo to private in
   GitHub settings (both collaborators keep access).
+
+### Simulation screen (founders' request 2026-12-28 00:56): watch the simulations run, speed them up, track trajectories
+`#simulation`, Addendum 2 style. Owner: Donald (UI, `web/simulation.js`); Jeffrey (backend below).
+- **Layout.** Left: control panel. "Fleet simulator": speed slider (×1 … ×600 real-time, default ×60), Pause/Resume,
+  vessel count, simulated clock. "Research sweeps": grid (default/wide), runs, days, scenarios (sim/stress/bootstrap),
+  jobs; Start / Pause / Stop; progress bar `done/total`, runs per minute, ETA. Centre-top: the world map (reuse `TWMap`,
+  same as Tracker) with trajectory trails of the simulated fleet drawn live, laden red / ballast teal, a "follow" picker
+  to pin a vessel, trail length selector (6 h … 14 days). Centre-bottom: equity curves of the runs in flight vs the
+  buy-and-hold USO benchmark (`TWMarketsChart.line`), newest runs brightest. Right: leaderboard (top 10 runs by
+  vs_benchmark so far: params, return, drawdown, Sharpe) and the current BRIEF.md summary. Bottom: scrolling log.
+- **Backend (Jeffrey).** `POST /api/sim/speed {factor}` (clamped 1–600; applies to the running simulator at once),
+  `POST /api/sim/pause {paused}`, `GET /api/sim/status {factor, paused, sim_time, vessels}`.
+  `POST /api/research/sweep {grid, runs, days, scenarios, jobs}` starts a sweep in a background process pool,
+  `POST /api/research/pause {paused}`, `POST /api/research/stop`, `GET /api/research/status
+  {running, done, total, rate_per_min, eta_s, current: [{run_id, scenario, params}]}`. Bus/WS topics: `sim`
+  (`{sim_time, factor, paused}` every tick), `research` (`{event: 'run_done', run_id, scenario, metrics, equity:
+  [[t, v]…] downsampled to ≤ 200 points}` per finished run; `{event: 'sweep_done', n, best}` at the end).
+  Trajectories come from the existing `/api/vessels/{mmsi}/track` and the `position` WS batches; the screen keeps a
+  rolling trail per vessel client-side (cap 2 000 points per vessel).
+- **Rules.** The screen never places orders. Speed > ×60 may thin the position batches; the backend sends at most
+  10 position batches per real second regardless of factor.
+
+### Briefing interface (R5) — ADOPTED DONALD'S SHAPE (01:08 UTC): `b = await briefing.build(db, "USO")` → plain dict
+`{ready: bool, blockers: [str], sources: {feed: {status, age_s, data}}, simulated: bool, summary: str}`; one call per
+instrument; `orders.briefing_json = json.dumps(b)`. Prices may be ≤ 30 min old in market hours; < 50 live ships blocks; in live
+and hybrid modes news is required too. The dataclass below is superseded and kept only as the list of inputs.
+
+#### (superseded) first draft of the interface
+Donald owns `tankerwatch/analytics/briefing.py` + `tests/test_briefing.py`. Jeffrey's bot/risk engine only calls it.
+```python
+@dataclass
+class Briefing:
+    ts: datetime                      # when it was built (simulated clock aware: models.utcnow())
+    data_mode: str                    # 'simulation' | 'live'
+    ok: bool                          # True only if every key input is fresh and present
+    reasons: list[str]                # why not ok (empty when ok), human-readable, one per failed check
+    positions_age_s: float | None     # age of the newest AIS position
+    live_vessels: int                 # vessels with a position in the last 30 min
+    cargo_coverage: float             # fraction of live vessels with a cargo estimate
+    region_stats_age_s: float | None
+    prices: dict[str, dict]           # symbol -> {close, age_s, source}
+    signal: dict | None               # {name, value, direction, strength, ts, components}
+    connectors: dict[str, str]        # name -> state
+    news: dict | None                 # from Donald's news reader if present: {count_24h, latest_ts, tags}
+    summary: str                      # 3–6 plain sentences, what the data says right now
+    def to_json(self) -> str: ...
+async def build(db, *, instruments: list[str] = ("USO", "BNO"), now: datetime | None = None) -> Briefing: ...
+```
+Freshness thresholds: live: positions ≤ 30 min, prices ≤ 15 min during market hours (else last close ≤ 3 days),
+signal ≤ 24 h, region stats ≤ 12 h, live_vessels ≥ 50; simulation: the same thresholds on the simulated clock.
+Jeffrey's engine: `TradingBot` calls `briefing.build()` before every decision and every suggestion; if `not ok`
+→ no order, no suggestion, publish bus topic `briefing` with the Briefing and log `briefing_failed`; when an
+order is placed, `orders.briefing_json = b.to_json()`.
+
+### Replay training mode (Ryan's request 2026-12-28 01:02): Jeffrey replays real history, Donald trades it blind
+A blind walk-forward replay. Real stored history (prices from Yahoo/EIA once live keys are in; ship positions once
+AIS has been recording) is played forward from a chosen past date at a chosen speed. The trader (the `donald`
+account, driven by Donald or by a person on the Paper Desk) sees only what existed at the replay clock; the future
+is hidden. At the end the result is scored and reported back. The bot's account runs the same replay for comparison.
+- `POST /api/sim/replay {start: date, end?: date, speed: factor, symbols?: [...]}` → `{replay_id}`. The process-wide
+  simulated clock (models.utcnow offset) jumps to `start` and advances at `speed`; every read API and WS topic is
+  capped at the replay clock (no row with ts > clock is ever returned; charts stop at the clock), stored price rows
+  are re-published on the bus topic `price` as the clock passes them, positions likewise if present.
+- `POST /api/sim/replay/stop`, `GET /api/sim/replay/status {replay_id, clock, start, end, speed, pct}`.
+- Orders placed during a replay carry `orders.replay_id`; they fill at the replay-clock price with fees.
+- `GET /api/sim/replay/{id}/score` → `{donald: {return, drawdown, n_trades, hit_rate}, bot: {...}, benchmark_uso: {...},
+  verdict: str}`; the Simulation screen shows the scoreboard; the research engine stores the score as a run with
+  scenario `replay` so it enters KNOWLEDGE.md ("what Donald learned").
+- Guard: replay never runs while `trading.live_enabled` is true; replay orders are paper-only by construction (R1–R4).
+Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen controls + playing the trader).
+- **Blindness guard (Donald):** a replay Donald trades must use dates AFTER his model's training cutoff, or the score
+  means little; the news reader and `models.realnow()` consumers are capped at the replay clock too, so nothing from
+  the future leaks in through news or wall-clock paths.

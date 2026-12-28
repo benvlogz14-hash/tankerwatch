@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .bus import bus
-from .config import ROOT, settings
+from .config import ROOT, redact_secrets, settings
 from .db import Database, get_db
 from .models import Order, clock_offset, realnow, utcnow
 from .scheduler import Scheduler
@@ -63,8 +63,76 @@ def dump(obj: Any) -> Any:
 
 def unavailable(what: str, exc: Exception | None = None) -> JSONResponse:
     """503 JSON used when an optional module (analytics/trading) is not available yet."""
-    detail = f"{type(exc).__name__}: {exc}" if exc else "module not available"
+    detail = redact_secrets(f"{type(exc).__name__}: {exc}") if exc else "module not available"
     return JSONResponse(status_code=503, content={"error": f"{what} unavailable", "detail": detail})
+
+
+# Hosts the UI is served on. The API has no authentication (it is a localhost desktop app), so a
+# browser tab on another origin must not be able to drive it: state-changing HTTP requests and the
+# WebSocket are accepted only when the Host header is one of ours and the Origin (when a browser
+# sends one) matches it.  TestClient uses ``testserver``.
+LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0", "testserver"})
+
+
+def _host_allowed(host: str) -> bool:
+    host = (host or "").strip().lower()
+    if not host:
+        return False
+    if host.startswith("["):                       # [::1]:8000
+        name = host.split("]")[0] + "]"
+    else:
+        name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    configured = str(settings.get("app.host", "127.0.0.1") or "").lower()
+    return name in LOCAL_HOSTNAMES or (bool(configured) and name == configured)
+
+
+def _origin_allowed(origin: str, host: str) -> bool:
+    """Origin must point at an allowed host (scheme-agnostic); ``null``/foreign origins are refused."""
+    o = (origin or "").strip().lower()
+    if not o or o == "null":
+        return False
+    rest = o.split("://", 1)[1] if "://" in o else o
+    rest = rest.split("/", 1)[0]
+    return _host_allowed(rest)
+
+
+class OriginGuard:
+    """Pure-ASGI middleware: 403 for cross-site state changes.
+
+    * every HTTP request needs an acceptable ``Host`` (DNS-rebinding guard);
+    * non-GET/HEAD/OPTIONS HTTP requests and WebSocket handshakes that carry an ``Origin`` must have one
+      that matches an allowed host (CSRF guard; browsers always send Origin on cross-site POST/PUT/WS);
+    * requests without an Origin (curl, same-origin GET) pass the Host check only.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        host = headers.get("host", "")
+        reason = None
+        if not _host_allowed(host):
+            reason = f"host '{host}' is not a local host"
+        else:
+            method = scope.get("method", "GET").upper() if scope["type"] == "http" else "WEBSOCKET"
+            origin = headers.get("origin")
+            if origin is not None and method not in ("GET", "HEAD", "OPTIONS") and not _origin_allowed(origin, host):
+                reason = f"origin '{origin}' may not change state on this host"
+        if reason is None:
+            await self.app(scope, receive, send)
+            return
+        log.warning("blocked cross-site request: %s", reason)
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 4403})
+            return
+        body = json.dumps({"error": "forbidden", "detail": reason}).encode()
+        await send({"type": "http.response.start", "status": 403,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
 
 
 def lazy(module: str) -> Any:
@@ -106,6 +174,10 @@ class OrderRequest(BaseModel):
     qty: float = Field(gt=0)
     type: str = Field(default="market", pattern="^(market|limit)$")
     limit_price: Optional[float] = None
+    #: Paper Desk contract: manual orders are paper-only, whatever ``trading.broker`` says.
+    broker: str = Field(default="paper", pattern="^(paper)$")
+    #: Paper account the order belongs to ('bot' | 'jeffrey' | 'donald'); recorded in the order note.
+    account: str = Field(default="bot", pattern="^(bot|jeffrey|donald)$")
 
 
 # --------------------------------------------------------------------------- app factory
@@ -133,6 +205,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="TankerWatch", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+    app.add_middleware(OriginGuard)
 
     def db_of(request: Request) -> Database:
         return request.app.state.db
@@ -421,8 +494,11 @@ def create_app() -> FastAPI:
 
     @app.post("/api/trading/bot/{action}")
     async def api_bot_action(request: Request, action: str) -> Any:
-        if action not in ("start", "stop", "reset"):
-            raise HTTPException(404, "unknown action; use start|stop|reset")
+        """``start`` / ``stop`` the strategy loop; ``reset`` wipes the **paper** account (orders, fills,
+        equity curve, risk state; refused for a live broker); ``unhalt`` (alias ``reset-risk``) clears the
+        drawdown kill switch and re-arms the risk manager without touching the account."""
+        if action not in ("start", "stop", "reset", "unhalt", "reset-risk"):
+            raise HTTPException(404, "unknown action; use start|stop|reset|unhalt")
         bot = bot_or_none(request)
         if bot is None:
             return unavailable("trading")
@@ -432,20 +508,31 @@ def create_app() -> FastAPI:
                 await bot.start()
             elif action == "stop":
                 await bot.stop()
-            else:
-                if getattr(bot, "running", False):
-                    await bot.stop()
+            elif action in ("unhalt", "reset-risk"):
                 if hasattr(bot, "reset"):
                     r = bot.reset()
                     if asyncio.iscoroutine(r):
                         await r
                 else:
+                    raise HTTPException(503, "bot has no risk reset")
+            else:  # reset = paper account reset
+                broker_name = str(getattr(getattr(bot, "broker", None), "name", settings.get("trading.broker", "paper")))
+                if broker_name != "paper":
+                    raise HTTPException(422, f"account reset is only available for the paper broker (current: {broker_name}); "
+                                             "use 'unhalt' to clear the kill switch")
+                if hasattr(bot, "reset_paper"):
+                    await bot.reset_paper()
+                else:
+                    if getattr(bot, "running", False):
+                        await bot.stop()
                     for table in ("orders", "fills", "equity_curve"):
                         await db.conn.execute(f"DELETE FROM {table}")
                     await db.conn.commit()
+        except HTTPException:
+            raise
         except Exception as e:  # noqa: BLE001
             log.exception("bot %s failed", action)
-            return JSONResponse(status_code=500, content={"error": f"bot {action} failed", "detail": f"{type(e).__name__}: {e}"})
+            return JSONResponse(status_code=500, content={"error": f"bot {action} failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
         status = sched_of(request).bot_status()
         await bus.publish("status", status)
         return {"ok": True, "action": action, "running": bool(getattr(bot, "running", False)),
@@ -453,30 +540,45 @@ def create_app() -> FastAPI:
 
     @app.post("/api/trading/order")
     async def api_manual_order(request: Request, req: OrderRequest) -> Any:
+        """Manual (Paper Desk) order. Always goes through ``bot.submit`` so the risk gate applies — kill
+        switch, daily-loss and notional limits, live lock — exactly as for signal-driven orders; a rejected
+        order is 422, an unreadable broker 503. Paper-only: refused unless the bot's broker is the paper venue."""
         bot = bot_or_none(request)
         if bot is None:
             return unavailable("trading")
         if req.type == "limit" and req.limit_price is None:
             raise HTTPException(422, "limit orders need limit_price")
-        order = Order(id=f"man-{uuid.uuid4().hex[:12]}", ts=utcnow(), symbol=req.symbol, side=req.side,  # type: ignore[arg-type]
-                      qty=req.qty, type=req.type, limit_price=req.limit_price,  # type: ignore[arg-type]
-                      broker=str(settings.get("trading.broker", "paper")), note="manual order via API")
-        submit = None
         broker = getattr(bot, "broker", None)
-        if broker is not None and hasattr(broker, "submit"):
-            submit = broker.submit
-        elif hasattr(bot, "submit"):
-            submit = bot.submit
+        broker_name = str(getattr(broker, "name", settings.get("trading.broker", "paper")))
+        if req.broker != "paper" or broker_name != "paper":
+            raise HTTPException(422, f"manual orders are paper-only (bot broker is '{broker_name}')")
+        submit = getattr(bot, "submit", None)
         if submit is None:
             return unavailable("order submission")
+        order = Order(id=f"man-{uuid.uuid4().hex[:12]}", ts=utcnow(), symbol=req.symbol, side=req.side,  # type: ignore[arg-type]
+                      qty=req.qty, type=req.type, limit_price=req.limit_price,  # type: ignore[arg-type]
+                      broker=broker_name, note=f"manual order via API (account {req.account})")
+        try:
+            trading_mod = lazy("trading.broker")
+            rejected_t = getattr(trading_mod, "OrderRejected", ())
+            unavailable_t = getattr(trading_mod, "BrokerUnavailable", ())
+        except Exception:  # noqa: BLE001
+            rejected_t, unavailable_t = (), ()
         try:
             result = await submit(order)
             if isinstance(result, Order):
                 order = result
-            await db_of(request).upsert_order(order)
+        except rejected_t as e:
+            return JSONResponse(status_code=422, content={"error": "order rejected", "detail": redact_secrets(str(e)),
+                                                          "order": dump(order)})
+        except unavailable_t as e:
+            return JSONResponse(status_code=503, content={"error": "broker unavailable", "detail": redact_secrets(str(e))})
         except Exception as e:  # noqa: BLE001
             log.exception("manual order failed")
-            return JSONResponse(status_code=500, content={"error": "order failed", "detail": f"{type(e).__name__}: {e}"})
+            return JSONResponse(status_code=500, content={"error": "order failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
+        if order.status == "rejected":
+            return JSONResponse(status_code=422, content={"error": "order rejected", "detail": order.note or "risk check failed",
+                                                          "order": dump(order)})
         return dump(order)
 
     # ------------------------------------------------------------------ config
@@ -488,21 +590,43 @@ def create_app() -> FastAPI:
 
     @app.put("/api/config")
     async def api_config_put(request: Request, update: dict[str, Any]) -> Any:
+        """Merge an update into config.yaml.
+
+        Only whitelisted sections are editable (``app.data_dir``/``host``/``port`` never are: changing them
+        from a browser would relocate the database or expose the API). The merged document is shape-checked
+        and parsed before it replaces the file (atomic rename), so a bad body is a 422 and the on-disk config
+        can never be corrupted. Connectors are restarted **only** when something they read changed
+        (data_mode, keys, connectors, budget); a UI/cargo/signals tweak leaves the feeds alone, a broker
+        change is applied to the bot in place.
+        """
         if not isinstance(update, dict):
             raise HTTPException(422, "body must be a JSON object")
         update = _scrub_config_update(update)
         update.pop("_meta", None)
         if "app" in update and isinstance(update["app"], dict):
             update["app"].pop("no_scheduler", None)
+        update = settings.filter_api_update(update)
+        before = json.loads(json.dumps(settings.masked(), default=str))
         try:
             settings.save(update)
+        except ValueError as e:
+            raise HTTPException(422, f"config rejected: {e}") from e
         except Exception as e:  # noqa: BLE001
-            raise HTTPException(500, f"could not write config: {e}") from e
+            raise HTTPException(500, f"could not write config: {redact_secrets(str(e))}") from e
+        after = json.loads(json.dumps(settings.masked(), default=str))
+        changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
         sched = sched_of(request)
-        with contextlib.suppress(Exception):
-            await sched.restart()
+        restarted = False
+        if any(k in changed for k in ("data_mode", "keys", "connectors", "budget")):
+            with contextlib.suppress(Exception):
+                await sched.restart()
+            restarted = True
+        elif "trading" in changed:
+            with contextlib.suppress(Exception):
+                await sched.apply_broker_change()
         cfg = settings.masked()
-        cfg["_meta"] = {"path": str(settings.path), "exists": settings.path.exists(), "restarted": True}
+        cfg["_meta"] = {"path": str(settings.path), "exists": settings.path.exists(), "restarted": restarted,
+                        "changed": changed}
         return cfg
 
     # -------------------------------------------------------------- connectors
@@ -514,7 +638,7 @@ def create_app() -> FastAPI:
                                 (f" ({sched.skipped[name]})" if name in sched.skipped else ""))
         if action == "test":
             ok, detail = await sched.test_connector(name)
-            return {"name": name, "ok": bool(ok), "detail": detail, "status": dump(sched.connectors[name].status)}
+            return {"name": name, "ok": bool(ok), "detail": redact_secrets(str(detail)), "status": dump(sched.connectors[name].status)}
         if action == "start":
             return {"name": name, "ok": True, "status": dump(await sched.start_connector(name))}
         if action == "stop":
