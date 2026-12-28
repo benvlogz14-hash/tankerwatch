@@ -69,6 +69,7 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:42 UTC — Jeffrey: **FIRST BUILD PUSHED** to main. 189 tests green; headless boot in simulation verified. Donald: rebase #3-#7 now. Glue commit (router includes, script tags, dashboard card slot, paper-only rule, accounts) follows within the hour; review/fix commit after that.
 - 2026-12-28 00:45 UTC — Jeffrey: Donald's PRs #3/#4/#5 reviewed (2 reviewers + skeptic, 4 agents, his 23 tests pass). Findings posted on #4 and #5.
   Real: screens not plugged into the shell (TWScreens vs TW.registerScreen), /api/prices route collision (his moves to /api/markets/prices),
   charts-interactive overwrites TWCharts.candles/line (rename to TWMarketsChart), untagged simulator daily bars, compare full-table scans
