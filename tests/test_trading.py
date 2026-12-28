@@ -599,3 +599,86 @@ def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
         assert o2.status == "filled" and o2.replay_id is None
         await db.close()
     asyncio.run(go())
+
+
+def test_bot_on_price_passes_bar_ts_so_replay_orders_fill_on_the_next_bar(tmp_path, settings, ready_briefing, monkeypatch):
+    """Replay rule end to end through the bot: ``on_price`` hands ``PricePoint.ts`` to the paper broker, so an
+    order decided during a replay rests past the bar already shown and fills on the first later bar."""
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        t0 = utcnow() - timedelta(minutes=30)
+        await db.add_prices([PricePoint(symbol="USO", ts=t0, close=75.0, source="test")])
+        tb = bot_mod.TradingBot(db, settings)
+        await tb.start()
+        seen: list = []
+        real_mark = tb.broker.mark
+
+        async def spy(symbol, price, ts=None):
+            seen.append((symbol, price, ts))
+            await real_mark(symbol, price, ts=ts)
+
+        monkeypatch.setattr(tb.broker, "mark", spy)
+        await tb.on_price("price", PricePoint(symbol="USO", ts=t0, close=75.0, source="test"))
+        assert seen == [("USO", 75.0, t0)]                                 # the bar's own timestamp, not "now"
+        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: "rp-bot")
+        order = await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=10))
+        assert order.status == "submitted" and order.replay_id == "rp-bot"  # rests: the 75.00 mark was already seen
+        assert await db.fills() == []
+        # a bar not after the decision (naive ts is read as UTC) leaves it resting
+        await tb.on_price("price", PricePoint(symbol="USO", ts=(order.ts - timedelta(seconds=1)).replace(tzinfo=None),
+                                              close=74.0, source="test"))
+        assert await db.fills() == [] and seen[-1][2].tzinfo is not None
+        bar_ts = order.ts + timedelta(minutes=15)
+        await tb.on_price("price", PricePoint(symbol="USO", ts=bar_ts, close=76.0, source="test"))
+        fills = await db.fills()
+        assert len(fills) == 1 and fills[0].order_id == order.id
+        assert fills[0].bar_ts == bar_ts and fills[0].replay_id == "rp-bot" and fills[0].price == 76.01
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
+
+
+def test_bot_submit_checks_r1_and_the_live_lock_before_contacting_the_venue(tmp_path, settings, ready_briefing):
+    """A real-money order the founders have not unlocked is refused with the missing condition (422) even when
+    the venue is unreachable; the broker is never contacted first (no 503 'broker unavailable' masking R7)."""
+    class DownVenue(Broker):
+        name = "alpaca"
+        connects = 0
+
+        async def connect(self) -> None:
+            self.connects += 1
+            raise BrokerUnavailable("host down")
+
+        async def positions(self):
+            return []
+
+        async def cash(self) -> float:
+            return 0.0
+
+        async def mark(self, symbol: str, price: float) -> None:
+            return None
+
+    async def go():
+        db = await new_db(tmp_path)
+        tb = bot_mod.TradingBot(db, settings)
+        venue = DownVenue()
+        tb.broker = venue
+        with pytest.raises(OrderRejected) as ei:                            # R1 first: futures, whatever the venue
+            await tb.submit(Order(id="", ts=utcnow(), symbol="MCL=F", side="buy", qty=1))
+        assert str(ei.value) == FUTURES_REJECT_MSG
+        with pytest.raises(OrderRejected) as ei:                            # R7: the lock names what is missing
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "trading.live_enabled is false" in str(ei.value) and "R7" in str(ei.value)
+        settings.data["trading"]["live_enabled"] = True
+        with pytest.raises(OrderRejected) as ei:
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "trading.live_ack" in str(ei.value)
+        assert venue.connects == 0                                          # the venue was never asked
+        settings.data["trading"]["live_ack"] = "I UNDERSTAND"
+        with pytest.raises(OrderRejected) as ei:                            # R6/R7: no 90-day practice verdict yet
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "practice verdict" in str(ei.value) and venue.connects == 0
+        await db.close()
+    asyncio.run(go())

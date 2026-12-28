@@ -25,7 +25,8 @@ from tankerwatch.analytics import briefing_fallback  # noqa: E402
 from tankerwatch.bus import bus  # noqa: E402
 from tankerwatch.config import DEFAULTS, Settings, settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import Fill, Order, Position, PricePoint, RegionStats, Signal, utcnow  # noqa: E402
+from tankerwatch.models import (Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
+                                set_clock_offset, utcnow)
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
 from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, new_order_id  # noqa: E402
 from tankerwatch.trading.paper import PaperBroker  # noqa: E402
@@ -326,6 +327,36 @@ def test_r5_fallback_briefing_checks(tmp_path):
                                                         else briefing_fallback.PRICE_MAX_AGE_CLOSED)
         b = await briefing_fallback.build(db, "BNO")                          # no BNO price at all
         assert not b["ready"] and any("price BNO missing" in x for x in b["blockers"])
+        await db.close()
+    asyncio.run(go())
+
+
+def test_r5_fallback_briefing_never_sees_the_future(tmp_path):
+    """Replay/simulation blindness: the briefing's raw SQL reads (positions, region stats) are capped at
+    ``models.read_cap()`` like every db.py read, so rows stamped after the replay clock do not exist for it."""
+    async def go():
+        db = await Database(tmp_path / "cap.sqlite").connect()
+        await seed_briefing_data(db, vessels=60)                       # rows stamped at the wall clock
+        b = await briefing_fallback.build(db, "USO")
+        assert b["ready"] and b["sources"]["positions"]["data"]["live_vessels"] == 60
+        assert b["sources"]["region_stats"]["data"]["regions"] == 1
+        set_clock_offset(-timedelta(hours=3))                          # the clock jumps back: those rows are the future
+        try:
+            b = await briefing_fallback.build(db, "USO")
+            assert b["ready"] is False
+            assert b["sources"]["positions"]["status"] == "missing"
+            assert b["sources"]["positions"]["data"] == {"live_vessels": 0, "newest_ts": None}
+            assert b["sources"]["region_stats"]["status"] == "missing"
+            assert b["sources"]["region_stats"]["data"]["regions"] == 0
+            assert b["sources"]["price"]["status"] == "missing" and b["sources"]["signal"]["status"] == "missing"
+            assert any("AIS positions missing" in x for x in b["blockers"])
+            assert any("only 0 live vessels" in x for x in b["blockers"])
+            assert any("region stats missing" in x for x in b["blockers"])
+            assert b["simulated"] is True                               # a shifted clock marks the briefing simulated
+        finally:
+            set_clock_offset(None)
+        b = await briefing_fallback.build(db, "USO")                   # clock back on the wall: everything visible again
+        assert b["ready"] and b["sources"]["positions"]["data"]["live_vessels"] == 60
         await db.close()
     asyncio.run(go())
 
