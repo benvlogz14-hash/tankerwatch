@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>TankerWatch — map/charts lib test bench</title>
+<link rel="stylesheet" href="/vendor/leaflet-1.9.4/dist/leaflet.css">
+<style>
+  html,body{margin:0;background:#C0C0C0;font:13px Tahoma,Verdana,sans-serif;color:#000}
+  .bevel-out{border:2px solid;border-color:#fff #808080 #808080 #fff}
+  .bevel-in{border:2px solid;border-color:#808080 #fff #fff #808080}
+  .title{background:linear-gradient(90deg,#000080,#1084D0);color:#fff;font-weight:bold;padding:3px 6px;font-size:13px}
+  #map{height:330px;background:#008080}
+  .tw-map .leaflet-bar{border-radius:0;box-shadow:none}
+  .tw-map .leaflet-bar a{border-radius:0;background:#C0C0C0;color:#000;border:2px solid;border-color:#fff #808080 #808080 #fff;width:20px;height:20px;line-height:20px;font:bold 14px "Courier New",monospace}
+  .tw-map .leaflet-bar a + a{margin-top:2px}
+  .row{display:flex;gap:6px;padding:6px}
+  .cell{flex:1;background:#fff;height:170px}
+  .cell.sm{flex:0 0 160px}
+  .bar{padding:4px 6px;display:flex;gap:10px;align-items:center;font-size:12px}
+  .led{display:inline-block;width:8px;height:8px;background:#008000;border:1px solid #000;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="title">TANKER.WATCH / DEV — map.js + charts.js (3,000 synthetic vessels, 250 aircraft)</div>
+<div class="bevel-in" style="margin:6px"><div id="map"></div></div>
+<div class="row">
+  <div class="cell bevel-in" id="c-line"></div>
+  <div class="cell bevel-in" id="c-candles"></div>
+  <div class="cell sm bevel-in" id="c-gauge"></div>
+  <div class="cell sm bevel-in" id="c-bars"></div>
+  <div class="cell sm bevel-in" id="c-spark" style="height:60px"></div>
+  <div class="cell sm bevel-in" id="c-empty" style="height:60px"></div>
+</div>
+<div class="bar bevel-in" id="status"><span><span class="led"></span><span id="st">loading…</span></span></div>
+
+<script src="/vendor/leaflet-1.9.4/dist/leaflet.js"></script>
+<script src="/vendor/topojson-client-3.1.0/dist/topojson-client.min.js"></script>
+<script src="/map.js"></script>
+<script src="/charts.js"></script>
+<script>
+(function(){
+  // deterministic PRNG so screenshots are reproducible
+  var seed = 7; function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  var lanes = [ // [lat, lon, spread] rough shipping hot spots
+    [26,52,4],[20,60,6],[12,45,4],[0,70,10],[-30,35,6],[10,-15,8],[28,-90,4],[20,-70,8],[36,15,6],[58,2,4],
+    [1,104,3],[22,118,6],[33,128,4],[35,140,3],[-10,-35,8],[45,-30,10],[5,-25,10],[-20,110,8],[40,-125,4],[55,-150,6]
+  ];
+  var states = ['laden','ballast','partial','unknown'], classes = ['VLCC','SUEZMAX','AFRAMAX','PANAMAX','MR','LR2'];
+  var vessels = [];
+  for (var i = 0; i < 3000; i++) {
+    var ln = lanes[Math.floor(rnd()*lanes.length)];
+    var lat = ln[0] + (rnd()-0.5)*2*ln[2], lon = ln[1] + (rnd()-0.5)*2*ln[2]*1.6;
+    var st = states[rnd() < 0.45 ? 0 : rnd() < 0.6 ? 1 : rnd() < 0.6 ? 2 : 3];
+    var lf = st==='laden' ? 0.85+rnd()*0.15 : st==='ballast' ? rnd()*0.1 : st==='partial' ? 0.3+rnd()*0.4 : 0;
+    vessels.push({mmsi: 200000000+i, name: 'TANKER '+i, lat: lat, lon: lon, sog_kn: rnd()<0.15?0:8+rnd()*7, cog_deg: rnd()*360,
+      state: st, vessel_class: classes[Math.floor(rnd()*classes.length)], cargo_bbl: lf*2.0e6*(0.3+rnd()), laden_fraction: lf, confidence: 0.4+rnd()*0.6});
+  }
+  var aircraft = [];
+  for (i = 0; i < 250; i++) aircraft.push({icao24: 'a'+i.toString(16), callsign: 'TW'+i, lat: (rnd()-0.5)*120, lon: (rnd()-0.5)*340, heading_deg: rnd()*360, velocity_ms: 200+rnd()*50, alt_m: 9000+rnd()*3000, on_ground: false});
+
+  var map = TWMap.init('map', {zoom: 2, onSelect: function(m){ window.__selected = m; }});
+  TWMap.setVessels(vessels);
+  TWMap.setAircraft(aircraft);
+  var trk = []; for (i = 0; i < 40; i++) trk.push({lat: vessels[0].lat - i*0.4, lon: vessels[0].lon - i*0.7, ts: Date.now()-i*36e5});
+  TWMap.setTrack(vessels[0].mmsi, trk);
+
+  // charts
+  var now = Date.now(), pts1 = [], pts2 = [], bars = [], p = 72, sig = [];
+  for (i = 0; i < 240; i++) {
+    var t = now - (240-i)*36e5;
+    p += (rnd()-0.5)*1.2; pts1.push([t, p]); pts2.push([t, p*0.97 + Math.sin(i/9)*1.5]);
+    if (i % 24 === 0) sig.push({ts: t, direction: rnd()<0.5?'long':'short'});
+  }
+  var cp = 72;
+  for (i = 0; i < 90; i++) { var o = cp, c = cp + (rnd()-0.5)*2.5; cp = c; bars.push({ts: now-(90-i)*864e5, open:o, high:Math.max(o,c)+rnd(), low:Math.min(o,c)-rnd(), close:c, volume: 1e5+rnd()*4e5}); }
+  TWCharts.line('c-line', [{name:'WTI CL=F', color:'#000080', points: pts1},{name:'BRENT BZ=F', color:'#C00000', points: pts2}], {yLabel:'USD/bbl', xTime:true, interactive:true, signal: sig});
+  TWCharts.candles('c-candles', bars, {yLabel:'CL=F daily', interactive:true});
+  TWCharts.gauge('c-gauge', -0.42, 'SIGNAL');
+  TWCharts.bars('c-bars', [{label:'supply',value:-1.3},{label:'storage',value:0.8},{label:'loadings',value:-0.4},{label:'jet',value:0.3,color:'#800080'},{label:'momentum',value:1.1,color:'#008000'}]);
+  TWCharts.spark('c-spark', pts1.slice(-60).map(function(q){return q[1];}));
+  TWCharts.line('c-empty', [], {});
+  document.getElementById('st').textContent = 'vessels=' + TWMap.count() + ' aircraft=' + aircraft.length + ' zoom=' + map.getZoom();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

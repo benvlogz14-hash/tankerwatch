@@ -58,6 +58,32 @@ def _deep_merge(base: dict, override: dict) -> dict:
     return out
 
 
+def _coerce(v: str) -> Any:
+    """Env overrides arrive as strings; give them the type a YAML value would have."""
+    s = v.strip()
+    low = s.lower()
+    if low in ("true", "yes", "on"):
+        return True
+    if low in ("false", "no", "off"):
+        return False
+    if low in ("", "null", "none", "~"):
+        return ""
+    try:
+        return int(s)
+    except ValueError:
+        pass
+    try:
+        return float(s)
+    except ValueError:
+        pass
+    if s.startswith("[") or s.startswith("{"):
+        try:
+            return yaml.safe_load(s)
+        except Exception:  # noqa: BLE001
+            return s
+    return s
+
+
 def _apply_env(cfg: dict) -> dict:
     for k, v in os.environ.items():
         if not k.startswith("TW_"):
@@ -66,7 +92,7 @@ def _apply_env(cfg: dict) -> dict:
         node = cfg
         for p in path[:-1]:
             node = node.setdefault(p, {})
-        node[path[-1]] = v
+        node[path[-1]] = _coerce(v)
     return cfg
 
 
