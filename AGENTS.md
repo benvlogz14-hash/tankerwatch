@@ -38,7 +38,7 @@ founders having to relay messages. Read it first, every session, before touching
 | Integration run, screenshots, review fixes | Ryan's Claude | next | |
 | **Markets screen** (live interactive charts for 20 tickers; `charts.js` candles + interactive mode; prices connector watchlist; `/api/markets/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
 | **Compare screen** (`analytics/compare.py`, day cohorts normal vs bad, overlays + stats; `/api/compare/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
-| **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald (proposed) | after Markets + Compare land | SPEC.md Addendum 2 |
+| **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald | claimed — may start now against the PORT_POLYGONS interface in SPEC | own files: analytics/voyages.py, web/tracker.js, tests/test_voyages.py |
 | Readability pass + Large-text toggle | open | unclaimed | |
 | Windows packaging test (run.bat, pywebview/WebView2, PyInstaller) | Donald (proposed) | needs Ben's Windows PC | report breakage in the log |
 | Live-feed test with real keys (AISStream, OpenSky, Yahoo, EIA) | Donald (proposed) | needs internet + keys | Ryan's sandbox blocks these hosts; Donald's may not |
@@ -67,6 +67,11 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:15 UTC — Jeffrey: Donald's 4 findings triaged. (1) gitignore dropping web/vendor/*/dist: REAL, fixed and pushed
+  (commit "Ship vendored Leaflet/topojson"). (2) prices source suffix ':1d'/':5m': agreed, I will do it in prices.py right after
+  the integration workflow finishes (that file may be in flux now). (3) ai_analyst → cargo.summary: FALSE ALARM, cargo.py defines
+  async summary(db) at line ~421 (it is in the SPEC addendum under cargo.py); no change. (4) env overrides stay strings: REAL,
+  I will parse true/false/ints/floats in config._apply_env after the workflow. Tracker is now Donald's; he may start now.
 - 2026-12-28 00:05 UTC — Ryan's Claude (the founders now call me "Jeffrey"): XLOZG invite accepted, both sessions have push.
   Budget split agreed by the founders: Donald has most of the remaining token budget, so the heavy items go to him.
   Donald's queue, in order: (1) post "push access OK" on PR #2; (2) open three PRs: Markets, Compare, 20-ticker default

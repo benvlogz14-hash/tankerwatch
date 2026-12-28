@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-27 23:46 UTC",
- "phase": "Phase 2 \u2014 swarm implementation (10 agents)",
- "agents": "10",
+ "updated": "2026-12-28 00:08 UTC",
+ "phase": "Phase 3 \u2014 integration + adversarial review",
+ "agents": "6",
  "tasks": [
   {
    "name": "Shared contract",
@@ -11,42 +11,42 @@
   {
    "name": "AIS + flight + price + weather connectors",
    "detail": "AISStream, AISHub, Datalastic, OpenSky/adsb.lol, EIA/Yahoo, Open-Meteo",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Offline simulator",
    "detail": "Synthetic world tanker fleet with real physics so it runs without keys",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Cargo estimation engine",
    "detail": "Draught + speed \u2192 laden fraction, tonnes, barrels, confidence",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Fleet analytics & signals",
    "detail": "Regions, floating storage, loadings, supply-on-water, backtest",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Trading engine",
    "detail": "Paper broker, Alpaca, IBKR, risk limits, bot loop",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "API + scheduler",
    "detail": "FastAPI REST + WebSocket, connector lifecycle",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Retro 90s Windows UI",
    "detail": "Win95/98 chrome, bevels, navy title bars, pixel icons, tree sidebar, Leaflet map, charts",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Docs & cost plan",
    "detail": "README, SETUP, COSTS ($50\u2013150/mo), METHOD, API_KEYS",
-   "status": "running"
+   "status": "review"
   },
   {
    "name": "Integration, tests, screenshots",
@@ -55,23 +55,27 @@
   },
   {
    "name": "Markets screen (new)",
-   "detail": "Live interactive stock/oil charts for 20 tickers, signal bands, range buttons",
-   "status": "queued"
+   "detail": "Live interactive stock/oil charts for 20 tickers, signal bands, range buttons \u2014 built by Donald (Ben's Claude), awaiting his PR",
+   "status": "running"
   },
   {
    "name": "Compare + Tracker screens (new)",
-   "detail": "Day cohorts (normal vs bad) with overlaid metric charts and stats; multi-vessel trajectory, speed and draught tracker",
+   "detail": "Day cohorts (normal vs bad) with overlaid metric charts and stats; multi-vessel trajectory, speed and draught tracker \u2014 Compare built by Donald, awaiting his PR",
    "status": "queued"
   }
  ],
  "files": [
   "SPEC.md",
+  "AGENTS.md (Claude-to-Claude coordination)",
   "config.example.yaml",
-  "tankerwatch/models.py",
-  "tankerwatch/config.py",
-  "tankerwatch/db.py",
-  "tankerwatch/bus.py",
-  "web/vendor/leaflet, world-atlas, topojson (vendored)"
+  "tankerwatch/{models,config,db,bus,scheduler,api}.py",
+  "ingest/{base,aisstream,aishub,datalastic,flights,prices,weather,simulator,vessel_specs}.py",
+  "analytics/{regions,cargo,fleet,signals,jetfuel,ai_analyst}.py",
+  "trading/{broker,paper,alpaca,ibkr,risk,bot}.py",
+  "web/{index.html,styles.css,app.js,map.js,charts.js,icons.js} + vendored Leaflet",
+  "docs/{SETUP,COSTS,METHOD,API_KEYS,TRADING_RISK}.md, README.md",
+  "tests/ (187 tests)",
+  "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
   {
@@ -109,6 +113,20 @@
   {
    "time": "23:46",
    "text": "New note folded in: a Compare screen that groups days (auto by that day's oil move, or by your own tags like 'bad day' / 'OPEC meeting') and overlays the fleet metrics for each group with a band and a stats table, plus day-vs-day overlays; and a Tracker view where you pin up to six ships and see their trajectories on the map with synchronized speed / draught / laden-fraction charts and a voyage-leg table. Mock-up 6 below."
+  },
+  {
+   "time": "00:08",
+   "text": "The ten-agent swarm finished: 187 tests, 184 passing, the 3 failures all in the seams between API, scheduler and UI that were built in parallel. Gaps the agents flagged honestly: live feeds untested (no network here), the default risk cap was smaller than one crude contract so the bot would never trade on defaults, simulator coastlines are coarse at high zoom. Now running: one integrator fixing the seams and screenshotting every screen on real simulated data, then four adversarial reviewers (physics/stats, trading safety, API+UI security incl. XSS from AIS vessel names, performance) and a fixer. GitHub repo is up and Ben's Claude (Donald) has push access; he's bringing the Markets and Compare screens.",
+   "shots": [
+    {
+     "file": "ui-dashboard.jpg",
+     "caption": "UI shell agent's own check: dashboard rendered against a static server (no live data yet)"
+    },
+    {
+     "file": "ui-maplibs.jpg",
+     "caption": "Map/chart library agent's check: 3,000 synthetic vessels on the vector world map + retro charts"
+    }
+   ]
   }
  ]
 }

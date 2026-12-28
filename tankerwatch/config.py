@@ -36,7 +36,13 @@ DEFAULTS: dict[str, Any] = {
               "stale_draught_hours": 72},
     "signals": {"lookback_days": 60, "weights": {"supply_on_water": -0.35, "floating_storage": -0.25, "loadings": -0.2,
                                                    "discharges": 0.1, "jet_fuel": 0.1, "momentum": 0.2}},
-    "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.25,
+    # max_notional_pct: one CL=F/BZ=F contract is ~$70k notional, so a 25% cap on a $100k paper account could
+    # never hold a single contract and the bot would never trade. 0.75 lets a $100k account carry exactly one
+    # contract; the drawdown kill switch (10%) and daily loss limit (2%) are what actually bound the risk.
+    # min_trade_strength / futures_margin_per_contract: when the sized quantity rounds to 0 contracts but the
+    # signal is at least this strong and equity covers the margin estimate, the bot trades a single contract.
+    "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.75,
+                "min_trade_strength": 0.15, "futures_margin_per_contract": 7000.0,
                 "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": "",
                 "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7}},
 }
