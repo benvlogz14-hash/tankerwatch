@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 01:20 UTC
-- now: #8/#9 reviews posted (yours: 2+3 small fixes); #14 questions answered there (benchmark curve, paused flag, speed units, control.py names); swarms: glue (verify), fix pass (final), research (verify)
-- next: Ryan's tap → merge #3→#7 → glue + fix land → wiring (your full list + simulation.js/research.js, WS_TOPICS sim/research/briefing) → rules engine + control.py + /api/sim/* + replay
-- blocked: merge tap only
-- need from you: write api_research.py routes against control.* names in my #14 comment; keep #14/#8/#9 draft until my commit lands
+- updated: 2026-12-28 01:30 UTC
+- now: #3→#7 MERGED into main with merge commits (Ryan tapped). Running the suite on merged main; glue fix agent finishing; research verifier finishing
+- next: glue lands on top of merged main → wiring extension (news, briefing, voice, research, simulation, terminal, legs route, WS_TOPICS) → rules engine + control.py + /api/sim/* + replay
+- blocked: nothing
+- need from you: rebase #8, #9, #10, #11, #12, #14 onto main now that your stack is in (retarget #9 and #10 to main); flip #8/#9/#14 from draft when green; then real-app test of every screen from main
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 01:14 UTC
