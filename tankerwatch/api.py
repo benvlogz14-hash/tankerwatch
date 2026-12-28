@@ -34,7 +34,7 @@ from . import __version__
 from .bus import bus
 from .config import ROOT, redact_secrets, settings
 from .db import Database, get_db
-from .models import Order, clock_offset, realnow, utcnow
+from .models import Order, clock_offset, read_cap, realnow, utcnow
 from .scheduler import Scheduler
 
 log = logging.getLogger("tankerwatch.api")
@@ -189,6 +189,26 @@ class OrderRequest(BaseModel):
     broker: Optional[str] = Field(default=None, max_length=16)
 
 
+def hidden_during_replay() -> bool:
+    """True while the read cap is earlier than the real clock (a replay is active, or the simulated clock is
+    offset back). Then the ``vessels`` statics' *latest* fields (destination, ETA) are today's values, not the
+    clock's, and are hidden (Donald's finding 7)."""
+    return clock_offset() < -timedelta(seconds=1)
+
+
+def active_replay_id() -> Optional[str]:
+    """``replay.current_id()`` or ``None``; never raises (the replay router is optional)."""
+    try:
+        from .replay import current_id
+        return current_id()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+#: Vessel 'latest' fields that come from the statics row (today's values) and are hidden during a replay.
+VESSEL_LATEST_FIELDS: tuple[str, ...] = ("destination", "eta")
+
+
 def paper_only(req: "OrderRequest") -> bool:
     """The paper-only rule: dashboard orders and every non-bot account always trade on paper."""
     return (req.origin or "").strip().lower() == "dashboard" or req.account.strip().lower() != "bot" \
@@ -297,6 +317,7 @@ def create_app() -> FastAPI:
         positions = await db.latest_positions(max_age_hours=max_age_hours)
         statics = {v.mmsi: v for v in await db.list_vessels(limit=20000)}
         cargo = await db.latest_cargo()
+        hidden = hidden_during_replay()        # finding 7: destination / ETA are today's values, not the clock's
         rows = []
         for p in positions:
             v = statics.get(p.mmsi)
@@ -311,8 +332,8 @@ def create_app() -> FastAPI:
                 "length_m": v.length_m if v else None,
                 "beam_m": v.beam_m if v else None,
                 "design_draught_m": v.design_draught_m if v else None,
-                "destination": v.destination if v else None,
-                "eta": v.eta if v else None,
+                "destination": v.destination if v and not hidden else None,
+                "eta": v.eta if v and not hidden else None,
                 "ts": p.ts.isoformat(), "lat": p.lat, "lon": p.lon, "sog_kn": p.sog_kn, "cog_deg": p.cog_deg,
                 "heading_deg": p.heading_deg, "nav_status": p.nav_status, "draught_m": p.draught_m, "source": p.source,
                 "state": c.state if c else "unknown",
@@ -321,6 +342,7 @@ def create_app() -> FastAPI:
                 "cargo_bbl": c.cargo_bbl if c else None,
                 "confidence": c.confidence if c else None,
                 "method": c.method if c else None,
+                "hidden_during_replay": hidden,
             })
         return rows
 
@@ -348,7 +370,9 @@ def create_app() -> FastAPI:
     async def api_vessel(request: Request, mmsi: int) -> Any:
         db = db_of(request)
         static = await db.get_vessel(mmsi)
-        cur = await db.conn.execute("SELECT * FROM positions WHERE mmsi=? ORDER BY id DESC LIMIT 1", (mmsi,))
+        # the newest position at or before the clock (never one from after a replay's clock)
+        cur = await db.conn.execute("SELECT * FROM positions WHERE mmsi=? AND ts<=? ORDER BY ts DESC, id DESC LIMIT 1",
+                                    (mmsi, read_cap().isoformat()))
         r = await cur.fetchone()
         pos = db._row_pos(r) if r else None
         cargo = (await db.latest_cargo()).get(mmsi)
@@ -358,7 +382,16 @@ def create_app() -> FastAPI:
         if pos is not None:
             with contextlib.suppress(Exception):
                 region = lazy("analytics.regions").region_of(pos.lat, pos.lon)
-        return {"mmsi": mmsi, "static": dump(static), "position": dump(pos), "cargo": dump(cargo), "region": region}
+        hidden = hidden_during_replay()
+        static_out = dump(static)
+        if hidden and isinstance(static_out, dict):
+            # finding 7: destination / ETA on the statics row are today's values; a trader at the replay clock
+            # must not see them
+            for k in VESSEL_LATEST_FIELDS:
+                if k in static_out:
+                    static_out[k] = None
+        return {"mmsi": mmsi, "static": static_out, "position": dump(pos), "cargo": dump(cargo), "region": region,
+                "hidden_during_replay": hidden}
 
     @app.get("/api/vessels/{mmsi}/track")
     async def api_vessel_track(request: Request, mmsi: int,
@@ -540,7 +573,7 @@ def create_app() -> FastAPI:
             close = getattr(price, "close", None)
             if close is not None:
                 with contextlib.suppress(Exception):
-                    await pb.mark(str(price.symbol), float(close))
+                    await pb.mark(str(price.symbol), float(close), ts=getattr(price, "ts", None))
 
         state.paper_feed_target = pb
         state.paper_unsub = bus.subscribe("price", _on_price)
@@ -603,10 +636,12 @@ def create_app() -> FastAPI:
             if account.lower() == "bot":
                 out = dump(await bot.portfolio())
                 out["zero_halted"] = bool(getattr(bot, "zero_halted", False))
+                out["replay_id"] = active_replay_id()       # finding 3: the replay book while a replay runs
                 return out
             pb = await paper_broker_of(request)
             out = dump(await pb.portfolio(account.lower()))
             out["zero_halted"] = bool(getattr(pb, "zero_halted", False))
+            out["replay_id"] = active_replay_id()
             return out
         except Exception as e:  # noqa: BLE001
             return unavailable("portfolio", e)
@@ -657,7 +692,9 @@ def create_app() -> FastAPI:
             return unavailable("accounts", e)
         bot = bot_or_none(request)
         shadow = _is_paper_shadow(request, pb)
+        rid = active_replay_id()
         for row in rows:
+            row.setdefault("replay_id", rid)            # finding 3: the active book (replay's while one runs)
             row["is_bot"] = row["account"] == "bot" and not shadow
             if row["account"] == "bot" and shadow:
                 # trading.broker is a live venue: this paper 'bot' book is not the live bot's book. Dashboard
@@ -754,6 +791,22 @@ def create_app() -> FastAPI:
                       qty=req.qty, type=req.type, limit_price=req.limit_price,  # type: ignore[arg-type]
                       broker="paper" if force_paper else configured, account=account,
                       note=f"manual order via {origin} ({account})")
+        # R5 binds EVERY account (Donald's finding 5): the founders' rule is "read all the data before any trade".
+        # The bot's own path (bot.submit) builds the same briefing itself and stores it; every other book gets it here.
+        via_bot = hasattr(bot, "submit") and (not force_paper or account == "bot")
+        if not via_bot:
+            try:
+                briefing = await lazy("trading.bot").build_briefing(db_of(request), symbol)
+            except ImportError as e:
+                return unavailable("briefing", e)
+            if not briefing.get("ready"):
+                blockers = [str(b) for b in (briefing.get("blockers") or [])] or ["briefing reported not ready"]
+                with contextlib.suppress(Exception):
+                    await bus.publish("briefing", {"ready": False, "blockers": blockers, "symbol": symbol,
+                                                   "account": account, "implementation": briefing.get("implementation"),
+                                                   "ts": briefing.get("ts"), "summary": briefing.get("summary", "")})
+                raise HTTPException(422, "briefing not ready (R5): " + "; ".join(blockers))
+            order.briefing_json = json.dumps(briefing, default=str)
         try:
             trading_mod = lazy("trading.broker")
             rejected_t = getattr(trading_mod, "OrderRejected", ())

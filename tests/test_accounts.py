@@ -216,13 +216,19 @@ def client():
     bot_mod._bot = None
 
 
-def test_dashboard_orders_are_paper_only_even_with_live_broker(client):
+def test_dashboard_orders_are_paper_only_even_with_live_broker(client, monkeypatch):
     assert settings.get("trading.broker") == "alpaca"
     db = client.app.state.db
     client.portal.call(db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
     # futures are refused for every account before anything else (R1)
     r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "origin": "dashboard"})
     assert r.status_code == 422 and r.json()["detail"] == "futures are not tradable (R1: never borrow)"
+    # R5 binds the dashboard too (finding 5): no briefing, no trade, whatever the account
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard"})
+    assert r.status_code == 422 and r.json()["detail"].startswith("briefing not ready (R5): "), r.text
+    async def _ready(db_, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "test", "symbol": symbol}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard"})
     assert r.status_code == 200, r.text
     o = r.json()
@@ -266,7 +272,8 @@ def test_accounts_listing(client):
     rows = {x["account"]: x for x in r.json()}
     assert {"bot", "jeffrey", "donald"} <= set(rows)
     for x in rows.values():
-        assert {"account", "equity", "cash", "day_pnl", "positions_count"} <= set(x)
+        assert {"account", "equity", "cash", "day_pnl", "positions_count", "replay_id"} <= set(x)
+        assert x["replay_id"] is None                                     # no replay: the practice books
     # trading.broker is alpaca here: the standalone paper book's 'bot' row is a shadow, not the live bot
     assert rows["bot"]["is_bot"] is False and rows["bot"]["paper_shadow"] is True and "alpaca" in rows["bot"]["note"]
     assert "bot_running" not in rows["bot"] and rows["bot"]["positions_count"] == 0

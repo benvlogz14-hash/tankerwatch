@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 # --- environment must be set before tankerwatch.config is imported -------------------------------
@@ -163,12 +164,19 @@ def test_manual_order_validation(client):
     assert r.status_code == 422 and "R1" in r.text                           # futures are never tradable
 
 
-def test_paper_desk_order_and_accounts(client):
-    """Paper Desk card: origin 'dashboard' + a named account always lands on the paper broker."""
+def test_paper_desk_order_and_accounts(client, monkeypatch):
+    """Paper Desk card: origin 'dashboard' + a named account always lands on the paper broker, after the briefing
+    (R5 binds every account, finding 5)."""
     client.portal.call(client.app.state.db.add_prices,
                        [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
-    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard",
-                                                "account": "donald", "broker": "paper"})
+    body = {"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard", "account": "donald", "broker": "paper"}
+    r = client.post("/api/trading/order", json=body)
+    assert r.status_code == 422 and r.json()["detail"].startswith("briefing not ready (R5): "), r.text
+    from tankerwatch.trading import bot as bot_mod
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "t", "symbol": symbol}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
+    r = client.post("/api/trading/order", json=body)
     assert r.status_code in (200, 503), r.text
     if r.status_code == 200:
         o = r.json()
@@ -192,6 +200,56 @@ def test_paper_desk_order_and_accounts(client):
     assert pf.status_code in (200, 503)
     if pf.status_code == 200:
         assert pf.json()["account"] == "jeffrey" and pf.json()["cash"] == 100_000
+
+
+def test_vessel_latest_fields_hidden_while_the_clock_is_back(client):
+    """Finding 7: destination / ETA come from today's statics row; while the read cap is earlier than the real clock
+    (a replay, or the clock offset back) they are null and the payload says ``hidden_during_replay``. The detail's
+    position is the newest one at or before the clock, never a later one."""
+    from tankerwatch.models import VesselStatic, set_clock_offset
+    db = client.app.state.db
+    now = utcnow()
+    client.portal.call(db.upsert_vessel, VesselStatic(mmsi=777000001, name="HIDDEN TEST", destination="ROTTERDAM",
+                                                      eta="12-31 06:00", ship_type=84, updated_at=now))
+    client.portal.call(db.add_positions, [
+        Position(mmsi=777000001, ts=now - timedelta(days=10), lat=25.0, lon=55.0, sog_kn=11.0, draught_m=18.0, source="t"),
+        Position(mmsi=777000001, ts=now - timedelta(hours=1), lat=35.0, lon=15.0, sog_kn=12.0, draught_m=20.0, source="t")])
+    try:
+        row = [r for r in client.get("/api/vessels").json() if r["mmsi"] == 777000001][0]
+        assert row["destination"] == "ROTTERDAM" and row["eta"] == "12-31 06:00" and row["hidden_during_replay"] is False
+        det = client.get("/api/vessels/777000001").json()
+        assert det["static"]["destination"] == "ROTTERDAM" and det["hidden_during_replay"] is False
+        assert det["position"]["lat"] == 35.0
+        # the clock goes back ten days (what a replay does)
+        set_clock_offset(-timedelta(days=10) + timedelta(minutes=5))
+        row = [r for r in client.get("/api/vessels?max_age_hours=48").json() if r["mmsi"] == 777000001][0]
+        assert row["destination"] is None and row["eta"] is None and row["hidden_during_replay"] is True
+        assert row["lat"] == 25.0                                       # the position at the clock, not today's
+        det = client.get("/api/vessels/777000001").json()
+        assert det["hidden_during_replay"] is True and det["static"]["destination"] is None and det["static"]["eta"] is None
+        assert det["static"]["name"] == "HIDDEN TEST"                   # reference data stays
+        assert det["position"]["lat"] == 25.0                           # never the position from after the clock
+    finally:
+        set_clock_offset(None)
+
+
+def test_equity_reads_are_capped_at_the_clock(client):
+    """Finding 8: /api/trading/equity never returns a row from after the (replay) clock, and only the active book's
+    rows (practice while no replay runs)."""
+    from tankerwatch.models import set_clock_offset
+    db = client.app.state.db
+    now = utcnow()
+    client.portal.call(db.add_equity, now - timedelta(days=20), 100_500.0, 100_500.0, "capped")
+    client.portal.call(db.add_equity, now - timedelta(hours=1), 101_000.0, 101_000.0, "capped")
+    client.portal.call(db.add_equity, now - timedelta(days=20, hours=-1), 90_000.0, 90_000.0, "capped", "rp-old")
+    try:
+        rows = client.get("/api/trading/equity?account=capped").json()
+        assert [r["equity"] for r in rows] == [100_500.0, 101_000.0] and all(r["replay_id"] is None for r in rows)
+        set_clock_offset(-timedelta(days=10))
+        rows = client.get("/api/trading/equity?account=capped").json()
+        assert [r["equity"] for r in rows] == [100_500.0]                # the row from the real present is gone
+    finally:
+        set_clock_offset(None)
 
 
 def test_static_index_and_vendor(client):

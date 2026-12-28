@@ -28,6 +28,9 @@ Flow
 * ``submit()`` is the manual path used by the UI for the bot's own book; it goes through the same gates.
 * The bot trades the paper account ``'bot'`` only (``TradingBot.ACCOUNT``); the founders' named practice
   accounts are reached directly through the paper broker (see ``api.py``), which applies R1-R4 itself.
+* During a replay the paper broker answers for the ``bot`` account's *replay* book (fresh at ``starting_cash``,
+  finding 3), so the R3 trim and the R4 checks operate on the active book; a replay book at zero halts the
+  replay (``paper.PaperBroker.halt_replay``), never the practice account.
 * Working (accepted but unfilled) orders are tracked per symbol and counted in the exposure the signal is
   diffed against; their status is refreshed from the broker before every decision.
 * A broker that cannot be read returns a ``Portfolio(stale=True)``; the risk manager never sees it
@@ -138,6 +141,15 @@ async def build_briefing(db: Database, symbol: str) -> dict[str, Any]:
     return out
 
 
+def _active_replay_id() -> Optional[str]:
+    """``replay.current_id()`` or ``None``; never raises (the replay module is optional)."""
+    try:
+        from ..replay import current_id
+        return current_id()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _parse_ts(raw: Optional[str]) -> Optional[datetime]:
     if not raw:
         return None
@@ -174,18 +186,23 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
     started_iso = started.astimezone(timezone.utc).isoformat()
     starting_cash = float(settings.get("trading.starting_cash", 100_000.0))
     # ---- bot return over the window ------------------------------------------------------------------------
+    # the practice book only (replay_id NULL): a replay's fresh book never counts towards the practice protocol
     cur = await db.conn.execute(
-        "SELECT equity FROM equity_curve WHERE account='bot' AND ts>=? ORDER BY ts ASC LIMIT 1", (started_iso,))
+        "SELECT equity FROM equity_curve WHERE account='bot' AND replay_id IS NULL AND ts>=? ORDER BY ts ASC LIMIT 1",
+        (started_iso,))
     row = await cur.fetchone()
     base = float(row[0]) if row and row[0] else starting_cash
     latest: Optional[float] = None
-    if bot is not None and getattr(bot, "_connected", False):
+    if bot is not None and getattr(bot, "_connected", False) and _active_replay_id() is None:
+        # during a replay the broker answers for the replay book; the practice equity then comes from the ledger
         try:
             latest = float(await bot._equity())
         except Exception as e:  # noqa: BLE001
             log.debug("practice: live equity unavailable: %s", e)
     if latest is None:
-        cur = await db.conn.execute("SELECT equity FROM equity_curve WHERE account='bot' ORDER BY ts DESC LIMIT 1")
+        cur = await db.conn.execute(
+            "SELECT equity FROM equity_curve WHERE account='bot' AND replay_id IS NULL AND ts<=? ORDER BY ts DESC LIMIT 1",
+            (now.astimezone(timezone.utc).isoformat(),))
         row = await cur.fetchone()
         latest = float(row[0]) if row and row[0] else base
     if base > 0:
@@ -835,13 +852,15 @@ class TradingBot:
         now = utcnow()
         limit = self._max_price_age(now)
         ts = self.last_price_ts.get(symbol)
-        if symbol in self.last_prices and ts is not None:
+        if symbol in self.last_prices and ts is not None and ts <= now + timedelta(seconds=1):
             age = now - ts
             if age <= limit:
                 return self.last_prices[symbol]
             await self._log("warn", f"price for {symbol} is {age.total_seconds() / 60:.0f} min old (limit "
                                     f"{limit.total_seconds() / 60:.0f} min): not trading on it (R5)")
             return None
+        # no usable cached price (none yet, or one stamped after the clock: a replay in the past must never trade
+        # on today's quote) -> the last stored price at or before the clock (capped read)
         pp = await self.db.latest_price(symbol)
         if pp is None:
             return None
