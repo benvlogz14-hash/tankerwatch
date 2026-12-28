@@ -5,8 +5,11 @@ The founders' rule is that all ship data and all market data are read before any
 when every required source is ``ok``.
 
 Clocks: rows the simulator wrote (and rows the app stamps itself) are aged against ``utcnow()``, which follows the
-simulated clock. Real prices, EIA data and news carry real times and are aged against ``realnow()``. A row dated
-later than its clock is ignored and never counts as fresh.
+simulated clock. Real prices, EIA data and news carry real times and are aged against ``realnow_capped()``: the wall
+clock, but never past the app clock, so during a replay (SPEC "Replay training mode", docs/REPLAY.md) they are aged
+against the replay clock too. A row dated later than its clock is ignored and never counts as fresh. Every read has
+an upper bound from :meth:`_Reader.upto`; while the app clock is behind real time (a replay) that bound is exactly
+``models.read_cap()``, with no slack, so nothing after the replay clock reaches the briefing.
 
 Prices: only hours when the market was open count against the limit. ``limit_s`` is ``PRICE_OPEN_LIMIT_S`` plus
 the closed time since the quote, so Friday's last quote is fine all weekend and goes stale half an hour after the
@@ -27,7 +30,7 @@ from dateutil.easter import easter
 
 from ..config import settings
 from ..db import Database, _dt, _iso
-from ..models import clock_offset, realnow, utcnow
+from ..models import clock_offset, read_cap, realnow, realnow_capped, utcnow
 from .signals import FEATURE_LABELS, FEATURES, GLOBAL_REGION, SIGNAL_NAME
 
 log = logging.getLogger("tankerwatch.briefing")
@@ -133,8 +136,10 @@ class _Reader:
         self.db, self.symbol = db, symbol
         mode = settings.data_mode.lower()
         self.mode = mode if mode in ("live", "hybrid") else "simulation"   # same fallback as the scheduler
-        self.now, self.real = utcnow(), realnow()
+        self.now, self.real = utcnow(), realnow_capped()     # real-time sources never see past the (replay) clock
         self.sim_clock = self.mode == "simulation" or bool(clock_offset())
+        # A clock behind real time is a replay: reads stop exactly at read_cap() (db.py does the same), without slack.
+        self.cap: Optional[datetime] = read_cap() if clock_offset() < timedelta(0) else None
         self.simulated = self.sim_clock        # also set when any reading below turns out to be simulated
         # In live mode rows left behind by an earlier simulation are not data.
         self.src = " AND COALESCE(source,'') NOT LIKE 'simulator%'" if self.mode == "live" else ""
@@ -154,7 +159,9 @@ class _Reader:
         return max(LIMITS_S.get(key, 0.0), sim_s, real_s * speed * 60)
 
     def upto(self, now: Optional[datetime] = None) -> str:
-        return _iso((now or self.now) + FUTURE_SLACK)
+        """Upper bound of every read: the clock plus a little feed slack, never past the replay clock."""
+        t = (now or self.now) + FUTURE_SLACK
+        return _iso(t if self.cap is None or t <= self.cap else self.cap)
 
     # ---- ships ----
     async def positions(self) -> dict[str, Any]:
@@ -190,8 +197,8 @@ class _Reader:
                 "data": {"ships": len(rows), **n, "cargo_bbl": round(bbl), "avg_confidence": round(conf, 3)}}
 
     async def regions(self) -> dict[str, Any]:
-        if self.mode == "live" and await self.rows("SELECT 1 FROM positions WHERE ts>=? AND source LIKE 'simulator%' LIMIT 1",
-                                                   _iso(self.now - SHIP_WINDOW)):
+        if self.mode == "live" and await self.rows("SELECT 1 FROM positions WHERE ts>=? AND ts<=? AND source LIKE 'simulator%' LIMIT 1",
+                                                   _iso(self.now - SHIP_WINDOW), self.upto()):
             raise Missing("The fleet totals still include simulated ships from an earlier simulation. Use a fresh data folder "
                           "for live mode.")
         g = await self._global(self.now)
@@ -267,8 +274,8 @@ class _Reader:
 
     async def signal(self) -> dict[str, Any]:
         lookback = timedelta(days=float(settings.get("signals.lookback_days", 60) or 60))
-        if self.mode == "live" and await self.rows("SELECT 1 FROM prices WHERE symbol='CL=F' AND ts>=? AND source LIKE 'simulator%' LIMIT 1",
-                                                   _iso(self.now - lookback)):
+        if self.mode == "live" and await self.rows("SELECT 1 FROM prices WHERE symbol='CL=F' AND ts>=? AND ts<=? AND source LIKE 'simulator%' LIMIT 1",
+                                                   _iso(self.now - lookback), self.upto()):
             raise Missing("The score is built on simulated prices from an earlier simulation. Use a fresh data folder for live mode.")
         r = await self.rows("SELECT * FROM signals WHERE name=? AND ts<=? ORDER BY ts DESC LIMIT 1", SIGNAL_NAME, self.upto())
         if not r:
@@ -309,6 +316,9 @@ class _Reader:
         checked = _dt(await self.db.get_kv("news:checked"))
         if checked is None:
             raise Missing("The news has not been checked yet.")
+        if self.cap is not None and checked > self.real:
+            checked = self.real        # the connector's wall-clock stamp, shown as of the replay clock (the reader is paused)
+        # Stories up to the capped clock only: upto(self.real) is <= read_cap() during a replay, so nothing later leaks.
         rows = await self.rows("SELECT ts, title, source, url, topics, lean FROM news WHERE ts>=? AND ts<=? ORDER BY ts DESC",
                                _iso(self.real - timedelta(hours=NEWS_HOURS)), self.upto(self.real))
         topics: dict[str, int] = {}

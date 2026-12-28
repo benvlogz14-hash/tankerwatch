@@ -206,8 +206,10 @@ def detect_legs(points: list[Position], cargo: Iterable[CargoEstimate] = (), por
 
 # ---- payload ----
 async def _rows(db: Database, table: str, mmsi: int, since: str, extra: str = "") -> list[aiosqlite.Row]:
-    """Rows since a time and never after the replay clock, unordered. Above MAX_ROWS keep the newest row per time slot, plus the very first."""
-    where, args = f"FROM {table} WHERE mmsi=? AND ts>=? AND ts<=? {extra}", (mmsi, since, _iso(read_cap()))
+    """Rows since a time and never after the (replay) clock (``ts <= read_cap()``, docs/REPLAY.md), unordered.
+    Above MAX_ROWS keep the newest row per time slot, plus the very first row."""
+    where = f"FROM {table} WHERE mmsi=? AND ts>=? AND ts<=? {extra}"
+    args = (mmsi, since, _iso(read_cap()))
     cur = await db.conn.execute(f"SELECT COUNT(*) AS n, MIN(ts) AS a, MAX(ts) AS b {where}", args)
     span = await cur.fetchone()
     if span["n"] <= MAX_ROWS:

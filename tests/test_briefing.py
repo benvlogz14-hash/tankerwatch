@@ -22,6 +22,8 @@ from tankerwatch.db import Database
 from tankerwatch.ingest import news
 from tankerwatch.models import Aircraft, CargoEstimate, Position, PricePoint, RegionStats, Signal
 
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+
 UTC = timezone.utc
 TUESDAY = datetime(2026, 12, 15, 17, tzinfo=UTC)       # noon in New York, markets open
 SUNDAY = datetime(2026, 12, 13, 17, tzinfo=UTC)
@@ -34,6 +36,8 @@ def at(monkeypatch, real, offset=timedelta(0), mode="live"):
     monkeypatch.setattr(briefing, "realnow", lambda: real)
     monkeypatch.setattr(briefing, "utcnow", lambda: real + offset)
     monkeypatch.setattr(briefing, "clock_offset", lambda: offset)
+    monkeypatch.setattr(briefing, "realnow_capped", lambda: min(real, real + offset))
+    monkeypatch.setattr(briefing, "read_cap", lambda: real + offset)
     monkeypatch.setattr(briefing, "MIN_SHIPS", 3)          # fill() makes three
 
 
@@ -196,6 +200,45 @@ def test_hybrid_uses_real_time_for_real_prices(tmp_path, monkeypatch):
     out, s = brief(tmp_path, lambda db: fill(db, TUESDAY + ahead, TUESDAY, quote=TUESDAY - timedelta(minutes=70)))
     assert s["wti_price"]["status"] == "ok" and s["wti_price"]["age_s"] == 600 and s["news"]["status"] == "ok"
     assert out["simulated"] and out["blockers"][0].startswith("USO price: Out of date: 1.2 h old")
+
+
+def test_replay_caps_news_and_real_time_sources(tmp_path, monkeypatch):
+    """A replay 10 days back (the real models clock, offset with set_clock_offset): the briefing sees only news and EIA
+    rows up to the replay clock, ages them against it, and nothing dated after the clock appears anywhere in it."""
+    monkeypatch.setitem(settings.data, "data_mode", "live")
+    monkeypatch.setattr(briefing, "MIN_SHIPS", 3)
+    monkeypatch.setattr(briefing, "NEWS_HOURS", 24 * 3)
+    real = models.realnow()
+    models.set_clock_offset(timedelta(days=-10))
+    try:
+        clock = models.utcnow()
+        assert models.realnow_capped() < real - timedelta(days=9)
+
+        async def seed(db):
+            await fill(db, clock, skip=("news",))                                   # ships, prices and signal as of the replay clock
+            await news.ensure_table(db)
+            for d, t in ((12, "OPEC+ extends oil output cuts"), (5, "Oil tanker seized near Hormuz"), (0, "Brent crude rises today")):
+                await db.conn.execute("INSERT INTO news VALUES (?,?,?,?,?,?)",
+                                      (f"https://e.com/{d}", news._stamp(real - timedelta(days=d)), t, "T", "opec", 1))
+            await db.set_kv("news:checked", news._stamp(real))                    # the connector's wall-clock stamp
+            await db.add_prices([PricePoint(symbol="US_CRUDE_STOCKS_KBBL", ts=real - timedelta(days=d), close=v, source="eia")
+                                 for d, v in ((11, 420000), (3, 425000))])
+        out, s = brief(tmp_path, seed)
+        assert s["news"]["status"] == "ok" and s["news"]["data"]["stories"] == 1
+        assert [h["title"] for h in s["news"]["data"]["headlines"]] == ["OPEC+ extends oil output cuts"]
+        assert s["news"]["age_s"] == 0                                              # "checked" is shown as of the replay clock
+        eia = s["eia"]["data"]["US_CRUDE_STOCKS_KBBL"]
+        assert s["eia"]["status"] == "ok" and eia["value"] == 420000 and eia["previous"] is None
+        assert abs(s["eia"]["age_s"] - 86400) < 5                                   # aged against the replay clock, not the wall clock
+        assert datetime.fromisoformat(out["ts"]) <= clock + timedelta(seconds=1)
+        text = json.dumps(out)
+        assert "Oil tanker seized" not in text and "Brent crude rises" not in text and "425000" not in text
+        for src in out["sources"]:
+            if src["data"] and "quote_ts" in src["data"]:
+                assert datetime.fromisoformat(src["data"]["quote_ts"]) <= clock
+    finally:
+        models.set_clock_offset(None)
+    assert models.clock_offset() == timedelta(0)
 
 
 def test_route(tmp_path, monkeypatch):

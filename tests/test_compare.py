@@ -215,3 +215,37 @@ def test_routes(tmp_path, monkeypatch):
         assert c.get("/api/compare", params={"mode": "days", "dates": f"{day(1)},{day(2)}"}).json()["mode"] == "days"
         assert c.get("/api/compare", params={"metric": "nope"}).status_code == 422
         c.portal.call(dbmod._db.close)
+
+
+def test_replay_clock_hides_the_rest_of_the_day(tmp_path):
+    """docs/REPLAY.md "Leak check": during a replay the clock's own day is cut at the clock, every span, every metric."""
+    from tankerwatch.models import set_clock_offset
+
+    async def go(db):
+        base = datetime.combine(utcnow().date() - timedelta(days=3), datetime.min.time(), timezone.utc)
+        stats, sigs = [], []
+        for hour in range(24):
+            ts = base + timedelta(hours=hour)
+            stats.append(RegionStats(region="Persian Gulf", ts=ts, vessels=20, laden_vessels=10, laden_bbl=100 + hour, avg_laden_speed_kn=12.0))
+            sigs.append(Signal(ts=ts, name="tw", value=float(hour), direction="flat"))
+            await db.set_kv(f"aircount:{ts.isoformat()}", str(hour))
+        await db.add_region_stats(stats)
+        for sig in sigs:
+            await db.add_signal(sig)
+        noon = base + timedelta(hours=12)
+        try:
+            set_clock_offset(noon - datetime.now(timezone.utc))
+            day_key = base.date().isoformat()
+            for metric in ("laden_bbl", "signal", "aircraft", "vessels"):
+                series = await cp.metric_series(db, metric, 60)
+                assert set(series) == {day_key}, metric
+                assert max(series[day_key]) == 12 * 60, (metric, sorted(series[day_key]))   # the bucket at the clock stays in
+            picked = await cp.compare_days(db, "laden_bbl", [day_key, (base - timedelta(days=1)).date().isoformat()])
+            assert max(m for m, _ in picked["days"][0]["points"]) == 12 * 60
+            assert all(d["date"] <= day_key for d in await cp.list_days(db, 60))
+            assert await cp.latest_signal_name(db) == "tw"
+        finally:
+            set_clock_offset(None)
+        # back on the wall clock the whole day is there again
+        assert len((await cp.metric_series(db, "laden_bbl", 60))[day_key]) == 24
+    with_db(tmp_path, go)
