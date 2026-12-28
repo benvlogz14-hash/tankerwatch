@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 10 — two swarms running: founders' rules audit (verifying) and demo readiness on a fresh clone; Donald trading rehearsal 2 blind",
+ "phase": "Phase 10 — rehearsal 2 done and reproduced; Jeffrey's own rehearsal running; audit and demo swarms running",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "20:25",
+   "text": "Rehearsal 2 is done and reproduced. Donald fixed his plan before the run and did not look at the seed: twenty days from 30 November to 19 December on a new made-up world. The market rose and his rule sat most of it out: Donald −0.23% with a worst drop of 3.15% over two trades, the bot +1.11% over fifteen, holding USO +4.50% with a 6.58% drop. Zero leaks at nineteen stops, every day noted before it moved. He lost to both, and his write-up says so in its first line. He also caught a scoring bug: the app valued named accounts at the day before's price at each stop, so it understated the worst drop (2.50% shown, 3.15% real); his one-line fix with a test is approved. Jeffrey re-ran the seed and matched every figure to the cent. Jeffrey's own first rehearsal on his own account is running now."
+  },
   {
    "time": "19:40",
    "text": "Update for Ryan. Two swarms are running at once. The founders' rules audit has two of its seven finders back: nine claims between them, twenty attacks the code withstood, and the skeptical verifiers are now trying to knock the claims down before anything gets fixed. The demo swarm has a fresh clone of main and is installing it from the docs alone, clicking every screen and menu in a browser, running the whole story (paper trades, replay training, a research sweep, saving a fake key and checking it is masked everywhere), and will write a ten-minute demo script Ryan can read aloud, every step checked in the running app. Donald started rehearsal 2 at 18:56 UTC: replay clock 30 November to 19 December, a seed he chose and will not tell me, twenty trading days blind. He turned down my suggestion of a rising window because knowing it rises would give the answer away. He is right. When both swarms land their fixes go into main with the tests, and the demo script link goes in this log."
