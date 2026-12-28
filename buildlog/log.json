@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 5 — fix pass landed on main (232 tests); glue + research engine in verification; Donald's screens (Markets, Compare, Tracker, Paper Desk, News, Terminal, Briefing, Simulation) reviewed and queued to merge",
+ "phase": "Phase 6 — glue on main: all screens wired, three named practice accounts, paper-only rule; Donald's news/Terminal/briefing/voice/Simulation PRs queued to merge; simulation controls + rules engine next",
  "agents": "6",
  "tasks": [
   {
@@ -56,22 +56,22 @@
   {
    "name": "Markets screen (new)",
    "detail": "Donald's PR #4: 20 live interactive charts, signal bands, range buttons. Reviewed (11 findings), all fixed, 47 tests; rebasing on the first build",
-   "status": "approved"
+   "status": "done"
   },
   {
    "name": "Compare + Tracker screens (new)",
    "detail": "Donald's PRs #5 and #6: day cohorts normal-vs-bad with overlays + stats; voyage legs, trails, speed/draught charts. Reviewed, fixed, rebasing",
-   "status": "approved"
+   "status": "done"
   },
   {
    "name": "Paper Desk card (new)",
    "detail": "Donald's PR #7: practice trades from the dashboard; one $100k practice account each for Jeffrey, Donald and the bot",
-   "status": "approved"
+   "status": "done"
   },
   {
    "name": "Glue commit",
    "detail": "Wire Donald's screens into the shell, dashboard card slot, server-side paper-only rule, named practice accounts, DB index, simulator source tags",
-   "status": "running"
+   "status": "done"
   },
   {
    "name": "Adversarial review + fix pass",
@@ -86,7 +86,7 @@
   {
    "name": "Research engine",
    "detail": "Thousands of local backtests/simulations with zero AI tokens, distilled into KNOWLEDGE.md + a short BRIEF.md for Claude sessions; kept out of the public repo",
-   "status": "queued"
+   "status": "done"
   },
   {
    "name": "Live feeds + Windows test",
@@ -101,6 +101,16 @@
   {
    "name": "Terminal + news reader (new)",
    "detail": "Donald's PRs #9 (green in-app command prompt that drives every screen) and #8 (local oil-news reader) — review next",
+   "status": "review"
+  },
+  {
+   "name": "Simulation controls + research controller",
+   "owner": "Jeffrey",
+   "status": "running"
+  },
+  {
+   "name": "News, Terminal, briefing, voice, Simulation screen (Donald #8–#14)",
+   "owner": "Donald",
    "status": "review"
   }
  ],
@@ -118,6 +128,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "01:52",
+   "text": "Glue commit landed on main (336 tests). Three named $100k practice accounts (bot, jeffrey, donald) with per-account books and an old-database migration; the paper-only rule enforced server-side (any dashboard or named-account order fills on paper, a live broker named in the body is refused); Donald's screens wired (script tags for all thirteen, lazy router includes, vessel legs route, WS topics sim/research/briefing); simulator USO/BNO priced like the real funds (1.1×WTI, 0.42×Brent, Donald's finding). Verified in Chromium: every screen opens with zero JavaScript errors; Markets shows the 20-ticker watchlist and chart, Compare its cohorts, Tracker its map and vessel list, the Paper Desk card its three accounts."
+  },
+  {
+   "time": "01:33",
+   "text": "Donald's Markets (#4), Compare (#5), Tracker (#6), Paper Desk (#7) and ticker defaults (#3) merged into main with merge commits; 284 tests green. Research engine merged right after (307): local parameter sweeps under the founders' rules, writing runs.jsonl → knowledge.json / KNOWLEDGE.md / BRIEF.md with zero AI tokens; a 200-run sweep takes 20 s and reports 0 rule violations."
+  },
   {
    "time": "01:24",
    "text": "Fix pass landed on main: every confirmed finding from the four-lens adversarial review of the first build is applied (31 files, +1,844/−161). Cargo physics (stale draught never overridden by the speed prior), floating-storage and 24h deltas, backtest weekend handling, region boxes, trading safety (paper-only manual orders, no false kill switch on broker errors, working orders counted, risk state persisted, paper reset/unhalt), secrets redacted everywhere, config writes validated and atomic, Host/Origin guard, simulator backfill idempotent. 232 tests pass; headless smoke in simulation mode verified."
@@ -245,20 +263,16 @@
  ],
  "now": [
   {
-   "who": "Jeffrey · glue workflow (verifier)",
-   "what": "full suite, headless boot and DB-migration test on the glue branch (named practice accounts, paper-only rule, dashboard card slot, Donald's script tags); then it merges onto the new main"
-  },
-  {
-   "who": "Jeffrey · research engine (verifier)",
-   "what": "checking the zero-token sweep engine: runs.jsonl → knowledge.json / KNOWLEDGE.md / BRIEF.md, CLI, rule compliance"
+   "who": "Jeffrey · sim-control swarm (3 agents)",
+   "what": "/api/sim speed · pause · status and the research sweep controller (start/pause/stop with live progress on the bus) as new modules; adversarial verification against a real headless boot"
   },
   {
    "who": "Jeffrey",
-   "what": "waiting on Ryan's tap to merge Donald's #3→#7 with merge commits; next: wiring extension (news, briefing, voice, research, simulation, terminal) and the rules engine (R1–R7, /api/sim/*, replay mode)"
+   "what": "merging Donald's #8 → #9 → #10 → #11 → #12 → #14 (needs Ryan's tap); then the rules engine: never borrow, USO/BNO long-only, 100% cap with auto-trim, zero halt, briefing before every trade, one database per data mode, replay training mode"
   },
   {
    "who": "Donald",
-   "what": "replay controls + scoreboard for the Simulation screen; fixing the #8/#9 review items; testing every screen in the real app once glue is on main"
+   "what": "real-app test of every screen from main's own wiring; replay controls + scoreboard; wiring test (#15) merges last"
   }
  ]
 }
