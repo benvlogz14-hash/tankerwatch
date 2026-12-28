@@ -201,5 +201,5 @@
   }
 
   window.TWPaperDesk = {render, onMessage: (topic, data) => live.forEach(s => s.message(topic, data)), ...helpers};
-  if (window.TW && window.TW.registerDashboardCard) window.TW.registerDashboardCard('paperdesk', render);
+  if (window.TW && window.TW.registerDashboardCard) window.TW.registerDashboardCard('paperdesk', render, {title: 'Paper Desk', wide: true, onWs: (topic, data) => window.TWPaperDesk.onMessage(topic, data)});
 })();
