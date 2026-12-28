@@ -61,6 +61,7 @@
     s.note.textContent = d.data_mode === 'simulation' ? 'The app is on made-up data, so the news reader is off. It starts when you switch to live data in Settings.'
       : !d.enabled ? 'The news reader is switched off in Settings.'
       : d.checked ? `No news source has answered since ${when(d.checked)} UTC, so this list may be out of date.` : 'Waiting for the first news check.';
+    if (d.replay) { s.note.hidden = false; s.note.textContent = `Replay running: news is shown as of ${when(d.clock)} UTC. Nothing later is shown.`; }   /* blind replay: the list stops at the replay clock */
     s.count.textContent = d.stories.length ? `${d.stories.length} ${d.stories.length === 1 ? 'story' : 'stories'}. Headlines pointing to higher oil: ${d.lean.up}, lower: ${d.lean.down}, unclear: ${d.lean.unclear}.` : '';
     s.list.replaceChildren(...(d.stories.length ? d.stories.map(n => h('li', {}, h('span', {class: 'muted'}, when(n.ts)),
       h('div', {}, h('a', {href: /^https?:\/\//.test(n.url) ? n.url : null, target: '_blank', rel: 'noopener noreferrer'}, n.title),
