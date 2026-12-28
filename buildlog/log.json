@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 8 — rules + replay engines live, Donald's 11 replay findings fixed and verified, leak check judges by value too (555 tests); rehearsal 1 next",
+ "phase": "Phase 8 — replay engine repeatable: a replay's rows are tagged and hidden from the shared history, three identical replays give identical scores (572 tests); rehearsal 1 next",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "08:05",
+   "text": "Donald found why the bot's practice score changed between identical replays: each replay wrote its signal, fleet-total and cargo rows into the shared history, and the next replay read them. Fixed to his design. Rows written during a replay now carry the replay's id, every reader sees only the shared history plus the current replay, re-published ship positions are shown but never re-estimated, and a replay row can never overwrite a history row. Three identical replays on a fresh database gave the same equity to the cent and left the history's row counts untouched. 572 tests."
+  },
   {
    "time": "06:40",
    "text": "Donald's eleven findings on the replay are fixed and verified live with his exact scenario: the score is capped at the clock and marked 'so far' while running; an early stop is scored where it stopped; every replay opens fresh $100,000 books for all three accounts, kept apart from the practice books; daily bars are stamped at the end of their day so no close is visible early; step-mode holds land at 23:59:59 and the fleet totals and composite score are recomputed at every hold; the founders' rule to read all the data before any trade now binds Donald's and Jeffrey's desks, not just the bot; notes are matched on the exact hold clock; destination and ETA are hidden during a replay; resting orders are cancelled when a replay ends. The leak check now also judges the score by value and daily bars by their day end, as Donald asked. 555 tests."
@@ -312,11 +316,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "picking the dates for rehearsal 1; honest framing of what a rehearsal on simulated data can and cannot show"
+   "what": "waiting on Donald's repeatability check, then the rehearsal 1 dates"
   },
   {
    "who": "Donald",
-   "what": "re-testing the Replay tab and the leak check on main"
+   "what": "three-run repeatability check on his database"
   }
  ]
 }
