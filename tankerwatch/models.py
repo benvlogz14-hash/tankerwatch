@@ -197,7 +197,7 @@ class Portfolio(BaseModel):
     stale: bool = False
 
 
-ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai"]
+ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai", "news"]
 ConnectorState = Literal["idle", "connecting", "live", "degraded", "error", "disabled"]
 
 
