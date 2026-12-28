@@ -16,8 +16,17 @@ _CLOCK_OFFSET: timedelta = timedelta(0)
 
 
 def utcnow() -> datetime:
-    """Current time, UTC, tz-aware. Includes the simulation clock offset (0 unless the simulator runs)."""
-    return datetime.now(timezone.utc) + _CLOCK_OFFSET
+    """Current time, UTC, tz-aware. Includes the simulation clock offset (0 unless the simulator runs).
+
+    While a step-mode replay holds (:func:`set_read_cap_pin`) the app clock holds too: ``utcnow()`` never passes
+    the pinned instant, so every "as of" stamp a route puts in its reply (briefing, portfolio, cargo summary,
+    signal features, status) is the hold clock itself, not a few milliseconds past it (founders audit BR-6: the
+    leak check read those drifting stamps as rows later than the clock). ``read_cap()`` and ``utcnow()`` agree
+    at a hold; ``realnow()`` keeps the wall clock.
+    """
+    now = datetime.now(timezone.utc) + _CLOCK_OFFSET
+    pin = _READ_CAP_PIN
+    return pin if pin is not None and pin < now else now
 
 
 def realnow() -> datetime:

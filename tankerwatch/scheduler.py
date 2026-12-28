@@ -69,6 +69,23 @@ def _level_name(levelno: int) -> str:
     return "debug"
 
 
+def _iso(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _iso_ts_le(ts: str, cap_iso: str) -> bool:
+    """``ts <= cap`` for two ISO stamps; a stamp that does not parse counts as later (hidden under a cap)."""
+    try:
+        t = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t <= datetime.fromisoformat(cap_iso)
+
+
 def make_log_entry(msg: str, level: str = "info", source: str = "app", ts: Optional[datetime] = None) -> dict[str, Any]:
     """Build a normalised log entry as used on the ``log`` topic and in ``/api/logs``."""
     return {"ts": (ts or utcnow()).isoformat(), "level": level, "source": source, "msg": redact_secrets(str(msg))}
@@ -683,11 +700,19 @@ class Scheduler:
                 return
         self.logs.append(entry)
 
-    def log_lines(self, limit: int = 200, level: Optional[str] = None) -> list[dict[str, Any]]:
-        """Most recent ``limit`` log entries, oldest first."""
+    def log_lines(self, limit: int = 200, level: Optional[str] = None,
+                  upto: Optional[datetime] = None) -> list[dict[str, Any]]:
+        """Most recent ``limit`` log entries, oldest first.
+
+        ``upto``: only entries stamped at or before it (the replay clock while a blind replay runs: a line logged
+        at a later app clock carries that clock's prices and fills, BR-4). An entry without a parsable stamp is
+        hidden too while ``upto`` is set."""
         items = list(self.logs)
         if level:
             items = [e for e in items if e.get("level") == level]
+        if upto is not None:
+            cap = _iso(upto)
+            items = [e for e in items if isinstance(e.get("ts"), str) and _iso_ts_le(e["ts"], cap)]
         return items[-max(0, limit):]
 
     async def _on_bus(self, topic: str, data: Any) -> None:

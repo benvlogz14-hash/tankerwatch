@@ -826,8 +826,8 @@ def test_step_hold_pins_the_read_cap_at_the_hold_clock(seeded: Database):
                                       tick_real_seconds=0.02)
         hold0 = datetime(2026, 3, 3, 23, 59, 59, tzinfo=timezone.utc)
         assert s.waiting and s.clock == hold0 and read_cap_pin() == hold0 and read_cap() == hold0
-        await asyncio.sleep(0.1)                                   # the offset clock drifts; the cap does not
-        assert read_cap() == hold0 and utcnow() > hold0
+        await asyncio.sleep(0.1)                                   # real time passes; the cap and the app clock do not
+        assert read_cap() == hold0 == utcnow()                     # utcnow() holds at the pin too (founders audit BR-6)
         await s.note("donald", "Decision: hold")
         await s.step()
         assert await _wait_hold(s)

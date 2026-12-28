@@ -85,13 +85,14 @@ simulator history replays just the same, which is how it is tested offline.
 | Route | Body / result |
 |---|---|
 | `POST /api/sim/replay` | `{start: "YYYY-MM-DD" or ISO, end?: same, speed: 1..600, symbols?: [...]}` → the session status incl. `replay_id`. `speed` is **simulated minutes per real second** (the simulator's unit; ×600 = 10 simulated hours per real second). Default symbols `USO, BNO, CL=F, BZ=F`; default `end` = end of stored history, at most 365 days. |
-| | **409** while `trading.live_enabled` is true or another replay runs; **422** when the stored history does not cover `start` (the detail names the earliest available day) or holds no bars in the window; 400 for a bad date. |
+| | **409** while `trading.live_enabled` is true or another replay runs; **422** when the stored history does not cover `start` (the detail names the earliest available day) or holds no bars in the window; 400 for a bad date. The busy guard is **atomic** (founders audit BR-1): a second start arriving while the first one is still preparing (its coverage check and bar pre-load await the database) is refused too, and `start_session()` re-checks after `prepare()`, so one session ever owns the clock. |
 | `GET /api/sim/replay/status` | the running (else the last) session: `{replay_id, status, running, final, start, end, ended_at, speed, clock, pct, mode, waiting, hold_clock, step_target, steps, day, symbols, bars_total, bars_published, positions_published, signals_published, started_real, finished_real, history: {earliest, latest}}` |
-| `POST /api/sim/replay/stop` | stop the running session (404 when none) |
+| `POST /api/sim/replay/stop` | stop **every** running session (normally one; 404 when none). `replay.stop_active()` and `running_sessions()` do the same from code, so no session can survive a stop and keep driving the clock (BR-1) |
 | `GET /api/sim/replay/{id}` · `POST /api/sim/replay/{id}/stop` | one session (also after a restart, from kv `sim:replay:<id>`) |
 | `GET /api/sim/replay/{id}/score` | scoreboard, below (incl. `notes`); works on a running replay too (`final: false`, "so far" to the clock; never 409) |
 | `POST /api/sim/replay/{id}/step` · `POST /api/sim/replay/{id}/note {account, text}` | step mode, next section |
 | `POST /api/sim/speed {factor}` · `POST /api/sim/pause {paused}` · `GET /api/sim/status` | fleet-simulator controls (`api_sim.py`, see "Simulator clock protocol"); 409 while a replay owns the clock |
+| `POST /api/connectors/{name}/start` · `.../stop` | **409 while a replay runs** (BR-2): a connector (re)started under a replay would take the clock back and write/publish present-day rows into the blind window. `test` stays allowed. |
 
 ### Step mode and decision notes (Donald's #19, SPEC 02:25 UTC)
 
@@ -113,7 +114,9 @@ The status carries `mode: free|step`, `waiting`, `hold_clock`, `step_target`, `s
 driver's ticks (up to `TICK_REAL_SECONDS`), so at every hold the session pins `models.read_cap()` at the hold clock
 (`set_read_cap_pin`; cleared when the clock moves again and when the replay ends) and a replay fill plus its equity
 snapshot are stamped with the bar they were taken at (`fills.ts == fills.bar_ts`). Nothing stamped after 23:59:59
-is readable while the clock officially holds there. The session is registered as the active replay
+is readable while the clock officially holds there. **`models.utcnow()` holds at the pin too** (BR-6): every "as of"
+stamp a route puts in its reply (briefing, portfolio, cargo summary, signal features, `/api/status.ts`) is the hold
+instant itself, never a few milliseconds past it, so `utcnow() == read_cap()` at a hold; `realnow()` keeps the wall clock. The session is registered as the active replay
 (`current_id()`) before its first publish, so the bot reacting to the start-hold signal trades the replay book.
 `GET /api/sim/replay/{unknown}` answers 404 with detail `"no replay with id <id>"` (never the bare "Not Found").
 Protocol: `docs/REPLAY-PROTOCOL.md` (Donald).
@@ -177,7 +180,10 @@ reads only this replay's fills and equity rows.
    final `sim` frame are written, and `current_id()` is `None` again.
 
 The scheduler stops a running replay before a connector restart or shutdown; the prices connector stores but
-does **not** publish while a replay runs (and never publishes a bar newer than `read_cap()`).
+does **not** publish while a replay runs (and never publishes a bar newer than `read_cap()`). A `SimulatorConnector`
+whose `run()` starts while it does not own the clock (`owns_clock` false: a replay holds it) neither writes the
+offset nor sweeps/publishes the fleet at t0, and its `finally` leaves the offset alone; it stands still until
+`reclaim_clock()` (BR-2).
 
 Two scheduler/simulator details the trading rules rely on:
 
@@ -240,6 +246,26 @@ not), the replay's own region row visible at every hold of both runs, and run 1'
 positions; their cargo estimates are stored and stamped with the replay id, so they are hidden from the normal
 history afterwards (a gap of the replay's real duration). In simulation mode the simulator is paused and nothing
 live is written.
+
+### Readers capped at the replay clock (founders audit, dimension blind-replay-leaks)
+
+Besides the `db.py` reads above, these readers were found to answer past the clock and now stop at it:
+
+| reader | while a replay runs |
+|---|---|
+| `GET /api/logs` (the Terminal / dashboard log ring) | only ring entries stamped `<= read_cap()` (`Scheduler.log_lines(upto=)`); a line is stamped with the app clock and carries what the bot/broker saw at that clock (prices, fills), so lines logged in the present are hidden. The `log` WS topic streams live lines, which are stamped at the replay clock. (BR-4) |
+| `GET /api/trading/practice` | `verdict: "unavailable"`, `started_at`, `days_elapsed`, the returns and the benchmark `null`, `replay_id` set: the practice start is the present and the benchmark's first USO bar would be a price from after the clock. Also whenever `practice:started_at` lies after `read_cap()` (the CLI leak check). The benchmark's first-bar read is capped at `read_cap()` in every case. (BR-3) |
+| Markets screen reads (`analytics/markets._upto()`) and the ledger's display reads (`api._blind_upto()`) | exactly `read_cap()` whenever `replay.active()` is set **or** the clock is behind wall time; the 5-minute feed slack applies only outside a replay. Keyed on the replay, not on the sign of the offset, because a rehearsal on simulated data runs with a clock *ahead* of wall time. (BR-5) |
+| `GET /api/status` counts, `connectors[].last_message_at` (also `/api/connectors` and the WS `status` frames) | counts are `COUNT(*) ... WHERE ts <= read_cap()` (the table sizes outside a replay); a connector's last-message stamp is capped at the clock. (BR-6) |
+| `GET /api/sim/replay/{id}` / `/status` | `history.latest` (the newest stored bar, i.e. the present) is `null` while the session runs and visible again once it is over. (BR-6) |
+
+`GET /api/sim/replay/{id}/leakcheck` now runs the `http.*` probes too: `api_replay.py` hands `leakcheck.run` an
+in-process `httpx.AsyncClient` (ASGI transport, same event loop, no socket), so `HTTP_ROUTES` — the original eight
+plus status, connectors, logs, prices, the five trading ledger routes, practice, the trading briefing, cargo summary,
+fleet regions, vessels, signal features, compare, sim status, replay status and research summary — are probed at the
+session's clock. `research.runs` / `research.summary` are informational there as in the DB probes
+(`HTTP_INFO_ROUTES`: their stamps are when the engine ran). Timestamp keys walked: `ts, quote_ts, bar_ts, date, day,
+last_report_ts, clock, latest_ts, last_message_at, updated_at, latest, newest_ts, as_of`.
 
 ### Simulator clock protocol (`ingest/simulator.py`)
 

@@ -209,6 +209,14 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
                                       "(live AIS position + live price); simulated data never counts"}
     if started is None:
         return out
+    if _active_replay_id() is not None or started > cap:
+        # Blind replay (BR-3): ``started_at`` is the present and the benchmark's first bar sits after the replay
+        # clock; both would hand the trader a date and a USO price from their future. The report says so instead.
+        out.update({"started_at": None, "days_elapsed": 0.0, "real_days": real_days,
+                    "verdict": "unavailable", "replay_id": _active_replay_id(),
+                    "message": "practice report unavailable during a blind replay: the protocol's dates and the "
+                               "buy-and-hold benchmark lie after the replay clock"})
+        return out
     days = max(0.0, (wall - started).total_seconds() / 86400.0)
     out["days_elapsed"] = round(days, 2)
     started_iso = started.astimezone(timezone.utc).isoformat()
@@ -237,8 +245,8 @@ async def practice_report(db: Database, settings: Settings | None = None, bot: "
     if base > 0:
         out["bot_return_pct"] = round((latest / base - 1.0) * 100.0, 3)
     # ---- buy-and-hold USO over the same window, real (non-simulated) prices only -----------------------------
-    cur = await db.conn.execute(f"SELECT close FROM prices WHERE symbol='USO' AND {_REAL_PRICE_SQL} AND ts>=? "
-                                "ORDER BY ts ASC LIMIT 1", (started_iso,))
+    cur = await db.conn.execute(f"SELECT close FROM prices WHERE symbol='USO' AND {_REAL_PRICE_SQL} AND ts>=? AND ts<=? "
+                                "ORDER BY ts ASC LIMIT 1", (started_iso, cap_iso))
     first = await cur.fetchone()
     cur = await db.conn.execute(f"SELECT close FROM prices WHERE symbol='USO' AND {_REAL_PRICE_SQL} AND ts<=? "
                                 "ORDER BY ts DESC LIMIT 1", (cap_iso,))

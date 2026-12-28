@@ -299,17 +299,25 @@ def create_app() -> FastAPI:
     async def api_status(request: Request) -> Any:
         db, sched = db_of(request), sched_of(request)
         since = (utcnow() - timedelta(hours=48)).isoformat()
+        # While a replay runs every count is of the rows at or before the replay clock: a COUNT(*) over the whole
+        # table would say how much history lies past the clock (BR-6). Outside a replay the counts are the table sizes.
+        cap = _blind_upto()
+        upto = " AND ts<=?" if cap is not None else ""
+        capp: tuple = (_iso(cap),) if cap is not None else ()
+
+        def capped(table: str) -> tuple[str, tuple]:
+            return (f"SELECT COUNT(*) FROM {table} WHERE ts<=?", capp) if cap is not None else (f"SELECT COUNT(*) FROM {table}", ())
         counts = {
             "vessels": await _count(db, "SELECT COUNT(*) FROM vessels"),
-            "positions_48h": await _count(db, "SELECT COUNT(*) FROM positions WHERE ts>=?", (since,)),
-            "tracked_vessels_48h": await _count(db, "SELECT COUNT(DISTINCT mmsi) FROM positions WHERE ts>=?", (since,)),
-            "cargo_estimates": await _count(db, "SELECT COUNT(*) FROM cargo"),
-            "aircraft": await _count(db, "SELECT COUNT(*) FROM aircraft"),
-            "prices": await _count(db, "SELECT COUNT(*) FROM prices"),
-            "signals": await _count(db, "SELECT COUNT(*) FROM signals"),
-            "orders": await _count(db, "SELECT COUNT(*) FROM orders"),
-            "fills": await _count(db, "SELECT COUNT(*) FROM fills"),
-            "region_stats": await _count(db, "SELECT COUNT(*) FROM region_stats"),
+            "positions_48h": await _count(db, f"SELECT COUNT(*) FROM positions WHERE ts>=?{upto}", (since, *capp)),
+            "tracked_vessels_48h": await _count(db, f"SELECT COUNT(DISTINCT mmsi) FROM positions WHERE ts>=?{upto}", (since, *capp)),
+            "cargo_estimates": await _count(db, *capped("cargo")),
+            "aircraft": await _count(db, *capped("aircraft")),
+            "prices": await _count(db, *capped("prices")),
+            "signals": await _count(db, *capped("signals")),
+            "orders": await _count(db, *capped("orders")),
+            "fills": await _count(db, *capped("fills")),
+            "region_stats": await _count(db, *capped("region_stats")),
         }
         bot_info: dict[str, Any] = {"available": sched.bot is not None, "running": False, "halted": False,
                                     "halt_reason": "", "broker": settings.get("trading.broker", "paper"),
@@ -336,7 +344,7 @@ def create_app() -> FastAPI:
             "app": "TankerWatch", "version": __version__, "ts": utcnow().isoformat(),
             "real_ts": realnow().isoformat(), "clock_offset_s": round(off, 1), "simulated_clock": abs(off) > 60,
             "data_mode": sched.data_mode, "uptime_s": round(sched.uptime_seconds(), 1),
-            "connectors": dump(await sched.statuses()),
+            "connectors": dump(_blind_statuses(await sched.statuses())),
             "budget": sched.budget(),
             "bot": bot_info,
             "counts": counts,
@@ -348,7 +356,21 @@ def create_app() -> FastAPI:
         """``read_cap()`` while the app clock is behind real time (a replay), else ``None``: display reads of the
         trading ledger pass it so orders and fills placed after the replay clock stay out of sight (docs/REPLAY.md).
         The broker's own rebuild never uses it."""
-        return read_cap() if clock_offset() < timedelta(0) else None
+        return read_cap() if (hidden_during_replay() or clock_offset() < timedelta(0)) else None
+
+    def _blind_statuses(statuses: list[Any]) -> list[Any]:
+        """Connector statuses with ``last_message_at`` capped at the clock while a replay runs: the simulator's or a
+        live feed's last-message stamp is the present, which the trader must not see (BR-6)."""
+        cap = _blind_upto()
+        if cap is None:
+            return statuses
+        out = []
+        for st in statuses:
+            lm = getattr(st, "last_message_at", None)
+            if lm is not None and lm > cap:
+                st = st.model_copy(update={"last_message_at": cap})
+            out.append(st)
+        return out
 
     def _blind_statics(v: Any) -> Any:
         """Vessel statics are reference data and deliberately uncapped (docs/REPLAY.md), but ``destination``, ``eta``
@@ -1024,6 +1046,11 @@ def create_app() -> FastAPI:
         if action == "test":
             ok, detail = await sched.test_connector(name)
             return {"name": name, "ok": bool(ok), "detail": redact_secrets(str(detail)), "status": dump(sched.connectors[name].status)}
+        if action in ("start", "stop") and active_replay_id() is not None:
+            # A connector (re)started under a running replay would take the process clock back and write/publish
+            # present-day rows into the blind window (BR-2); the same 409 as /api/sim/speed and /api/sim/pause.
+            raise HTTPException(409, "a replay owns the clock; stop it (POST /api/sim/replay/stop) before "
+                                     "starting or stopping a connector")
         if action == "start":
             return {"name": name, "ok": True, "status": dump(await sched.start_connector(name))}
         if action == "stop":
@@ -1033,12 +1060,14 @@ def create_app() -> FastAPI:
     @app.get("/api/connectors")
     async def api_connectors(request: Request) -> Any:
         sched = sched_of(request)
-        return {"connectors": dump(await sched.statuses()), "skipped": sched.skipped, "budget": sched.budget()}
+        return {"connectors": dump(_blind_statuses(await sched.statuses())), "skipped": sched.skipped, "budget": sched.budget()}
 
     # -------------------------------------------------------------------- logs
     @app.get("/api/logs")
     async def api_logs(request: Request, limit: int = Query(200, ge=1, le=500), level: Optional[str] = None) -> Any:
-        return sched_of(request).log_lines(limit=limit, level=level)
+        # Log lines are stamped with the app clock and carry what the bot/broker saw at that clock (prices, fills).
+        # While a replay runs the Terminal must not read lines stamped after the replay clock (BR-4).
+        return sched_of(request).log_lines(limit=limit, level=level, upto=_blind_upto())
 
     # --------------------------------------------------------------------- ws
     @app.websocket("/ws")
@@ -1087,7 +1116,7 @@ def create_app() -> FastAPI:
         try:
             await send("hello", {"app": "TankerWatch", "version": __version__, "data_mode": sched.data_mode,
                                  "batched_topics": sorted(WS_BATCHED), "topics": sorted(WS_TOPICS)})
-            for st in await sched.statuses():
+            for st in _blind_statuses(await sched.statuses()):
                 await send("status", st)
             tasks = [asyncio.create_task(pump(), name="ws:pump"), asyncio.create_task(listen(), name="ws:listen")]
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
