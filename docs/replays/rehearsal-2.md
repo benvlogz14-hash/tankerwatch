@@ -43,7 +43,7 @@ It is the rule rehearsal 1 ended with, unchanged, so this run tests it on a mark
 - **Wrong:** the rule then never bought again. The score peaked at +0.63, just under my +0.7 line, and turned negative while USO climbed from 67.71 to 72.23.
 - **Right:** little, beyond keeping to the plan. Holding half the account limited the loss, but it would have halved a gain too.
 - **Luck:** I decided to sell at 66.86 and the one-day delay filled it at 68.82. Without that the loss would have been about 1.7%. The delay helped me in rehearsal 1 as well, so neither result should lean on it.
-- **The ship score is jumpy.** On 16 December floating storage rose from 3.6M to 5.6M barrels, about 2M on 222M at sea, and that alone took the score from +0.63 to -0.06. Worth checking whether so small a change should count for so much.
+- **The ship score is jumpy.** On 16 December floating storage rose from 3.6M to 5.6M barrels, about 2M on 222M at sea, and that made up most of the score's fall from +0.63 to -0.06. Worth checking whether so small a change should count for so much.
 
 **Both rehearsals together:** the same rule did better than holding USO when the made-up price fell and worse when it rose. That is what mostly sitting in cash does. Two runs show no sign that the rule picks good moments to buy. The prices are made up, so none of this says anything about real oil.
 
