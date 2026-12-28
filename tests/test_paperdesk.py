@@ -34,3 +34,18 @@ def test_preview_uses_the_contract_size():
 def test_money_and_newest():
     assert js("[d.money(-1234.6),d.money(50,true),d.money(-0.2,true),d.money(null)]") == ["-$1,235", "+$50", "$0", "–"]
     assert js("d.newest([{ts:'2026-01-01'},{ts:'2026-01-03'},{ts:'2026-01-02'}],2).map(x=>x.ts)") == ["2026-01-03", "2026-01-02"]
+
+
+def test_never_borrow():
+    def why(symbol, side, qty, positions, price, equity=100000):
+        return js(f"d.noBorrow({json.dumps(symbol)},{json.dumps(side)},{qty},{json.dumps(positions)},{json.dumps(equity)},{json.dumps(price)})")
+    oil = [{"symbol": "CL=F", "qty": 1, "market_price": 71.4}]
+    assert why("CL=F", "buy", 1, [], 71.4) is None
+    assert why("MCL=F", "buy", 1, [], 100, 10000) is None  # exactly 100% is allowed
+    assert "No borrowing" in why("CL=F", "buy", 1, [], 71.4, 10000)
+    assert "No borrowing" in why("CL=F", "buy", 1, oil, 71.4)
+    assert "No borrowing" in why("BZ=F", "buy", 1, oil, 74.0)  # counted across everything held
+    assert "borrowing shares" in why("USO", "sell", 1, [], 73.0)
+    assert why("CL=F", "sell", 1, oil, None, 5) is None  # getting out is always allowed
+    assert "No borrowing" in why("CL=F", "sell", 3, oil, 71.4)
+    assert "Waiting" in why("CL=F", "buy", 1, [], None)

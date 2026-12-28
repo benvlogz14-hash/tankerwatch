@@ -52,7 +52,20 @@
   const rows = (data, key) => Array.isArray(data) ? data : data && Array.isArray(data[key]) ? data[key] : [];
   const newest = (list, n) => [...list].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, n);
   const isPaper = p => !!p && p.broker === 'paper';
-  const helpers = {money, parseQty, describe, preview, rows, newest, isPaper};
+  const worth = (symbol, qty, price) => Math.abs(qty) * price * (MULTIPLIER[symbol] || 1);
+  /** Founders' rule: never borrow. Everything held may be worth at most the account, and shares are never sold short.
+   *  Returns why the trade is refused, or null. Trades that only shrink a position are always allowed. */
+  function noBorrow(symbol, side, qty, positions, equity, price) {
+    const at = positions.find(x => x.symbol === symbol), held = at ? at.qty : 0, next = held + (side === 'buy' ? qty : -qty);
+    if (held * next >= 0 && Math.abs(next) <= Math.abs(held)) return null;
+    if (next < 0 && !MULTIPLIER[symbol]) return `Selling more ${symbol} than you own would mean borrowing shares.`;
+    if (!finite(price) || price <= 0 || !finite(equity)) return 'Waiting for a price to check the no-borrowing rule.';
+    const others = positions.filter(x => x.symbol !== symbol && x.qty);
+    if (others.some(x => !finite(x.market_price))) return 'Waiting for a price to check the no-borrowing rule.';
+    const total = others.reduce((sum, x) => sum + worth(x.symbol, x.qty, x.market_price), worth(symbol, next, price));
+    return total > equity ? `That would bring this account to ${money(total)} of positions with only ${money(equity)} in it. No borrowing.` : null;
+  }
+  const helpers = {noBorrow, money, parseQty, describe, preview, rows, newest, isPaper};
   if (typeof module === 'object' && module.exports) { module.exports = helpers; return; }
 
   // ---- card ----
@@ -103,6 +116,7 @@
 
     const say = (text, bad) => { s.msg.textContent = text; s.msg.classList.toggle('bad', !!bad); };
     const held = () => { const p = rows(s.portfolio, 'positions').find(x => x.symbol === s.symbol.value); return p ? p.qty : 0; };
+    const refusal = (side, qty) => noBorrow(s.symbol.value, side, qty, rows(s.portfolio, 'positions'), s.portfolio.equity, s.marks[s.symbol.value]);
     const alive = () => { if (el.contains(s.tiles)) return true; stop(); return false; };
     function stop() { clearInterval(s.timer); clearTimeout(s.soon); live.delete(s); }
 
@@ -112,10 +126,12 @@
         onclick: () => { s.account = a.account; remember(a.account); s.portfolio = null; s.fills = []; say(''); draw(); load(); }},
         h('b', {}, NAMES[a.account] || a.account), h('span', {class: 'num'}, money(a.equity)), ' ', h('span', {class: `num ${tone(a.day_pnl)}`}, `${money(a.day_pnl, true)} today`))));
       const manual = s.account !== 'bot';
-      s.buy.disabled = s.sell.disabled = s.busy || !paper || !manual || typeof qty === 'string';
+      const off = s.busy || !paper || !manual || typeof qty === 'string', why = off ? {} : {buy: refusal('buy', qty), sell: refusal('sell', qty)};
+      s.buy.disabled = off || !!why.buy; s.sell.disabled = off || !!why.sell;
       s.preview.textContent = !p ? '' : !paper ? `This account uses the ${p.broker || 'unknown'} broker, so trading from this card is off.`
         : !manual ? 'The signal bot trades this account by itself. Pick Donald or Jeffrey to place a trade.'
-        : typeof qty === 'string' ? qty : preview(s.symbol.value, held(), qty, s.marks[s.symbol.value]);
+        : typeof qty === 'string' ? qty : [preview(s.symbol.value, held(), qty, s.marks[s.symbol.value]),
+          why.buy && why.buy === why.sell ? why.buy : [why.buy && `Buy is off: ${why.buy}`, why.sell && `Sell is off: ${why.sell}`].filter(Boolean).join(' ')].filter(Boolean).join(' ');
       const open = rows(p, 'positions').filter(x => x.qty);
       s.position.replaceChildren(!p ? 'Loading the account…' : !open.length ? `${name} has no open positions.` : h('div', {class: 'tw-pd-x'}, h('table', {},
         h('thead', {}, h('tr', {}, ['Open position', 'Average', 'Now', 'Profit / loss'].map((t, i) => h('th', {class: i ? 'num' : null}, t)))),
@@ -142,16 +158,16 @@
         for (const x of rows(portfolio, 'positions')) if (x.market_price) s.marks[x.symbol] = x.market_price;
         if (s.failed) { s.failed = false; say(''); }
       } catch (e) { if (id === s.req) { s.failed = true; say(`Could not load the practice accounts. ${e.message}`, true); } }
-      draw();
+      draw(); mark();
     }
-    async function mark() {  // a price for the "worth about" text; the trade itself never depends on it
+    async function mark() {  // the no-borrowing check needs a price, so without one the buttons stay off
       const sym = s.symbol.value;
       if (s.marks[sym]) return;
-      try { const last = newest(rows(await call(`/api/prices?symbol=${encodeURIComponent(sym)}`), 'prices'), 1)[0]; if (last && !s.marks[sym]) { s.marks[sym] = last.close; draw(); } } catch { /* optional */ }
+      try { const d = await call(`/api/prices?symbol=${encodeURIComponent(sym)}`), last = newest([...rows(d, 'points'), ...rows(Array.isArray(d) ? null : d, 'prices')], 1)[0]; if (last && !s.marks[sym]) { s.marks[sym] = last.close; draw(); } } catch { /* tried again with the next refresh */ }
     }
     async function send(side) {
       const qty = parseQty(s.qty.value), symbol = s.symbol.value, account = s.account;
-      if (s.busy || typeof qty === 'string' || !isPaper(s.portfolio) || account === 'bot') return;
+      if (s.busy || typeof qty === 'string' || !isPaper(s.portfolio) || account === 'bot' || refusal(side, qty)) return;
       s.busy = true; say('Sending…'); draw();
       try {
         const o = await call('/api/trading/order', {symbol, side, qty, type: 'market', origin: 'dashboard', account});
