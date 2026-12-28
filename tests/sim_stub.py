@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import HTTPException, APIRouter, Request
 from pydantic import BaseModel, Field
 
 router = APIRouter()
@@ -148,28 +148,33 @@ P: dict[str, Any] = {}
 
 @router.post("/api/sim/replay")
 async def replay_start(body: dict[str, Any]) -> dict[str, Any]:
-    P.update(id="replay-1", t0=time.monotonic(), on=True, body=body)
+    P.update(id="replay-1", t0=time.monotonic(), status="running", body=body)
     return {"replay_id": "replay-1"}
 
 
-@router.post("/api/sim/replay/stop")
-async def replay_stop() -> dict[str, Any]:
-    P["on"] = False
+@router.post("/api/sim/replay/{rid}/stop")
+async def replay_stop(rid: str) -> dict[str, Any]:
+    P["status"] = "stopped"
     return {"ok": True}
 
 
-@router.get("/api/sim/replay/status")
-async def replay_status() -> dict[str, Any]:
-    if not P.get("on"):
-        return {"replay_id": None, "clock": None, "start": None, "end": None, "speed": None, "pct": None}
+@router.get("/api/sim/replay/{rid}")
+async def replay_status(rid: str) -> dict[str, Any]:
+    if rid != P.get("id"):
+        raise HTTPException(404, "No such replay")
     pct = min(100.0, (time.monotonic() - P["t0"]) * 20)          # five seconds from start to end
-    return {"replay_id": P["id"], "clock": "2026-12-01T12:00:00Z", "start": P["body"]["start"], "end": "2026-12-28", "speed": P["body"]["speed"], "pct": pct}
+    if pct >= 100 and P["status"] == "running":
+        P["status"] = "done"
+    return {"replay_id": rid, "status": P["status"], "clock": "2026-12-01T12:00:00Z", "start": P["body"]["start"], "end": "2026-12-28",
+            "speed": P["body"]["speed"], "pct": pct}
 
 
 @router.get("/api/sim/replay/{rid}/score")
 async def replay_score(rid: str) -> dict[str, Any]:
-    row = {"return": 0.012, "drawdown": 0.03, "n_trades": 4, "hit_rate": 0.5}
-    return {"donald": row, "bot": {**row, "return": -0.004}, "benchmark_uso": {"return": 0.02, "drawdown": 0.05}, "verdict": "Stub score. Not a real result."}
+    """Made up. The _pct numbers are in percent: 1.2 is 1.2%."""
+    row = {"start_equity": 100000.0, "end_equity": 101200.0, "return_pct": 1.2, "max_drawdown_pct": 3.0, "n_trades": 4}
+    return {"accounts": {"donald": row, "bot": {**row, "return_pct": -0.4}, "jeffrey": {**row, "return_pct": 0.0, "n_trades": 0}},
+            "benchmark_uso": {"return_pct": 2.0, "max_drawdown_pct": 5.0}}
 
 
 def build(missing: bool = False) -> Any:

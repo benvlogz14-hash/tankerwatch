@@ -4,7 +4,8 @@
 (function () {
   'use strict';
   const SPEEDS = {60: 'x60', 200: 'x200', 600: 'x600'};
-  const WHO = {donald: 'Donald (blind)', bot: 'The bot', benchmark_uso: 'Just holding USO'};
+  const WHO = {donald: 'Donald (blind)', bot: 'The bot', jeffrey: 'Jeffrey', benchmark_uso: 'Just holding USO'};
+  const path = id => `/api/sim/replay/${encodeURIComponent(id)}`;
   const CSS = `.tw-rp{color:#000;font:1rem/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;background:#F0F0F0;padding:10px;display:flex;flex-direction:column;gap:12px;max-width:62em}
 .tw-rp *{box-sizing:border-box;border-radius:0}.tw-rp [hidden]{display:none!important}.tw-rp h3{font-size:1.07rem;margin:0 0 6px}.tw-rp p{margin:0 0 6px}
 .tw-rp .warn{background:#FFB000;border:1px solid #000;padding:8px 10px}.tw-rp .err{background:#fff;border:2px solid #C00000;padding:8px 10px}
@@ -21,17 +22,20 @@
     return e;
   };
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
-  const pct = (v, sign) => num(v) == null ? 'n/a' : `${sign && v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
+  const pct = (v, sign) => num(v) == null ? 'n/a' : `${sign && v > 0 ? '+' : ''}${v.toFixed(1)}%`   /* the score is already in percent */;
   const when = v => { const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'n/a'; };
   const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const KEY = 'tw-replay-id';
+  function recall() { try { return localStorage.getItem(KEY); } catch { return null; } }
+  function keep(id) { kept.id = id; try { id == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, id); } catch { /* private window */ } }
   let S = null;
-  const kept = {start: daysAgo(30), end: '', speed: '600', id: null};   // survives a visit to the dashboard to trade
+  const kept = {start: daysAgo(30), end: '', speed: '600', id: recall()};   // survives a visit to the dashboard to trade
 
   async function call(path, body) {
     const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
     const d = await r.json().catch(() => ({}));
     if (r.status === 405 || (r.status === 404 && (typeof d.detail !== 'string' || d.detail === 'Not Found'))) return {missing: true};
-    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : `Request failed (${r.status})`);
+    if (!r.ok) throw Object.assign(new Error(typeof d.detail === 'string' ? d.detail : `Request failed (${r.status})`), {status: r.status});
     return d;
   }
   const fail = (s, text) => { s.err.hidden = !text; s.err.textContent = text || ''; };
@@ -42,7 +46,7 @@
       const d = await call(path, body);
       if (S !== s) return;
       fail(s, d.missing ? 'Replay is not in this version of the app yet.' : '');
-      if (d.replay_id != null) { kept.id = d.replay_id; s.score = null; }
+      if (d.replay_id != null) { keep(d.replay_id); s.score = null; }
     } catch (e) { if (S === s) fail(s, `That did not work. ${e.message}`); }
     s.busy = false;
     return load();
@@ -51,14 +55,16 @@
     const s = S;
     if (!s) return;
     try {
-      const d = await call('/api/sim/replay/status');
-      if (S !== s) return;
+      const id = kept.id;
+      // with no replay to ask about, any answer but "no such route" shows that replay is installed
+      const d = await call(path(id ?? 'none')).catch(e => { if (e.status !== 404) throw e; return {}; });
+      if (S !== s || id !== kept.id) return;
+      if (id != null && !d.missing && d.pct === undefined) keep(null);      // the app no longer knows this replay
       s.missing = !!d.missing; s.now = d.missing ? {} : d;
-      s.on = d.replay_id != null && !(num(d.pct) >= 100);
-      if (d.replay_id != null) kept.id = d.replay_id;
+      s.on = kept.id != null && !s.missing && (typeof d.status === 'string' ? d.status === 'running' : !(num(d.pct) >= 100));
       if (s.lost) { s.lost = false; fail(s); }
       if (!s.missing && kept.id != null && !s.on && !s.score) {
-        const score = await call(`/api/sim/replay/${encodeURIComponent(kept.id)}/score`);
+        const score = await call(`${path(kept.id)}/score`);
         if (S !== s) return;
         if (!score.missing) s.score = score;
       }
@@ -76,8 +82,8 @@
     }
     s.result.hidden = !s.score || s.on;
     if (!s.result.hidden) {
-      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = s.score[k] || {}; return h('tr', {}, h('td', {}, name), h('td', {}, pct(r.return, true)), h('td', {}, pct(num(r.drawdown) == null ? null : Math.abs(r.drawdown))),
-        h('td', {}, num(r.n_trades) ?? (k === 'benchmark_uso' ? '' : 'n/a')), h('td', {}, k === 'benchmark_uso' ? '' : pct(r.hit_rate))); }));
+      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
+        h('td', {}, num(r.n_trades) ?? (k === 'benchmark_uso' ? '' : 'n/a'))); }));
       s.verdict.textContent = typeof s.score.verdict === 'string' ? s.score.verdict : '';
     }
   }
@@ -88,14 +94,14 @@
     const field = (name, e, k) => { e.value = kept[k]; e.addEventListener('change', () => { kept[k] = e.value; }); return h('label', {}, name, e); };
     s.err = h('div', {class: 'err', role: 'alert', hidden: true});
     s.none = h('div', {class: 'err', role: 'status', hidden: true}, 'Replay is not in this version of the app yet, so these controls are off.');
-    s.go = h('button', {type: 'submit'}, 'Start replay'); s.stop = h('button', {type: 'button', onclick: () => act('/api/sim/replay/stop', {})}, 'Stop');
+    s.go = h('button', {type: 'submit'}, 'Start replay'); s.stop = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/stop`, {})}, 'Stop');
     s.fields = h('fieldset', {style: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 14px'},
       field('Start on', h('input', {type: 'date', required: true, max: daysAgo(1)}), 'start'), field('End on (blank for today)', h('input', {type: 'date', max: daysAgo(0)}), 'end'),
       field('Speed', h('select', {}, Object.entries(SPEEDS).map(([v, t]) => h('option', {value: v}, t))), 'speed'));
     s.clock = h('div', {class: 'clock'}); s.bar = h('progress', {max: 100, value: 0, 'aria-label': 'Replay progress'}); s.span = h('p', {});
     s.run = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Replay clock'), s.clock, s.bar, s.span, h('p', {}, 'Nothing after this moment is shown anywhere in the app. ', h('a', {href: '#dashboard'}, 'Trade it on the Paper Desk.')));
     s.body = h('tbody'); s.verdict = h('p', {style: 'margin-top:8px'});
-    s.result = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Score of the last replay'), h('table', {}, h('thead', {}, h('tr', {}, ['Account', 'Return', 'Worst drop', 'Trades', 'Winning trades'].map(t => h('th', {scope: 'col'}, t)))), s.body), s.verdict);
+    s.result = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Score of the last replay'), h('table', {}, h('thead', {}, h('tr', {}, ['Account', 'Return', 'Worst drop', 'Trades'].map(t => h('th', {scope: 'col'}, t)))), s.body), s.verdict);
     root.replaceChildren(h('div', {class: 'tw-rp'},
       h('div', {class: 'warn'}, h('p', {}, h('b', {}, 'Practice money only. '), 'One replay says little: a good score can be luck. Judge many replays from different dates.')),
       s.err, s.none,
