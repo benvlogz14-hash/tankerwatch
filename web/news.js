@@ -6,7 +6,7 @@
   const CSS = `.tw-nw{color:#000;font:1rem/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;background:#F0F0F0;padding:10px;display:flex;flex-direction:column;gap:10px}
 .tw-nw *{box-sizing:border-box;border-radius:0}.tw-nw [hidden]{display:none!important}
 .tw-nw-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.tw-nw select,.tw-nw input{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;min-width:0}
+.tw-nw select,.tw-nw input{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;min-width:0;height:auto}
 .tw-nw ul{list-style:none;margin:0;padding:0;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080}
 .tw-nw li{display:grid;grid-template-columns:7.2em 1fr;gap:2px 12px;padding:8px 10px;border-bottom:1px solid #C0C0C0}.tw-nw li:last-child{border:0}
 .tw-nw a{color:#000080;overflow-wrap:anywhere}.tw-nw a:visited{color:#5A005A}.tw-nw a:focus-visible{outline:1px dotted #000}
@@ -61,7 +61,7 @@
     s.note.textContent = d.data_mode === 'simulation' ? 'The app is on made-up data, so the news reader is off. It starts when you switch to live data in Settings.'
       : !d.enabled ? 'The news reader is switched off in Settings.'
       : d.checked ? `No news source has answered since ${when(d.checked)} UTC, so this list may be out of date.` : 'Waiting for the first news check.';
-    s.count.textContent = d.stories.length ? `${d.stories.length} stories. Headlines pointing to higher oil: ${d.lean.up}, lower: ${d.lean.down}, unclear: ${d.lean.unclear}.` : '';
+    s.count.textContent = d.stories.length ? `${d.stories.length} ${d.stories.length === 1 ? 'story' : 'stories'}. Headlines pointing to higher oil: ${d.lean.up}, lower: ${d.lean.down}, unclear: ${d.lean.unclear}.` : '';
     s.list.replaceChildren(...(d.stories.length ? d.stories.map(n => h('li', {}, h('span', {class: 'muted'}, when(n.ts)),
       h('div', {}, h('a', {href: /^https?:\/\//.test(n.url) ? n.url : null, target: '_blank', rel: 'noopener noreferrer'}, n.title),
         h('div', {class: 'muted'}, [n.source, ...n.topics.map(t => TOPICS[t] || t)].join(' · '),
