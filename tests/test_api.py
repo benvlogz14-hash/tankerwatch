@@ -491,3 +491,37 @@ def test_replay_clock_caps_vessel_detail_legs_and_equity(client):
     assert client.get(f"/api/vessels/{mmsi}").json()["static"]["eta"] == "2099-01-01 00:00"      # back on the wall clock
     assert len(client.get("/api/trading/equity?account=bot").json()) >= 11
     assert len([o for o in client.get("/api/trading/orders?account=bot").json() if o["id"].startswith("blind-")]) == 2
+
+
+def test_bot_log_lines_reach_the_live_log_once():
+    """bot._log publishes its entry to the bus itself and marks the logging record ``tw_bus``; the scheduler's
+    _BusLogHandler must skip such records or the dashboard shows every bot line twice."""
+    import logging
+    from tankerwatch.scheduler import _BusLogHandler
+
+    async def go():
+        loop = asyncio.get_running_loop()
+        seen: list = []
+        unsub = bus.subscribe("log", lambda t, d: seen.append(d))
+        h = _BusLogHandler(loop)
+        logger = logging.getLogger("tankerwatch.trading.bot")
+        logger.addHandler(h)
+        try:
+            logger.info("order filled", extra={"tw_bus": True})   # the bot publishes this one itself
+            logger.warning("futures are not tradable")             # a plain record is forwarded
+            await asyncio.sleep(0.05)
+        finally:
+            logger.removeHandler(h)
+            unsub()
+        return [e.get("msg") for e in seen]
+
+    msgs = asyncio.run(go())
+    # (the app under test may have its own handler on the same logger, so count kinds, not copies)
+    assert "futures are not tradable" in msgs and "order filled" not in msgs, msgs
+
+
+def test_connector_failure_text_is_the_reason_not_the_class_name():
+    from tankerwatch.ingest.base import why
+    assert why(RuntimeError("adsb.lol: HTTP 403 from https://api.adsb.lol/v2/mil")) == "adsb.lol: HTTP 403 from https://api.adsb.lol/v2/mil"
+    assert why(RuntimeError("")) == "RuntimeError"
+    assert why(RuntimeError("x" * 500), 40).endswith("…") and len(why(RuntimeError("x" * 500), 40)) == 40

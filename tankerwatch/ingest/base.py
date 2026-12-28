@@ -12,6 +12,15 @@ from ..models import ConnectorKind, ConnectorStatus, utcnow
 log = logging.getLogger("tankerwatch.ingest")
 
 
+def why(e: BaseException, limit: int = 160) -> str:
+    """A failure in words a founder can read: the exception's message (secrets redacted, cut to ``limit``),
+    falling back to the class name only when there is no message ("RuntimeError: adsblol: RuntimeError" told nobody anything)."""
+    text = " ".join(redact_secrets(str(e)).split())
+    if not text:
+        return type(e).__name__
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 class Connector:
     """Subclass and implement `async def run(self)`. `run` should loop until `self._stop.is_set()`.
     Raise to trigger backoff+retry; call `self.mark_live()` on each good message."""
@@ -98,8 +107,8 @@ class Connector:
                 if self.status.messages > messages_before:
                     backoff = self.initial_backoff
                 self.current_backoff = backoff
-                detail = redact_secrets(f"{type(e).__name__}: {e}")
-                log.warning("%s failed: %s (retry in %.0fs)", self.name, redact_secrets(str(e)), backoff)
+                detail = why(e) if isinstance(e, RuntimeError) else redact_secrets(f"{type(e).__name__}: {why(e)}")
+                log.warning("%s failed: %s (retry in %.0fs)", self.name, detail, backoff)
                 await self._set("degraded" if self.status.messages else "error", f"{detail} — retry in {backoff:.0f}s")
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=backoff)
