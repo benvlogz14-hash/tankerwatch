@@ -183,7 +183,10 @@ def _apply_env(cfg: dict) -> dict:
         node = cfg
         for p in path[:-1]:
             node = node.setdefault(p, {})
-        node[path[-1]] = _coerce(v)
+        # TW_KEYS__<NAME> is a secret: it must reach the connector exactly as typed. _coerce would turn a
+        # digit-only key into an int (dropping leading zeros), '1234E567' into inf, 'on' into True and
+        # 'null' into '' - silently, with the connector then failing as if the key were wrong.
+        node[path[-1]] = v if path[0] == "keys" else _coerce(v)
     return cfg
 
 

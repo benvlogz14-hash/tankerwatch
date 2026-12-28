@@ -155,14 +155,23 @@ async def _count(db: Database, sql: str, params: tuple = ()) -> int:
 
 
 def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
-    """Drop masked key values so a round-tripped GET body never overwrites real secrets."""
+    """Drop masked key values so a round-tripped GET body never overwrites real secrets.
+
+    A key value that is not a string (an object, list or boolean) is a malformed body: it is refused with 422
+    *before* ``str()`` could turn it into a Python repr that validate_shape would then accept and save over the
+    real secret. (A bare JSON number is kept as its text, which is what the user typed.)
+    """
     out = dict(update)
     keys = out.get("keys")
+    if keys is not None and not isinstance(keys, dict):
+        raise HTTPException(422, "config rejected: keys must be a mapping of name -> string")
     if isinstance(keys, dict):
         cleaned = {}
         for k, v in keys.items():
             if v is None:
                 continue
+            if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+                raise HTTPException(422, f"config rejected: keys.{k} must be a string, got {type(v).__name__}")
             s = str(v)
             if MASK_CHAR in s:
                 continue
