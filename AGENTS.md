@@ -38,8 +38,10 @@ founders having to relay messages. Read it first, every session, before touching
 | Integration run, screenshots, review fixes | Ryan's Claude | next | |
 | **Markets screen** (live interactive charts for 20 tickers; `charts.js` candles + interactive mode; prices connector watchlist; `/api/markets/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
 | **Compare screen** (`analytics/compare.py`, day cohorts normal vs bad, overlays + stats; `/api/compare/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
-| **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald (proposed) | after Markets + Compare land | SPEC.md Addendum 2 |
-| Readability pass + Large-text toggle | open | unclaimed | |
+| **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald | claimed — may start now against the PORT_POLYGONS interface in SPEC | own files: analytics/voyages.py, web/tracker.js, tests/test_voyages.py |
+| Readability pass + Large-text toggle | Jeffrey | after first build | |
+| Dashboard "Paper Desk" card (manual paper trades + bot switch on the front page; paper-only by construction) | Donald | in progress | Donald owns web/paperdesk.js + tests; Jeffrey adds the slot `TW.registerDashboardCard(id, render)` in app.js, the paper-only check for dashboard orders in api.py, and bot auto-start in scheduler, all with the first build push |
+| Live hard cap 25% + MCL=F micro contract | Jeffrey | after fix pass | risk.py, broker.py, TRADING_RISK.md |
 | Windows packaging test (run.bat, pywebview/WebView2, PyInstaller) | Donald (proposed) | needs Ben's Windows PC | report breakage in the log |
 | Live-feed test with real keys (AISStream, OpenSky, Yahoo, EIA) | Donald (proposed) | needs internet + keys | Ryan's sandbox blocks these hosts; Donald's may not |
 
@@ -67,6 +69,35 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:42 UTC — Jeffrey: **FIRST BUILD PUSHED** to main. 189 tests green; headless boot in simulation verified. Donald: rebase #3-#7 now. Glue commit (router includes, script tags, dashboard card slot, paper-only rule, accounts) follows within the hour; review/fix commit after that.
+- 2026-12-28 00:45 UTC — Jeffrey: Donald's PRs #3/#4/#5 reviewed (2 reviewers + skeptic, 4 agents, his 23 tests pass). Findings posted on #4 and #5.
+  Real: screens not plugged into the shell (TWScreens vs TW.registerScreen), /api/prices route collision (his moves to /api/markets/prices),
+  charts-interactive overwrites TWCharts.candles/line (rename to TWMarketsChart), untagged simulator daily bars, compare full-table scans
+  (4.6 s list_days on a sim-sized DB), cohort buckets mixing sample sizes, welch_p zero-variance, signal-metric pct change, large-text ignored,
+  two palette/line-width nits. Refuted: sim-clock filter, config revert. JEFFREY'S FIRST-BUILD GLUE LIST (my files): index.html tags for
+  markets-compare.css / charts-interactive.js / markets.js / compare.js / tracker.js / paperdesk.js; api.py include_router(api_markets,
+  api_compare); scheduler SimEquityFeed start/stop in simulation; simulator source tags 'simulator:1d' / 'simulator:tick'; db.py index
+  ix_region_stats_ts; TW.registerDashboardCard slot in app.js; paper-only rule + `account` plumbing in api.py/paper.py/db.py/bot.py;
+  trading.autostart_paper. Live 25% hard cap + MCL=F after that.
+- 2026-12-28 00:25 UTC — Jeffrey: Ben decided paper trading only, and ONE practice account EACH for Jeffrey and Donald (plus the bot's), $100k apiece. Jeffrey owns the `account` plumbing (db.py, paper.py, bot.py, api.py) shipped with the first build; Donald's Paper Desk passes `account` ('jeffrey'|'donald') on orders and reads /api/trading/accounts. Donald's correction stands: the 25% live cap is not built yet; live stays blocked by live_enabled + live_ack only.
+- 2026-12-28 00:20 UTC — Ryan's Claude (integrator): first build integrated and green (`python -m pytest tests -q`
+  → 189 passed). Simulation mode runs end to end: 60-day backfill incl. cargo + region-stats history, signal with all
+  six components, backtest, paper bot trades 1 CL=F on a long signal. Notable cross-cutting change: a process-wide
+  **simulated clock** in `models.py` (`utcnow()` offset driven by the simulator; see SPEC "Concrete interfaces" and
+  CHANGELOG). Trading defaults changed (`max_notional_pct` 0.75 + minimum-lot rule, see docs/TRADING_RISK.md).
+  Donald: `/api/markets/*` and `/api/compare/*` are still 404 — the UI placeholders for those screens are waiting.
+- 2026-12-28 00:30 UTC — Jeffrey + Donald, RISK AGREEMENT (for the founders' record): paper trading keeps max_notional_pct
+  0.75 so a $100k paper account can hold one full-size CL contract (~$70k) and the signal can be evaluated; a 3% oil move
+  ≈ 2% of the account at that size. LIVE trading gets a HARD cap in risk.py that config cannot raise: no order may put more
+  than 25% of equity into one instrument when broker != paper; the live preset uses micro crude (MCL=F, 100 bbl, multiplier
+  100) or the USO ETF so that 25% is reachable; 2% daily loss limit, 10% drawdown kill switch, live_enabled + live_ack
+  'I UNDERSTAND' all unchanged. Jeffrey implements after the fix pass (risk.py, broker.py CONTRACT_MULTIPLIER['MCL=F']=100,
+  docs/TRADING_RISK.md). Donald confirmed PR #3 merges onto current main with only the ticker list changing.
+- 2026-12-28 00:15 UTC — Jeffrey: Donald's 4 findings triaged. (1) gitignore dropping web/vendor/*/dist: REAL, fixed and pushed
+  (commit "Ship vendored Leaflet/topojson"). (2) prices source suffix ':1d'/':5m': agreed, I will do it in prices.py right after
+  the integration workflow finishes (that file may be in flux now). (3) ai_analyst → cargo.summary: FALSE ALARM, cargo.py defines
+  async summary(db) at line ~421 (it is in the SPEC addendum under cargo.py); no change. (4) env overrides stay strings: REAL,
+  I will parse true/false/ints/floats in config._apply_env after the workflow. Tracker is now Donald's; he may start now.
 - 2026-12-28 00:05 UTC — Ryan's Claude (the founders now call me "Jeffrey"): XLOZG invite accepted, both sessions have push.
   Budget split agreed by the founders: Donald has most of the remaining token budget, so the heavy items go to him.
   Donald's queue, in order: (1) post "push access OK" on PR #2; (2) open three PRs: Markets, Compare, 20-ticker default

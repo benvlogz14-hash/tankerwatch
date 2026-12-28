@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TankerWatch</title>
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="window" id="window" role="application" aria-label="TankerWatch">
+
+  <!-- ===== title bar ===== -->
+  <div class="titlebar" id="titlebar">
+    <span class="app-icon" data-icon="ship" data-size="16"></span>
+    <span class="title">TankerWatch <span class="path" id="title-path">— TANKER.WATCH/DASHBOARD</span></span>
+    <span class="winbtns">
+      <button class="winbtn" id="win-min" title="Minimize" aria-label="Minimize">▁</button>
+      <button class="winbtn" id="win-max" title="Maximize" aria-label="Maximize">▢</button>
+      <button class="winbtn" id="win-close" title="Close" aria-label="Close">✕</button>
+    </span>
+  </div>
+
+  <!-- ===== menu bar ===== -->
+  <nav class="menubar" id="menubar" aria-label="Main menu"></nav>
+
+  <!-- ===== toolbar ===== -->
+  <div class="toolbar" id="toolbar" role="toolbar" aria-label="Screens"></div>
+
+  <!-- ===== body ===== -->
+  <div class="body">
+    <aside class="tree-pane" aria-label="Navigation">
+      <ul class="tree" id="tree" role="tree" aria-label="Screens"></ul>
+    </aside>
+
+    <main class="content" id="content">
+
+      <!-- ---------- DASHBOARD ---------- -->
+      <section class="screen" id="screen-dashboard" data-screen="dashboard" aria-labelledby="h-dashboard">
+        <header class="module-header">
+          <h1 id="h-dashboard">TANKER.WATCH</h1>
+          <span class="meta" id="dash-meta">—</span>
+        </header>
+        <div class="tile-grid" id="kpi-tiles">
+          <div class="tile" id="tile-laden"><div class="tile-head"><span data-icon="ship"></span>Laden bbl at sea</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
+          <div class="tile" id="tile-storage"><div class="tile-head"><span data-icon="barrel"></span>Floating storage</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
+          <div class="tile" id="tile-loadings"><div class="tile-head"><span data-icon="folder"></span>Loadings / day</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
+          <div class="tile" id="tile-wti"><div class="tile-head"><span data-icon="chart"></span>WTI CL=F</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div><canvas class="spark" id="spark-wti" width="200" height="18"></canvas></div>
+          <div class="tile" id="tile-signal"><div class="tile-head"><span data-icon="signal"></span>Signal</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
+          <div class="tile" id="tile-pnl"><div class="tile-head"><span data-icon="dollar"></span>PnL</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div><canvas class="spark" id="spark-pnl" width="200" height="18"></canvas></div>
+        </div>
+
+        <div class="cols-map">
+          <div class="stack">
+            <div class="row between">
+              <h2 class="section-title">World fleet</h2>
+              <span class="mono muted" id="dash-map-meta">—</span>
+            </div>
+            <div class="map-box compact crt-target" id="dash-map-slot">
+              <div class="map-host" id="map-host">
+                <div id="dash-map"></div>
+                <div class="map-placeholder" id="map-placeholder">MAP MODULE LOADING…</div>
+              </div>
+            </div>
+          </div>
+          <div class="stack">
+            <h2 class="section-title">Current signal</h2>
+            <div class="panel signal-card" id="dash-signal">
+              <div class="signal-head">
+                <span class="signal-dir flat" id="dash-signal-dir">FLAT</span>
+                <span class="mono" id="dash-signal-z">z —</span>
+                <span class="mono muted" id="dash-signal-ts">—</span>
+              </div>
+              <div class="meter-row"><span class="progress-label">strength</span><div class="progress" id="dash-signal-strength"></div><span class="progress-label" id="dash-signal-strength-txt">0%</span></div>
+              <div class="gauge-box" id="dash-gauge"></div>
+              <div class="signal-explain" id="dash-signal-explain">No signal computed yet — waiting for fleet statistics.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack" style="margin-top:8px">
+          <div class="row between">
+            <h2 class="section-title">Live log</h2>
+            <span class="row">
+              <span class="mono muted" id="log-count">0 lines</span>
+              <button class="btn sm" id="log-clear">Clear</button>
+            </span>
+          </div>
+          <div class="terminal crt-target" id="terminal" role="log" aria-live="polite" aria-label="Live log" tabindex="0">
+            <div id="terminal-lines"></div>
+            <div class="tline">C:\TANKERWATCH&gt;<span class="cursor"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- MAP ---------- -->
+      <section class="screen fill" id="screen-map" data-screen="map" aria-labelledby="h-map">
+        <header class="module-header">
+          <h2 id="h-map">TANKER.WATCH/MAP</h2>
+          <span class="meta" id="map-meta">—</span>
+        </header>
+        <div class="map-controls" id="map-controls">
+          <span class="row">
+            <strong>Layers:</strong>
+            <label class="check"><input type="checkbox" data-layer="laden" checked>Laden</label>
+            <label class="check"><input type="checkbox" data-layer="ballast" checked>Ballast</label>
+            <label class="check"><input type="checkbox" data-layer="partial" checked>Partial</label>
+            <label class="check"><input type="checkbox" data-layer="unknown" checked>Unknown</label>
+            <label class="check"><input type="checkbox" data-layer="aircraft" checked>Aircraft</label>
+            <label class="check"><input type="checkbox" data-layer="osm">OSM tiles (online)</label>
+          </span>
+          <span class="legend" id="map-legend">
+            <strong>Legend:</strong>
+            <span><i class="glyph" style="background:#C00000"></i>laden</span>
+            <span><i class="glyph" style="background:#008080"></i>ballast</span>
+            <span><i class="glyph" style="background:#FFB000"></i>partial</span>
+            <span><i class="glyph" style="background:#808080"></i>unknown</span>
+            <span><i class="glyph tri"></i>aircraft</span>
+          </span>
+          <span class="row" style="margin-left:auto">
+            <span class="tag" id="map-count">0 vessels · 0 aircraft</span>
+            <button class="btn sm" id="map-fit">Fit world</button>
+            <input type="search" id="map-find" placeholder="Find MMSI / name" aria-label="Find vessel" style="width:160px">
+            <button class="btn sm" id="map-find-btn">Focus</button>
+          </span>
+        </div>
+        <div class="map-box full crt-target" id="full-map-slot"></div>
+      </section>
+
+      <!-- ---------- FLEET ---------- -->
+      <section class="screen" id="screen-fleet" data-screen="fleet" aria-labelledby="h-fleet">
+        <header class="module-header">
+          <h2 id="h-fleet">TANKER.WATCH/FLEET</h2>
+          <span class="meta" id="fleet-meta">—</span>
+        </header>
+        <div class="filter-bar">
+          <label>Filter <input type="search" id="fleet-filter" placeholder="name, MMSI, class, destination…" aria-label="Filter fleet"></label>
+          <label>State
+            <select id="fleet-state">
+              <option value="">all</option>
+              <option value="laden">laden</option>
+              <option value="partial">partial</option>
+              <option value="ballast">ballast</option>
+              <option value="unknown">unknown</option>
+            </select>
+          </label>
+          <label>Class
+            <select id="fleet-class"><option value="">all</option></select>
+          </label>
+          <button class="btn sm" id="fleet-refresh">Refresh</button>
+          <span class="muted" id="fleet-count"></span>
+        </div>
+        <div class="table-wrap" id="fleet-table-wrap" style="max-height: calc(100vh - 230px)">
+          <table class="grid" id="fleet-table">
+            <thead><tr id="fleet-head"></tr></thead>
+            <tbody id="fleet-body"></tbody>
+          </table>
+        </div>
+        <div id="fleet-empty"></div>
+      </section>
+
+      <!-- ---------- CARGO ---------- -->
+      <section class="screen" id="screen-cargo" data-screen="cargo" aria-labelledby="h-cargo">
+        <header class="module-header">
+          <h2 id="h-cargo">TANKER.WATCH/CARGO</h2>
+          <span class="meta" id="cargo-meta">—</span>
+        </header>
+        <div id="cargo-empty"></div>
+        <div id="cargo-content" class="hidden">
+          <div class="cols-map">
+            <div class="stack">
+              <div class="cols-2">
+                <fieldset class="group">
+                  <legend>Vessel</legend>
+                  <dl class="kv" id="cargo-static"></dl>
+                </fieldset>
+                <fieldset class="group">
+                  <legend>Cargo estimate</legend>
+                  <dl class="kv" id="cargo-estimate"></dl>
+                  <div class="meter-row" style="margin-top:6px"><span class="progress-label">laden</span><div class="progress green" id="cargo-laden-bar"></div><span class="progress-label" id="cargo-laden-txt">—</span></div>
+                  <div class="meter-row" style="margin-top:4px"><span class="progress-label">conf. </span><div class="progress" id="cargo-conf-bar"></div><span class="progress-label" id="cargo-conf-txt">—</span></div>
+                </fieldset>
+              </div>
+              <h3 class="section-title">Draught history (m)</h3>
+              <div class="chart-well" id="cargo-draught-chart"></div>
+              <div class="row between">
+                <h3 class="section-title">Speed over ground (kn)</h3>
+                <span class="chart-caption" id="cargo-sog-caption"></span>
+              </div>
+              <div class="chart-well short" id="cargo-sog-spark"></div>
+            </div>
+            <div class="stack">
+              <div class="row between">
+                <h3 class="section-title">Track</h3>
+                <button class="btn sm" id="cargo-open-map">Open in map</button>
+              </div>
+              <div class="map-box cargo crt-target" id="cargo-map-slot"></div>
+              <h3 class="section-title">Recent positions</h3>
+              <div class="table-wrap" style="max-height:260px">
+                <table class="grid" id="cargo-track-table">
+                  <thead><tr><th>Time (UTC)</th><th class="num">Lat</th><th class="num">Lon</th><th class="num">SOG</th><th class="num">Draught</th></tr></thead>
+                  <tbody id="cargo-track-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- SIGNALS ---------- -->
+      <section class="screen" id="screen-signals" data-screen="signals" aria-labelledby="h-signals">
+        <header class="module-header">
+          <h2 id="h-signals">TANKER.WATCH/SIGNALS</h2>
+          <span class="meta" id="signals-meta">—</span>
+        </header>
+        <div class="cols-2">
+          <div class="stack">
+            <div class="panel signal-card">
+              <div class="signal-head">
+                <span class="signal-dir flat" id="sig-dir">FLAT</span>
+                <span class="mono" id="sig-value">value —</span>
+                <span class="mono" id="sig-z">z —</span>
+                <span class="mono muted" id="sig-ts">—</span>
+              </div>
+              <div class="meter-row"><span class="progress-label">strength</span><div class="progress" id="sig-strength"></div><span class="progress-label" id="sig-strength-txt">0%</span></div>
+              <div class="signal-explain" id="sig-explain">No signal yet.</div>
+            </div>
+            <h3 class="section-title">Components</h3>
+            <div class="table-wrap" style="max-height:260px">
+              <table class="grid" id="sig-components">
+                <thead><tr><th>Component</th><th class="num">Value</th><th class="num">Z-score</th><th class="num">Weight</th><th class="num">Contribution</th></tr></thead>
+                <tbody id="sig-components-body"></tbody>
+              </table>
+            </div>
+            <div id="sig-components-empty"></div>
+          </div>
+          <div class="stack">
+            <h3 class="section-title">Component z-scores</h3>
+            <div class="chart-well" id="sig-zbars"></div>
+            <h3 class="section-title">Signal history</h3>
+            <div class="chart-well short" id="sig-history"></div>
+          </div>
+        </div>
+        <fieldset class="group" style="margin-top:10px">
+          <legend>Backtest (walk-forward, no look-ahead)</legend>
+          <div class="row" style="margin-bottom:6px">
+            <label>Days <input type="number" id="bt-days" value="60" min="10" max="730" style="width:70px"></label>
+            <button class="btn default" id="bt-run">Run backtest</button>
+            <span class="mono muted" id="bt-status"></span>
+          </div>
+          <div class="cols-map">
+            <div class="chart-well tall" id="bt-equity"></div>
+            <div class="stats-grid" id="bt-stats"></div>
+          </div>
+          <div id="bt-empty"></div>
+        </fieldset>
+      </section>
+
+      <!-- ---------- TRADING ---------- -->
+      <section class="screen" id="screen-trading" data-screen="trading" aria-labelledby="h-trading">
+        <header class="module-header">
+          <h2 id="h-trading">TANKER.WATCH/TRADING</h2>
+          <span class="meta" id="trading-meta">—</span>
+        </header>
+        <div class="tile-grid" id="pf-tiles">
+          <div class="tile" id="pf-equity"><div class="tile-head"><span data-icon="dollar"></span>Equity</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+          <div class="tile" id="pf-cash"><div class="tile-head"><span data-icon="floppy"></span>Cash</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+          <div class="tile" id="pf-daily"><div class="tile-head"><span data-icon="chart"></span>Daily PnL</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+          <div class="tile" id="pf-dd"><div class="tile-head"><span data-icon="warning"></span>Drawdown</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+          <div class="tile" id="pf-broker"><div class="tile-head"><span data-icon="plug"></span>Broker</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+          <div class="tile" id="pf-bot"><div class="tile-head"><span data-icon="gear"></span>Bot</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
+        </div>
+        <div class="row between" style="margin-bottom:8px">
+          <span class="btn-row">
+            <button class="btn icon default" id="bot-start"><span data-icon="play"></span>Start bot</button>
+            <button class="btn icon" id="bot-stop"><span data-icon="stop"></span>Stop bot</button>
+            <button class="btn icon" id="bot-reset"><span data-icon="refresh"></span>Reset paper account</button>
+          </span>
+          <div class="notice locked" id="live-notice">
+            <span data-icon="key"></span>
+            <span id="live-notice-text">LIVE TRADING LOCKED — paper broker only. Unlock requires typing the acknowledgement phrase.</span>
+            <button class="btn sm" id="live-toggle">Unlock…</button>
+          </div>
+        </div>
+        <div class="cols-2">
+          <div class="stack">
+            <h3 class="section-title">Positions</h3>
+            <div class="table-wrap" style="max-height:220px">
+              <table class="grid" id="pos-table">
+                <thead><tr><th>Symbol</th><th class="num">Qty</th><th class="num">Avg price</th><th class="num">Market</th><th class="num">Unrealized</th><th class="num">Realized</th></tr></thead>
+                <tbody id="pos-body"></tbody>
+              </table>
+            </div>
+            <div id="pos-empty"></div>
+            <fieldset class="group">
+              <legend>Manual order</legend>
+              <form id="order-form" class="row" autocomplete="off">
+                <label>Symbol <select id="ord-symbol"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select></label>
+                <label>Side <select id="ord-side"><option value="buy">buy</option><option value="sell">sell</option></select></label>
+                <label>Qty <input type="number" id="ord-qty" value="1" min="0.0001" step="any" style="width:80px"></label>
+                <label>Type <select id="ord-type"><option value="market">market</option><option value="limit">limit</option></select></label>
+                <label>Limit <input type="number" id="ord-limit" step="any" style="width:90px" disabled></label>
+                <button type="submit" class="btn default">Submit</button>
+              </form>
+            </fieldset>
+          </div>
+          <div class="stack">
+            <div class="row between">
+              <h3 class="section-title">Orders</h3>
+              <button class="btn sm" id="orders-refresh">Refresh</button>
+            </div>
+            <div class="table-wrap" style="max-height:330px">
+              <table class="grid" id="orders-table">
+                <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Broker</th></tr></thead>
+                <tbody id="orders-body"></tbody>
+              </table>
+            </div>
+            <div id="orders-empty"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- CONNECTORS ---------- -->
+      <section class="screen" id="screen-connectors" data-screen="connectors" aria-labelledby="h-connectors">
+        <header class="module-header">
+          <h2 id="h-connectors">TANKER.WATCH/CONNECTORS</h2>
+          <span class="meta" id="connectors-meta">—</span>
+        </header>
+        <fieldset class="group" style="margin-bottom:8px">
+          <legend>Monthly API budget</legend>
+          <div class="budget-box">
+            <div class="meter-row">
+              <div class="progress" id="budget-bar"></div>
+              <span class="progress-label" id="budget-txt">$0 / $150</span>
+            </div>
+            <span class="muted" id="budget-hint">Sum of monthly cost of running connectors vs. cap in config (budget.monthly_cap_usd).</span>
+          </div>
+        </fieldset>
+        <div class="row" style="margin-bottom:6px">
+          <button class="btn sm" id="conn-start-all">Start all</button>
+          <button class="btn sm" id="conn-stop-all">Stop all</button>
+          <button class="btn sm" id="conn-refresh">Refresh</button>
+          <span class="muted">Keys are stored in config.yaml on this machine and never shown back in full.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="grid" id="conn-table">
+            <thead><tr><th></th><th>Connector</th><th>Kind</th><th>State</th><th class="num">Msgs</th><th>Last msg</th><th class="num">$/mo</th><th>API key</th><th>Actions</th></tr></thead>
+            <tbody id="conn-body"></tbody>
+          </table>
+        </div>
+        <div id="conn-empty"></div>
+      </section>
+
+      <!-- ---------- SETTINGS ---------- -->
+      <section class="screen" id="screen-settings" data-screen="settings" aria-labelledby="h-settings">
+        <header class="module-header">
+          <h2 id="h-settings">TANKER.WATCH/SETTINGS</h2>
+          <span class="meta" id="settings-meta">config.yaml</span>
+        </header>
+        <form id="settings-form" class="stack" autocomplete="off" style="max-width:760px">
+          <fieldset class="group">
+            <legend>Data</legend>
+            <div class="form-grid">
+              <label for="set-mode">Data mode</label>
+              <select id="set-mode">
+                <option value="simulation">simulation — synthetic fleet, works offline</option>
+                <option value="hybrid">hybrid — live where keys exist, simulator fills gaps</option>
+                <option value="live">live — real AIS / ADS-B / prices only</option>
+              </select>
+              <label for="set-budget">Monthly budget cap (USD)</label>
+              <input type="number" id="set-budget" min="0" step="1" style="width:120px">
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Trading</legend>
+            <div class="form-grid">
+              <label for="set-instrument">Instrument</label>
+              <select id="set-instrument"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select>
+              <label for="set-broker">Broker</label>
+              <select id="set-broker"><option value="paper">paper (internal)</option><option value="alpaca">alpaca</option><option value="ibkr">ibkr</option></select>
+              <label for="set-cash">Starting cash (USD)</label>
+              <input type="number" id="set-cash" min="0" step="100" style="width:140px">
+              <label for="set-notional">Max notional per instrument (%)</label>
+              <input type="number" id="set-notional" min="0" max="100" step="0.5" style="width:90px">
+              <label for="set-daily">Daily loss limit (%)</label>
+              <input type="number" id="set-daily" min="0" max="100" step="0.1" style="width:90px">
+              <label for="set-dd">Max drawdown kill switch (%)</label>
+              <input type="number" id="set-dd" min="0" max="100" step="0.5" style="width:90px">
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Cargo model</legend>
+            <div class="form-grid">
+              <label for="set-bbl">Barrels per tonne</label>
+              <input type="number" id="set-bbl" min="5" max="9" step="0.01" style="width:90px">
+              <label for="set-stale">Stale draught after (hours)</label>
+              <input type="number" id="set-stale" min="1" step="1" style="width:90px">
+            </div>
+          </fieldset>
+          <fieldset class="group">
+            <legend>Display</legend>
+            <div class="form-grid">
+              <label for="set-crt">CRT scanlines</label>
+              <label class="check"><input type="checkbox" id="set-crt">Overlay faint scanlines on map and log panels</label>
+              <label for="set-large">Large text</label>
+              <label class="check"><input type="checkbox" id="set-large">Enlarge all text by 15% (remembered on this machine)</label>
+            </div>
+          </fieldset>
+          <div class="btn-row">
+            <button type="submit" class="btn default">Save</button>
+            <button type="button" class="btn" id="settings-reload">Reload</button>
+            <span class="mono muted" id="settings-status"></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- ---------- PLANNED MODULES (SPEC.md Addendum 2; bodies plug in via TW.registerScreen) ---------- -->
+      <section class="screen" id="screen-markets" data-screen="markets" aria-labelledby="h-markets">
+        <header class="module-header"><h2 id="h-markets">TANKER.WATCH/MARKETS</h2><span class="meta">module slot</span></header>
+        <div class="planned-body"></div>
+      </section>
+      <section class="screen" id="screen-compare" data-screen="compare" aria-labelledby="h-compare">
+        <header class="module-header"><h2 id="h-compare">TANKER.WATCH/COMPARE</h2><span class="meta">module slot</span></header>
+        <div class="planned-body"></div>
+      </section>
+      <section class="screen" id="screen-tracker" data-screen="tracker" aria-labelledby="h-tracker">
+        <header class="module-header"><h2 id="h-tracker">TANKER.WATCH/TRACKER</h2><span class="meta">module slot</span></header>
+        <div class="planned-body"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== status bar ===== -->
+  <div class="statusbar" id="statusbar">
+    <div class="scell grow" id="status-text">Ready.</div>
+    <div class="scell" id="status-leds" title="Connectors"><span class="led-row" id="led-row"></span></div>
+    <div class="scell" id="status-mode">MODE: —</div>
+    <div class="scell" id="status-ws"><span class="led grey" id="ws-led"></span><span id="ws-text">WS offline</span></div>
+    <div class="scell" id="status-msgs"><span class="num" id="msg-count">0</span>&nbsp;new messages</div>
+    <div class="scell clock" id="clock">--:--:-- UTC</div>
+  </div>
+</div>
+
+<!-- ===== modal dialog ===== -->
+<div class="modal-backdrop" id="modal" role="presentation">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-text">
+    <div class="titlebar"><span class="title" id="dlg-title">TankerWatch</span><span class="winbtns"><button class="winbtn" id="dlg-x" aria-label="Close">✕</button></span></div>
+    <div class="dlg-body"><span class="dlg-icon" id="dlg-icon"></span><div class="dlg-text" id="dlg-text"></div></div>
+    <div class="dlg-input hidden" id="dlg-input-wrap"><input type="text" id="dlg-input" aria-label="Dialog input"></div>
+    <div class="dlg-buttons" id="dlg-buttons"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet-1.9.4/dist/leaflet.js"></script>
+<script src="vendor/topojson-client-3.1.0/dist/topojson-client.min.js"></script>
+<script src="icons.js"></script>
+<script src="charts.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

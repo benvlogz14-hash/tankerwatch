@@ -21,5 +21,12 @@ trading:
   broker: paper            # paper | alpaca | ibkr
   instrument: CL=F
   starting_cash: 100000
+  # Risk limits (see docs/TRADING_RISK.md). One CL=F contract is ~$70k notional, so the cap must be
+  # >= 0.70 for a $100k account to hold a single contract at all.
+  max_notional_pct: 0.75          # max |position notional| per instrument, fraction of equity
+  min_trade_strength: 0.15        # signal strength from which the bot trades at least 1 futures contract
+  futures_margin_per_contract: 7000   # equity must cover this before the 1-contract minimum applies
+  daily_loss_limit_pct: 0.02      # no new risk after -2% on the day
+  max_drawdown_pct: 0.10          # kill switch: -10% from peak equity halts the bot
   live_enabled: false
   live_ack: ""             # type exactly: I UNDERSTAND   to allow live orders
