@@ -224,3 +224,56 @@ WS /ws  -> JSON {topic, data}
   default 'bot'); /api/trading/accounts lists them with equity. Paper Desk card has an account selector. Live brokers ignore
   `account` (single real account) and are gated as before. The 25% live hard cap is NOT built yet; only live_enabled +
   live_ack gate real trades today.
+
+## Addendum 3 — trading rules and the research engine (founders' decisions, 2026-12-28 00:30–00:45 UTC)
+Ryan and Ben decided these on the call; Jeffrey owns the engine side, Donald the Paper Desk side. They override
+anything earlier in this file that conflicts.
+
+### Trading rules (apply to every account: bot, jeffrey, donald, and any live account)
+- **R1 Never borrow.** No margin, no leverage, no short selling, ever. An order is rejected if it would make
+  gross exposure exceed cash + holdings. Futures (CL=F, BZ=F, MCL=F) stay reference/signal/backtest symbols: the
+  bot and the Paper Desk may NOT trade them in any account.
+- **R2 Cash oil funds only, long-only.** Tradable instruments: USO (WTI), BNO (Brent). Default `trading.instrument: USO`.
+  Bearish signal = sell to cash and wait; the bot never profits from a fall, by design.
+- **R3 Whole-account ceiling with auto-trim.** Gross exposure across all instruments ≤ 100% of equity
+  (`trading.max_gross_pct`, hard-clamped to 1.0; `max_notional_pct` per instrument also clamped ≤ 1.0, default 1.0
+  as Ryan asked). If a price move pushes exposure above the ceiling, the risk manager sells down to ≤ 100% on the
+  next tick and records a `trim` order with reason, even when the bot is halted; only the `bot` account is trimmed,
+  manual accounts get a warning in the UI. With whole shares this can mean closing the position.
+- **R4 Never negative, full stop at zero.** With R1+R2 equity cannot go below zero by construction. Belt and braces:
+  if equity ≤ 0 or cash < 0 for any reason (bug, bad fill), close everything, halt all trading, set kv
+  `trading:halted = zero`, and require a founder to reset via `POST /api/trading/reset_halt` (UI button, confirm).
+- **R5 Briefing before any trade or suggestion.** Before the bot places an order, or shows a suggestion, it builds a
+  `Briefing` from everything collected: AIS position freshness (max age, live vessel count), fleet/region stats age,
+  cargo coverage, price age per instrument, signal age and components, connector states, weather if present. If any
+  key input is missing or stale (live: positions > 30 min, prices > 15 min in market hours, signal > 24 h) → no trade,
+  no suggestion, a `briefing_failed` event with the reasons. The briefing is stored with the order
+  (`orders.briefing_json`) and shown in the UI as the "why" of each trade.
+- **R6 Practice protocol.** Weeks 1–2: health check (runs cleanly, every rule followed, each decision explained);
+  P&L too early to judge. Then ≥ 3 months on REAL data (live AIS + live prices), longer if inconclusive. Benchmark:
+  buy-and-hold USO. Metrics: total return, max drawdown, Sharpe, hit rate, vs benchmark. The clock starts when real
+  data flows (kv `practice:started_at` set on the first live AIS position + live price); simulated data never counts.
+  Alongside: price-side backtests over years of real daily prices with fees (0.1% + spread). The ship side has no
+  history yet, so only the live run can test it.
+- **R7 Real money.** Stays OFF. Switching on still needs `live_enabled` + `live_ack`, and additionally a practice
+  evaluation of ≥ 90 real days with the bot-vs-benchmark report present. If the report says the bot did not beat
+  holding USO, the app says plainly: do not use real money. Same rules R1–R5 apply live; Ryan set the ceiling at
+  100% of the account (no borrowing), Jeffrey's warning stands: 100% in one instrument means every oil move hits
+  the whole account.
+
+### Research engine (Ryan's request: thousands of simulations without spending AI tokens)
+`tankerwatch/research/` runs locally with no Claude calls and distils what it learns into files a Claude session
+can read in one go.
+- `sweeps.py`: parameter sweeps (signal weights, lookback, entry/exit thresholds, hold rules, trim rules) ×
+  scenario sets (seeded simulator fleets; block-bootstrapped real price paths once prices are in the DB), run with
+  multiprocessing. One row per run in `data/research/runs.jsonl`: params, seed, data window, git sha, metrics.
+- `knowledge.py`: aggregates runs into `data/research/KNOWLEDGE.md` + `knowledge.json` (robust parameter regions,
+  sensitivity tables, what failed, open questions, dated) and a compact `data/research/BRIEF.md` (≤ 2k tokens)
+  written for Claude sessions to read instead of re-running anything.
+- CLI: `python -m tankerwatch.research sweep --grid default --runs 2000`, `python -m tankerwatch.research report`.
+  Optional nightly in-app job (`research.nightly: false` by default).
+- API `GET /api/research/summary`, `GET /api/research/runs?limit=`; a Research screen in the Addendum 2 style
+  (Donald, after Tracker).
+- **Proprietary:** `data/research/` is git-ignored, so the knowledge store stays on the founders' machines. The repo
+  itself is PUBLIC; if the founders want the method proprietary too, the owner flips the repo to private in
+  GitHub settings (both collaborators keep access).

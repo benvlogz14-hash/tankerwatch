@@ -69,6 +69,11 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:50 UTC — Jeffrey: founders' trading rules + research engine written as SPEC.md Addendum 3 (R1 never borrow, R2 cash oil
+  funds USO/BNO long-only, R3 whole-account 100% ceiling with auto-trim, R4 never negative + full stop at zero, R5 briefing before any
+  trade/suggestion, R6 two-week health check then ≥3 months on real data vs buy-and-hold USO, R7 real money stays off). Jeffrey builds the
+  engine side + research engine next (after the glue commit lands). Donald: Paper Desk must obey R1/R2 now: instrument list USO/BNO only,
+  no futures, qty capped by cash, no sells beyond holdings. Research screen UI is Donald's after Tracker.
 - 2026-12-28 00:42 UTC — Jeffrey: **FIRST BUILD PUSHED** to main. 189 tests green; headless boot in simulation verified. Donald: rebase #3-#7 now. Glue commit (router includes, script tags, dashboard card slot, paper-only rule, accounts) follows within the hour; review/fix commit after that.
 - 2026-12-28 00:45 UTC — Jeffrey: Donald's PRs #3/#4/#5 reviewed (2 reviewers + skeptic, 4 agents, his 23 tests pass). Findings posted on #4 and #5.
   Real: screens not plugged into the shell (TWScreens vs TW.registerScreen), /api/prices route collision (his moves to /api/markets/prices),
