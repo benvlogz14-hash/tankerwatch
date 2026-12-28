@@ -24,7 +24,7 @@
     return data;
   }
   const pct = (v, d = 1) => v == null ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(d)}%`;
-  const num = v => v == null ? '–' : TWCharts.compact(v);
+  const num = v => v == null ? '–' : TWMarketsChart.compact(v);
   const clock = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const tone = v => v == null || Math.abs(v) < 0.005 ? '' : v > 0 ? 'up' : 'down';
   const button = (text, on, click) => h('button', {type: 'button', class: `tw-mc-btn${on ? ' on' : ''}`, 'aria-pressed': String(!!on), onclick: click}, text);
@@ -50,7 +50,7 @@
     s.error = h('div', {class: 'tw-mc-error', role: 'alert'});
     s.rows = h('tbody');
     s.tagDate = h('input', {type: 'date', class: 'tw-mc-field', 'aria-label': 'Day to tag', value: new Date().toISOString().slice(0, 10),
-      onchange: () => fillTag()});
+      onchange: () => { s.dated = true; fillTag(); }});
     s.tagText = h('input', {type: 'text', class: 'tw-mc-field', maxlength: 40, placeholder: 'bad day, OPEC meeting…', 'aria-label': 'Tag', list: 'tw-mc-tags', autocomplete: 'off'});
     s.tagList = h('datalist', {id: 'tw-mc-tags'});
     root.replaceChildren(h('section', {class: 'tw-mc', 'aria-label': 'Compare'},
@@ -86,6 +86,7 @@
       const list = await api(`/api/compare/days?days=${s.days}&rule=${s.rule}&x=${s.x}`);
       if (S !== s) return;
       s.list = list;
+      if (!s.dated && list.length) { s.tagDate.value = list[0].date; fillTag(); }  // the app's own today, which can run ahead of the PC's clock
     } catch (e) { if (S === s) s.error.textContent = `Could not load the days. ${e.message}`; return; }
     s.dates = s.dates.filter(d => s.list.some(x => x.date === d));
     if (s.dates.length < 2) {  // start with something worth seeing: the best and the worst oil day
@@ -110,12 +111,12 @@
       const label = s.mode === 'tags' ? d.tag || '–' : [d.auto, d.tag && `★ ${d.tag}`].filter(Boolean).join(' ') || '–';
       return h('tr', {class: on ? 'sel' : null, onclick: () => pickDay(d.date)},
         h('td', {}, h('button', {type: 'button', class: 'tw-mc-link', 'aria-pressed': s.mode === 'days' ? String(on) : null}, d.date)),
-        h('td', {class: `num ${tone(d.return_pct)}`}, pct(d.return_pct)), h('td', {}, label));
+        h('td', {class: `num ${tone(d.return_pct)}`}, pct(d.return_pct)), h('td', {}, d.partial ? `${label} (so far)` : label));
     }));
   }
   function pickDay(date) {
     const s = S;
-    s.tagDate.value = date; fillTag();
+    s.dated = true; s.tagDate.value = date; fillTag();
     if (s.mode !== 'days') return;
     if (s.dates.includes(date)) { if (s.dates.length > 2) s.dates = s.dates.filter(d => d !== date); }
     else s.dates = [...s.dates.slice(-5), date];
@@ -152,7 +153,7 @@
     } catch (e) { if (S === s && id === s.req) s.error.textContent = `Could not compare. ${e.message}`; }
   }
   const AXIS = {interactive: true, xDomain: [0, 1440], xStep: 60, xFormat: clock};
-  function draw(el, series, more) { S.charts.push(TWCharts.line(el, series, Object.assign({emptyText: 'NO DATA FOR THIS METRIC YET'}, AXIS, more))); }
+  function draw(el, series, more) { S.charts.push(TWMarketsChart.line(el, series, Object.assign({emptyText: 'NO DATA FOR THIS METRIC YET'}, AXIS, more))); }
   function blank(text) {
     drop(); S.title.textContent = METRICS[S.metric]; S.legend.replaceChildren(); S.extra.replaceChildren(); S.stats.replaceChildren();
     draw(S.plot, [], {emptyText: text});
@@ -165,17 +166,20 @@
     drop();
     S.extra.replaceChildren();
     S.title.textContent = `${d.label}${unit(d)} by hour of day, last ${d.days} days`;
-    draw(S.plot, d.cohorts.map((c, i) => ({name: c.name, color: COLORS[i], points: c.profile.map(p => [p[0], p[1]]), band: c.profile.map(p => [p[0], p[2], p[3]])})));
-    S.legend.replaceChildren(...d.cohorts.map((c, i) => key(COLORS[i], `${c.name} (n=${c.n})`)), h('span', {class: 'hint'}, 'Line = average, shading = lowest to highest day · hours in UTC'));
+    // An hour seen on only a few of the days would make the line jump, so leave it out.
+    const solid = c => c.profile.filter(p => p[4] >= Math.min(c.n, Math.max(2, c.n / 2)));
+    const thin = d.cohorts.some(c => solid(c).length < c.profile.length);
+    draw(S.plot, d.cohorts.map((c, i) => ({name: c.name, color: COLORS[i], points: solid(c).map(p => [p[0], p[1]]), band: solid(c).map(p => [p[0], p[2], p[3]])})));
+    S.legend.replaceChildren(...d.cohorts.map((c, i) => key(COLORS[i], `${c.name} (n=${c.n})`)), h('span', {class: 'hint'}, `Line = average, shading = lowest to highest day · hours in UTC${thin ? ' · hours with too few days are hidden' : ''}${d.excluded_today ? ' · today is left out until it ends' : ''}`));
     const rows = d.cohorts.map(c => h('tr', {}, h('td', {}, c.name), [c.n, num(c.mean), num(c.median), num(c.std)].map(v => h('td', {class: 'num'}, String(v))),
-      h('td', {class: 'num'}, pct(c.change_7d_pct))));
-    S.stats.replaceChildren(grid(['Group', 'Days', 'Mean', 'Median', 'Std dev', 'vs 7 days before'], rows),
-      ...d.tests.map(t => h('p', {class: 'tw-mc-note'}, h('b', {}, `${t.b} vs ${t.a}: ${t.diff > 0 ? '+' : ''}${num(t.diff)} (${pct(t.diff_pct)})${t.p == null ? '' : `, p ${t.p < 0.001 ? '< 0.001' : '= ' + t.p.toFixed(3)}`}. `), t.text)),
+      h('td', {class: 'num'}, d.change_unit ? pct(c.change_7d) : c.change_7d == null ? '–' : `${c.change_7d > 0 ? '+' : ''}${num(c.change_7d)}`)));
+    S.stats.replaceChildren(grid(['Group', 'Days', 'Mean', 'Median', 'Std dev', d.change_unit ? '% change from 7 days before' : 'Change from 7 days before'], rows),
+      ...d.tests.map(t => h('p', {class: 'tw-mc-note'}, h('b', {}, `${t.b} vs ${t.a}: ${t.diff > 0 ? '+' : ''}${num(t.diff)}${t.diff_pct == null ? '' : ` (${pct(t.diff_pct)})`}${t.p == null ? '' : `, p ${t.p < 0.001 ? '< 0.001' : '= ' + t.p.toFixed(3)}`}. `), t.text)),
       d.tests.length ? h('p', {class: 'tw-mc-note small'}, 'Neighbouring days look alike, so the p-value makes differences seem surer than they are. It says nothing about which came first, the fleet change or the oil move.') : '');
   }
   function showDays(d) {
     drop();
-    const name = x => `${x.date}${x.tag ? ` ★ ${x.tag}` : ''}`;
+    const name = x => `${x.date}${x.partial ? ' (so far)' : ''}${x.tag ? ` ★ ${x.tag}` : ''}`;
     S.title.textContent = `${d.label}${unit(d)}, day vs day`;
     draw(S.plot, d.days.map((x, i) => ({name: name(x), color: COLORS[i], points: x.points})));
     S.legend.replaceChildren(...d.days.map((x, i) => key(COLORS[i], name(x))), h('span', {class: 'hint'}, 'Hours in UTC'));
@@ -187,4 +191,8 @@
   }
 
   (window.TWScreens = window.TWScreens || {}).compare = {title: 'TANKER.WATCH / COMPARE', mount, unmount, onMessage() {}};
+  if (window.TW && window.TW.registerScreen) {
+    window.TW.registerScreen('compare', {init() {}, enter() { return mount(document.querySelector('#screen-compare .planned-body')); },
+      leave() { unmount(); }, refresh() { if (S) return reload(); }, onWs() {}});
+  }
 })();

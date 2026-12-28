@@ -77,6 +77,7 @@
 
   async function refresh(first) {
     const s = S;
+    if (!s) return;
     try {
       const q = await api('/api/markets/watchlist');
       if (S !== s) return;
@@ -126,12 +127,12 @@
     for (const b of s.rangeBox.children) { b.classList.toggle('on', b.dataset.range === s.range); b.setAttribute('aria-pressed', String(b.dataset.range === s.range)); }
     if (!s.symbol) return;
     let data;
-    try { data = await api(`/api/prices?symbol=${encodeURIComponent(s.symbol)}&range=${s.range}`); }
+    try { data = await api(`/api/markets/prices?symbol=${encodeURIComponent(s.symbol)}&range=${s.range}`); }
     catch (e) { if (S === s && id === s.req) s.error.textContent = `Could not load ${s.symbol}. ${e.message}`; return; }
     if (S !== s || id !== s.req) return;  // a newer click won
     s.data = data;
     if (s.chart) s.chart.destroy();
-    s.chart = TWCharts.candles(s.plot, data.bars, {volume: s.volume, style: s.style, bands: s.bands ? data.signal_bands : [],
+    s.chart = TWMarketsChart.candles(s.plot, data.bars, {volume: s.volume, style: s.style, bands: s.bands ? data.signal_bands : [],
       emptyText: `NO PRICES STORED FOR ${data.symbol} YET`});
     head();
     const key = (cls, text) => h('span', {class: 'tw-mc-key'}, h('i', {class: cls}), text);
@@ -146,11 +147,15 @@
   function head() {
     const s = S, d = s.data, b = d.bars[d.bars.length - 1], f = v => v.toFixed(2);
     s.title.replaceChildren(`${d.symbol} – ${d.name}`, h('span', {class: 'ohlc'}, b
-      ? `${f(b.c)}  O ${f(b.o)}  H ${f(b.h)}  L ${f(b.l)}${b.v != null ? `  Vol ${TWCharts.compact(b.v)}` : ''}` : ''));
+      ? `${f(b.c)}  O ${f(b.o)}  H ${f(b.h)}  L ${f(b.l)}${b.v != null ? `  Vol ${TWMarketsChart.compact(b.v)}` : ''}` : ''));
     const sim = (d.source || '').startsWith('sim');
     s.stamp.textContent = !b ? '' : sim ? 'SIMULATED PRICES' : `Source: ${d.source.split(':')[0]}`;
     s.stamp.classList.toggle('sim', !!b && sim);
   }
+
+  // Same rule as markets.py: tagged :1d, or untagged, stamped exactly midnight UTC and carrying open/high/low.
+  const isDaily = p => /:1d$/.test(p.source || '') || (!/:(\d+[mhd]|tick)$/.test(p.source || '') && Date.parse(p.ts) % 86400000 === 0
+    && [p.open, p.high, p.low].every(v => v != null));
 
   function onMessage(topic, p) {
     if (!S || topic !== 'price' || !p) return;
@@ -162,7 +167,7 @@
     q.change_pct = q.prev_close ? (p.close / q.prev_close - 1) * 100 : null;
     if (!S.paint) { const s = S; s.paint = setTimeout(() => { s.paint = 0; if (S === s) table(); }, 250); }
     if (S.chart && S.data && S.data.symbol === p.symbol) {
-      const secs = SECONDS[S.data.interval], daily = /:1d$/.test(p.source || '');
+      const secs = SECONDS[S.data.interval], daily = isDaily(p);
       if (secs < 86400 && daily) return;
       const tick = {t, c: p.close, o: p.open, h: p.high, l: p.low, v: p.volume};
       if (secs === 86400 && !daily) { tick.o = null; tick.v = null; }  // a 5-minute bar only moves the day's close, high and low
@@ -172,4 +177,8 @@
   }
 
   (window.TWScreens = window.TWScreens || {}).markets = {title: 'TANKER.WATCH / MARKETS', mount, unmount, onMessage};
+  if (window.TW && window.TW.registerScreen) {
+    window.TW.registerScreen('markets', {init() {}, enter() { return mount(document.querySelector('#screen-markets .planned-body')); },
+      leave: unmount, refresh: () => refresh(true), onWs: onMessage});
+  }
 })();

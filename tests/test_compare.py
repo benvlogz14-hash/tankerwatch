@@ -67,7 +67,10 @@ def test_welch_matches_scipy(a, b, p):
 
 def test_welch_undefined():
     assert cp.welch_p([1], [1, 2]) is None
-    assert cp.welch_p([1, 1], [2, 2]) is None
+    assert cp.welch_p([1, 1], [1, 1]) is None
+    assert cp.welch_p([1, 1], [2, 2]) == 0.0  # as SciPy
+    flat = {"name": "a", "n": 20, "mean": 1, "std": 0.0}
+    assert "fixed gap" in cp._verdict(flat, {**flat, "name": "b", "mean": 2}, 0.0)
 
 
 def test_auto_labels():
@@ -112,8 +115,8 @@ def test_compare_by_oil_move(tmp_path):
         normal, down = out["cohorts"]
         assert down["n"] == 5 and all((datetime.fromisoformat(d).date() - utcnow().date()).days % 5 == 0 for d in down["dates"])
         assert down["mean"] > normal["mean"] + 25
-        minute, mean, lo, hi = down["profile"][0]
-        assert minute == 360 and lo <= mean <= hi
+        minute, mean, lo, hi, n = down["profile"][0]
+        assert minute == 360 and n == 5 and lo <= mean <= hi
         assert out["tests"][0]["p"] < 0.001 and "higher" in out["tests"][0]["text"] and "Few days" in out["tests"][0]["text"]
         assert out["available"] == ["down day", "normal", "up day"]
     with_db(tmp_path, go)
@@ -150,6 +153,31 @@ def test_day_vs_day_and_list(tmp_path):
     with_db(tmp_path, go)
 
 
+def test_unfinished_today_is_left_out(tmp_path):
+    async def go(db):
+        await seed(db)
+        await db.add_region_stats([RegionStats(region="North Sea", ts=at(0, 0), vessels=1, laden_vessels=1, laden_bbl=9e9)])
+        await cp.set_tag(db, day(0), "bad day")
+        await cp.set_tag(db, day(5), "bad day")
+        out = await cp.compare_cohorts(db, "laden_bbl", ["bad day"], group="tags")
+        assert out["cohorts"][0]["dates"] == [day(5)] and out["excluded_today"]
+        assert [d["partial"] for d in await cp.list_days(db)][:2] == [True, False]
+        assert (await cp.compare_days(db, "laden_bbl", [day(0), day(5)]))["days"][0]["partial"]
+    with_db(tmp_path, go)
+
+
+def test_signal_changes_are_absolute(tmp_path):
+    async def go(db):
+        for back in range(1, 15):
+            await db.add_signal(Signal(ts=at(back, 9), name="composite", value=0.0 if back > 7 else -0.5))
+        for back in (1, 2):
+            await cp.set_tag(db, day(back), "bad day")
+        out = await cp.compare_cohorts(db, "signal", [cp.UNTAGGED, "bad day"], group="tags")
+        assert out["cohorts"][1]["change_7d"] == pytest.approx(-0.5) and out["change_unit"] == ""
+        assert out["tests"][0]["diff_pct"] is None
+    with_db(tmp_path, go)
+
+
 def test_empty_database(tmp_path):
     async def go(db):
         assert await cp.list_days(db) == []
@@ -175,9 +203,9 @@ def test_routes(tmp_path, monkeypatch):
     app.include_router(api_compare.router)
     with TestClient(app) as c:
         assert [q["symbol"] for q in c.get("/api/markets/watchlist").json()] == ["CL=F", "XOM"]
-        assert c.get("/api/prices", params={"symbol": "xom", "range": "1w"}).json()["interval"] == "5m"
-        assert c.get("/api/prices", params={"symbol": "XOM", "range": "9y"}).status_code == 422
-        assert isinstance(c.get("/api/prices", params={"symbol": "XOM", "limit": 3}).json(), list)
+        assert c.get("/api/markets/prices", params={"symbol": "xom", "range": "1w"}).json()["interval"] == "5m"
+        assert c.get("/api/markets/prices", params={"symbol": "XOM", "range": "9y"}).status_code == 422
+        assert c.get("/api/prices").status_code == 404  # that path belongs to api.py
         assert c.put("/api/markets/watchlist", json={"symbols": ["bad ticker"]}).status_code == 422
         assert [q["symbol"] for q in c.put("/api/markets/watchlist", json={"symbols": ["fro"]}).json()] == ["FRO"]
         assert c.put("/api/compare/tag", json={"date": day(1), "tag": "bad day"}).json()["tag"] == "bad day"

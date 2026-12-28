@@ -74,6 +74,18 @@ def test_untagged_rows_are_classified_by_count():
     assert [b["c"] for b in mk.build_bars(rows, 86400)] == [10, 12]
 
 
+def test_untagged_midnight_ohlc_is_daily_and_ticks_are_not():
+    d = "2026-12-22T"
+    rows = [row(d + "00:00:00+00:00", 11, "simulator", 10, 20, 5), row(d + "00:00:30+00:00", 10.1, "simulator"),
+            row(d + "00:01:00+00:00", 10.2, "simulator:tick")]
+    (first,) = mk.build_bars(rows, 300)
+    assert (first["h"], first["l"], first["c"]) == (10.2, 10.1, 10.2)
+    (day,) = mk.build_bars([rows[0]], 86400)
+    assert (day["h"], day["l"]) == (20, 5)
+    assert mk.build_bars(rows[2:], 300) and not mk.build_bars(rows[:1], 300)  # a lone tick is not a daily bar
+    assert [mk.bar_seconds(s) for s in ("a:1d", "a:5m", "a:tick", "a", None)] == [86400, 300, 0, None, None]
+
+
 def test_live_mode_never_shows_simulated_prices(tmp_path):
     async def go(db):
         now = utcnow()
@@ -138,7 +150,8 @@ def test_sim_feed_moves_equities_with_oil(tmp_path):
             now = utcnow()
             for px in (70.0, 77.0):
                 await bus.publish("price", PricePoint(symbol="CL=F", ts=now, close=px, source="simulator"))
-            await bus.publish("price", PricePoint(symbol="CL=F", ts=now, close=99, source="yahoo:5m"))  # ignored
+            for source in ("yahoo:5m", "simulator:1d"):  # neither is a simulated tick
+                await bus.publish("price", PricePoint(symbol="CL=F", ts=now, close=99, source=source))
         finally:
             off()
             await feed.stop()
