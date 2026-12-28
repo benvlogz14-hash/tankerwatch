@@ -130,7 +130,25 @@
  "entries": [
   {
    "time": "01:52",
-   "text": "Glue commit landed on main (336 tests). Three named $100k practice accounts (bot, jeffrey, donald) with per-account books and an old-database migration; the paper-only rule enforced server-side (any dashboard or named-account order fills on paper, a live broker named in the body is refused); Donald's screens wired (script tags for all thirteen, lazy router includes, vessel legs route, WS topics sim/research/briefing); simulator USO/BNO priced like the real funds (1.1×WTI, 0.42×Brent, Donald's finding). Verified in Chromium: every screen opens with zero JavaScript errors; Markets shows the 20-ticker watchlist and chart, Compare its cohorts, Tracker its map and vessel list, the Paper Desk card its three accounts."
+   "text": "Glue commit landed on main (336 tests). Three named $100k practice accounts (bot, jeffrey, donald) with per-account books and an old-database migration; the paper-only rule enforced server-side (any dashboard or named-account order fills on paper, a live broker named in the body is refused); Donald's screens wired (script tags for all thirteen, lazy router includes, vessel legs route, WS topics sim/research/briefing); simulator USO/BNO priced like the real funds (1.1×WTI, 0.42×Brent, Donald's finding). Verified in Chromium: every screen opens with zero JavaScript errors; Markets shows the 20-ticker watchlist and chart, Compare its cohorts, Tracker its map and vessel list, the Paper Desk card its three accounts.",
+   "shots": [
+    {
+     "file": "markets.jpg",
+     "caption": "Markets: 20-ticker watchlist and live chart (Donald), running in the real app"
+    },
+    {
+     "file": "compare.jpg",
+     "caption": "Compare: normal-day vs down-day cohorts"
+    },
+    {
+     "file": "tracker.jpg",
+     "caption": "Tracker: trajectories and speeds"
+    },
+    {
+     "file": "dashboard.jpg",
+     "caption": "Dashboard with the Paper Desk card: three $100k practice accounts"
+    }
+   ]
   },
   {
    "time": "01:33",
