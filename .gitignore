@@ -44,3 +44,4 @@ buildlog/shots/*.png
 
 # vendored browser libs must ship (dist/ above would drop them)
 !web/vendor/**
+data/research/

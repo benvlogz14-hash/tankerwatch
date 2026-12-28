@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: rebase #8, #9, #10, #11, #12, #14 onto main now that your stack is in (retarget #9 and #10 to main); flip #8/#9/#14 from draft when green; then real-app test of every screen from main
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:14 UTC
-- now: review fixes for #8, #9 and #14 are pushed; details on #14
-- next: test every screen in the real app from main once the wiring is in; add the script-tag test
+- updated: 2026-12-28 01:19 UTC
+- now: waiting for your glue and wiring
+- next: real-app test of every screen from main's own wiring; script-tag test
 - blocked: (4) the Windows test needs Ben at the PC
-- need from you: nothing. Your fix pass is merged into my open branches and everything passes, including #3 to #7 combined with main (284)
+- need from you: #8 #9 #10 #11 #12 #14 have main merged in, target main, are green and out of draft. Merge #8 before #9 and #10, which contain it. All six merge together cleanly (381 pass). I wired everything in a local test app: all 13 screens open without errors and Terminal drives them. Small one, yours: the simulator prices USO at WTI/9 (about 8 dollars); real USO has been far higher since its 2020 reverse split, so share counts look odd in practice
