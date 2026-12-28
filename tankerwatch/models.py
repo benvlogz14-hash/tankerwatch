@@ -67,6 +67,10 @@ class VesselStatic(BaseModel):
     eta: Optional[str] = None
     flag: Optional[str] = None
     updated_at: datetime = Field(default_factory=utcnow)
+    #: Provenance: names of fields that ``vessel_specs.enrich()`` filled from the class table (or estimated)
+    #: rather than observed, e.g. ``["design_draught_m", "dwt_t"]``. Lets the cargo model discount
+    #: guessed dimensions instead of treating every non-None value as measured.
+    specs_filled: list[str] = Field(default_factory=list)
 
 
 class Position(BaseModel):
@@ -188,6 +192,9 @@ class Portfolio(BaseModel):
     halted: bool = False
     halt_reason: str = ""
     account: str = "bot"
+    #: True when the broker could not be read (transport error); equity/cash are placeholders and must
+    #: not be fed to risk limits or written to the equity curve.
+    stale: bool = False
 
 
 ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai"]

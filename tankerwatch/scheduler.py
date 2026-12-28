@@ -22,6 +22,7 @@ Nothing here performs network I/O directly; connectors do that inside their own 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import logging
 import os
@@ -30,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 from .bus import bus
-from .config import settings
+from .config import redact_secrets, settings
 from .ingest.base import Connector
 from .models import ConnectorStatus, realnow, utcnow
 
@@ -63,7 +64,7 @@ def _level_name(levelno: int) -> str:
 
 def make_log_entry(msg: str, level: str = "info", source: str = "app", ts: Optional[datetime] = None) -> dict[str, Any]:
     """Build a normalised log entry as used on the ``log`` topic and in ``/api/logs``."""
-    return {"ts": (ts or utcnow()).isoformat(), "level": level, "source": source, "msg": str(msg)}
+    return {"ts": (ts or utcnow()).isoformat(), "level": level, "source": source, "msg": redact_secrets(str(msg))}
 
 
 def normalise_log(data: Any) -> dict[str, Any]:
@@ -84,6 +85,7 @@ def normalise_log(data: Any) -> dict[str, Any]:
             d.pop(alt, None)
         if isinstance(d["ts"], datetime):
             d["ts"] = d["ts"].isoformat()
+        d["msg"] = redact_secrets(str(d["msg"]))
         return d
     if hasattr(data, "model_dump"):
         return normalise_log(data.model_dump(mode="json"))
@@ -289,7 +291,7 @@ class Scheduler:
         except asyncio.TimeoutError:
             return False, "test timed out after 30s"
         except Exception as e:  # noqa: BLE001
-            return False, f"{type(e).__name__}: {e}"
+            return False, redact_secrets(f"{type(e).__name__}: {e}")
 
     # ------------------------------------------------------- analytics/trading
     def _ensure_cargo_engine(self) -> None:
@@ -447,6 +449,9 @@ class Scheduler:
             return
         try:
             pf = await self.bot.portfolio()
+            if getattr(pf, "stale", False) or not float(pf.equity) > 0:
+                log.debug("equity snapshot skipped: broker read stale")
+                return
             await self.db.add_equity(pf.ts, float(pf.equity), float(pf.cash))
         except Exception as e:  # noqa: BLE001
             log.debug("equity snapshot failed: %s", e)
@@ -455,6 +460,11 @@ class Scheduler:
         if self.db is None:
             return
         try:
+            keep = int(settings.get("signals.lookback_days", 60)) + 7
+            result = await self.db.prune(keep_days=keep, keep_intraday_days=7, keep_history_days=max(400, keep))
+            if isinstance(result, dict) and any(result.values()):
+                log.info("prune: %s", {k: v for k, v in result.items() if v})
+        except TypeError:
             await self.db.prune(keep_days=int(settings.get("signals.lookback_days", 60)) + 7)
         except Exception as e:  # noqa: BLE001
             log.warning("prune failed: %s", e)
@@ -606,6 +616,7 @@ class Scheduler:
             return
         self._ensure_cargo_engine()
         self._ensure_bot()
+        self._broker_name = str(settings.get("trading.broker", "paper"))
         await self._autostart_bot()
         await self._start_connectors()
         self._spawn_sim_feed()
@@ -614,13 +625,35 @@ class Scheduler:
         log.info("scheduler started (mode=%s, connectors=%d, skipped=%d)",
                  self.data_mode, len(self.connectors), len(self.skipped))
 
+    async def apply_broker_change(self) -> bool:
+        """Rebuild the bot's broker if ``trading.broker`` changed since the bot was created. Returns True if swapped."""
+        new = str(settings.get("trading.broker", "paper"))
+        old = getattr(self, "_broker_name", None)
+        if self.bot is None or old == new:
+            self._broker_name = new
+            return False
+        self._push(make_log_entry(f"trading.broker changed {old} -> {new}; rebuilding broker", "warn", "scheduler"))
+        rebuild = getattr(self.bot, "rebuild_broker", None)
+        if rebuild is not None:
+            await rebuild()
+        else:  # minimal bot without rebuild support: recreate it
+            if getattr(self.bot, "running", False):
+                await self.bot.stop()
+            self.bot = None
+            self._ensure_bot()
+        self._broker_name = new
+        return True
+
     async def restart(self) -> None:
-        """Re-read settings and restart connectors + jobs (after a config change)."""
+        """Re-read settings and restart connectors + jobs (after a config change). Also applies a
+        changed ``trading.broker`` to the bot (the bot is otherwise left alone)."""
         self._push(make_log_entry("configuration changed; restarting connectors", "info", "scheduler"))
         await self._stop_jobs()
         await self._stop_sim_feed()
         await self._stop_connectors()
         self.build_connectors()
+        with contextlib.suppress(Exception):
+            await self.apply_broker_change()
         if self.disabled:
             return
         await self._start_connectors()

@@ -324,10 +324,12 @@ def test_bot_reacts_to_signal(tmp_path, settings):
             await bus.publish("price", PricePoint(symbol="CL=F", ts=utcnow(), close=71.0, source="test"))
             port = await tb.portfolio()
             assert port.positions[0].unrealized_pnl == pytest.approx((71.0 - 70.01) * 3 * 1000)
-            # Flip short at half strength -> target -1 -> sell 4
+            # Flip short at half strength -> target -1: a reversal is two legs, flatten (sell 3) then open (sell 1),
+            # so an increase-only limit can never block the exit.
             await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=0.7, direction="short", strength=0.5))
-            last = (await db.orders())[0]
-            assert (last.side, last.qty) == ("sell", 4.0)
+            recent = (await db.orders())[:2]
+            assert [(o.side, o.qty) for o in recent] == [("sell", 1.0), ("sell", 3.0)]
+            assert "open" in recent[0].note and "flatten" in recent[1].note
             assert (await tb.portfolio()).positions[0].qty == -1
             # Flat -> buy 1 -> no positions
             await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=0.0, direction="flat", strength=0.0))

@@ -43,6 +43,21 @@ from .base import Connector
 
 log = logging.getLogger("tankerwatch.ingest.simulator")
 
+BACKFILL_FLAG_KEY = "sim:backfill_in_progress"
+
+
+async def _upsert_many(db: Database, statics: list[VesselStatic]) -> None:
+    """One executemany + commit for a batch of statics (falls back to per-row upserts on an old Database)."""
+    if not statics:
+        return
+    fn = getattr(db, "upsert_vessels", None)
+    if fn is not None:
+        await fn(statics)
+        return
+    for st in statics:
+        await db.upsert_vessel(st)
+
+
 # --------------------------------------------------------------------------------------
 # Static tables
 # --------------------------------------------------------------------------------------
@@ -1089,8 +1104,8 @@ class SimulatorConnector(Connector):
     async def _persist_and_publish(self, positions: list[Position], statics: list[VesselStatic]) -> None:
         db = self._db
         if db is not None:
-            for st in statics:
-                await db.upsert_vessel(st)
+            if statics:
+                await _upsert_many(db, statics)
             if positions:
                 await db.add_positions(positions)
         for st in statics:
@@ -1267,8 +1282,9 @@ class SimulatorConnector(Connector):
         counters = {"positions": 0, "statics": 0, "price_bars": 0, "days": 0, "region_stats": 0, "cargo": 0}
         estimates: list[Any] = []
         if write:
+            await db.set_kv(BACKFILL_FLAG_KEY, end.isoformat())      # cleared with the marker at the end
+            await _upsert_many(db, [s.static for s in self.fleet])
             for s in self.fleet:
-                await db.upsert_vessel(s.static)
                 s.static_dirty = False
             counters["statics"] += len(self.fleet)
             rows = self.snapshot(start)
@@ -1291,8 +1307,7 @@ class SimulatorConnector(Connector):
                 counters["days"] += 1
             if write:
                 statics = [s.static for s in dirty]
-                for st in statics:
-                    await db.upsert_vessel(st)
+                await _upsert_many(db, statics)
                 counters["statics"] += len(statics)
                 rows = self.snapshot(self.sim_time)
                 await db.add_positions(rows)
@@ -1322,25 +1337,62 @@ class SimulatorConnector(Connector):
             stats = self.region_stats_snapshot(end, estimates)
             await db.add_region_stats(stats)
             counters["region_stats"] += len(stats)
+            for s in self.fleet:
+                s.static = s.static.model_copy(update={"updated_at": end})
+                s.static_dirty = False
+            await _upsert_many(db, [s.static for s in self.fleet])
+            counters["statics"] += len(self.fleet)
             await db.set_kv("sim:backfilled", end.isoformat())
             await db.set_kv("sim:seed", str(self.seed))
             await db.set_kv("sim:fleet_size", str(self.fleet_size))
-            for s in self.fleet:
-                s.static = s.static.model_copy(update={"updated_at": end})
-                await db.upsert_vessel(s.static)
-                s.static_dirty = False
-            counters["statics"] += len(self.fleet)
+            await db.conn.execute("DELETE FROM kv WHERE key=?", (BACKFILL_FLAG_KEY,))
+            await db.conn.commit()
         self.backfilled = True
         self._db = db
         return counters
 
+    async def discard_partial_backfill(self, db: Database) -> dict[str, int]:
+        """Remove the rows an interrupted first-start backfill left behind (no ``sim:backfilled`` marker).
+
+        The backfill commits step by step, so a window closed / Ctrl-C during the ~10 s run leaves tens of
+        thousands of orphan positions, cargo rows, price bars and region statistics; a second start would
+        then write the whole history again on top of them. Called by :meth:`ensure_backfilled` when the
+        in-progress flag is set or simulator-sourced positions exist without the completion marker.
+        """
+        deleted: dict[str, int] = {}
+
+        async def _del(name: str, sql: str, params: tuple = ()) -> None:
+            cur = await db.conn.execute(sql, params)
+            deleted[name] = deleted.get(name, 0) + max(cur.rowcount or 0, 0)
+
+        await _del("cargo", "DELETE FROM cargo WHERE mmsi IN (SELECT DISTINCT mmsi FROM positions WHERE source LIKE 'simulator%')")
+        await _del("positions", "DELETE FROM positions WHERE source LIKE 'simulator%'")
+        await _del("prices", "DELETE FROM prices WHERE source LIKE 'simulator%'")
+        if str(settings.data_mode).lower() == "simulation":
+            # Pure simulation: every region/aircraft statistic came from the aborted backfill.
+            await _del("region_stats", "DELETE FROM region_stats")
+            await _del("kv", "DELETE FROM kv WHERE key LIKE 'aircount:%'")
+        await _del("kv", "DELETE FROM kv WHERE key=?", (BACKFILL_FLAG_KEY,))
+        await db.conn.commit()
+        return deleted
+
     async def ensure_backfilled(self, db: Database) -> bool:
-        """Back-fill on first start; otherwise warm the fleet up silently. Returns True if history was written."""
+        """Back-fill on first start; otherwise warm the fleet up silently. Returns True if history was written.
+
+        Idempotent: an interrupted earlier backfill is detected (``sim:backfill_in_progress`` flag or
+        simulator rows without the ``sim:backfilled`` marker) and discarded before history is rewritten.
+        """
         marker = await db.get_kv("sim:backfilled")
         if marker:
             log.info("simulator: history already present (backfilled %s); warming up fleet", marker)
             await self.backfill(db, days=self.BACKFILL_DAYS, write=False)
             return False
+        in_progress = await db.get_kv(BACKFILL_FLAG_KEY)
+        cur = await db.conn.execute("SELECT 1 FROM positions WHERE source LIKE 'simulator%' LIMIT 1")
+        orphans = (await cur.fetchone()) is not None
+        if in_progress or orphans:
+            deleted = await self.discard_partial_backfill(db)
+            log.warning("simulator: discarded an interrupted backfill before starting over: %s", deleted)
         log.info("simulator: first start - backfilling %d days of history for %d ships", self.BACKFILL_DAYS, len(self.fleet))
         t0 = time.monotonic()
         c = await self.backfill(db, days=self.BACKFILL_DAYS)

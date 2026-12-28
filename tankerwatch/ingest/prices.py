@@ -269,7 +269,10 @@ class PricesConnector(Connector):
         if meter is not None:
             meter.hit()
         r = await client.get(url, params=params, headers=headers or BROWSER_HEADERS, timeout=HTTP_TIMEOUT_S)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            # Never let the request URL (which carries ?api_key=… for EIA / Alpha Vantage) into an exception
+            # message: those end up in status.detail, the log ring and the WebSocket stream.
+            raise RuntimeError(f"HTTP {r.status_code} from {r.url.copy_with(query=None)}")
         return r.json()
 
     # --- Yahoo ---

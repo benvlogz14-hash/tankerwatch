@@ -14,6 +14,7 @@ from .models import (Aircraft, CargoEstimate, Fill, Order, Position, PricePoint,
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
+PRAGMA synchronous=NORMAL;
 CREATE TABLE IF NOT EXISTS vessels (
   mmsi INTEGER PRIMARY KEY, imo INTEGER, name TEXT, ship_type INTEGER, length_m REAL, beam_m REAL,
   design_draught_m REAL, dwt_t REAL, vessel_class TEXT, destination TEXT, eta TEXT, flag TEXT, updated_at TEXT);
@@ -55,6 +56,15 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 #: Paper account every trading row belongs to unless told otherwise (the signal bot's book).
 DEFAULT_ACCOUNT = "bot"
 
+#: Columns added after the first release: (table, column, DDL type). Applied idempotently in ``connect()``
+#: so an existing database upgrades in place (SQLite has no ``ADD COLUMN IF NOT EXISTS``).
+MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("vessels", "specs_filled", "TEXT"),
+)
+
+#: Price rows whose ``source`` ends with one of these are intraday ticks/bars (pruned after a few days).
+INTRADAY_SOURCE_SUFFIXES: tuple[str, ...] = (":5m", ":1m", ":15m", ":tick")
+
 
 def _iso(dt: datetime) -> str:
     if dt.tzinfo is None:
@@ -91,10 +101,15 @@ class Database:
     async def _migrate(self) -> None:
         """Bring a database created by an older build up to the current schema.
 
+        * generic ``MIGRATIONS`` add missing columns (SQLite has no ``ADD COLUMN IF NOT EXISTS``).
         * ``orders`` / ``fills`` gain ``account TEXT NOT NULL DEFAULT 'bot'`` (existing rows become the bot's).
         * ``equity_curve`` used to be keyed by ``ts`` alone; it is recreated with ``PRIMARY KEY(account, ts)``
           and the old rows are copied over as account ``'bot'``.
         """
+        for table, column, ddl in MIGRATIONS:
+            cols = {c["name"] for c in await self._columns(table)}
+            if column not in cols:
+                await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
         for table in ("orders", "fills"):
             cols = {c["name"] for c in await self._columns(table)}
             if "account" not in cols:
@@ -126,17 +141,34 @@ class Database:
         return self._conn
 
     # ---- vessels ----
-    async def upsert_vessel(self, v: VesselStatic) -> None:
-        await self.conn.execute(
-            """INSERT INTO vessels VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    _UPSERT_VESSEL_SQL = """INSERT INTO vessels (mmsi,imo,name,ship_type,length_m,beam_m,design_draught_m,dwt_t,vessel_class,
+                                                 destination,eta,flag,updated_at,specs_filled)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(mmsi) DO UPDATE SET imo=COALESCE(excluded.imo,imo), name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE name END,
                ship_type=COALESCE(excluded.ship_type,ship_type), length_m=COALESCE(excluded.length_m,length_m),
                beam_m=COALESCE(excluded.beam_m,beam_m), design_draught_m=COALESCE(excluded.design_draught_m,design_draught_m),
                dwt_t=COALESCE(excluded.dwt_t,dwt_t), vessel_class=excluded.vessel_class, destination=COALESCE(excluded.destination,destination),
-               eta=COALESCE(excluded.eta,eta), flag=COALESCE(excluded.flag,flag), updated_at=excluded.updated_at""",
-            (v.mmsi, v.imo, v.name, v.ship_type, v.length_m, v.beam_m, v.design_draught_m, v.dwt_t,
-             v.vessel_class.value, v.destination, v.eta, v.flag, _iso(v.updated_at)))
+               eta=COALESCE(excluded.eta,eta), flag=COALESCE(excluded.flag,flag), updated_at=excluded.updated_at,
+               specs_filled=excluded.specs_filled"""
+
+    @staticmethod
+    def _vessel_params(v: VesselStatic) -> tuple:
+        filled = ",".join(getattr(v, "specs_filled", None) or [])
+        return (v.mmsi, v.imo, v.name, v.ship_type, v.length_m, v.beam_m, v.design_draught_m, v.dwt_t,
+                v.vessel_class.value, v.destination, v.eta, v.flag, _iso(v.updated_at), filled)
+
+    async def upsert_vessel(self, v: VesselStatic) -> None:
+        await self.conn.execute(self._UPSERT_VESSEL_SQL, self._vessel_params(v))
         await self.conn.commit()
+
+    async def upsert_vessels(self, rows: Iterable[VesselStatic]) -> int:
+        """Batched upsert: one executemany + one commit instead of one fsync per vessel."""
+        params = [self._vessel_params(v) for v in rows]
+        if not params:
+            return 0
+        await self.conn.executemany(self._UPSERT_VESSEL_SQL, params)
+        await self.conn.commit()
+        return len(params)
 
     async def get_vessel(self, mmsi: int) -> VesselStatic | None:
         cur = await self.conn.execute("SELECT * FROM vessels WHERE mmsi=?", (mmsi,))
@@ -153,6 +185,8 @@ class Database:
         d["updated_at"] = _dt(d["updated_at"]) or utcnow()
         d["vessel_class"] = d.get("vessel_class") or "UNKNOWN"
         d["name"] = d.get("name") or ""
+        raw = d.pop("specs_filled", None)
+        d["specs_filled"] = [x for x in str(raw).split(",") if x] if raw else []
         return VesselStatic(**d)
 
     # ---- positions ----
@@ -169,8 +203,19 @@ class Database:
             (since,))
         return [self._row_pos(r) for r in await cur.fetchall()]
 
-    async def track(self, mmsi: int, hours: float = 24 * 14, limit: int = 5000) -> list[Position]:
+    async def track(self, mmsi: int, hours: float = 24 * 14, limit: int = 5000, newest: bool = False) -> list[Position]:
+        """Positions of ``mmsi`` in the last ``hours``, oldest first.
+
+        With ``newest=True`` the *most recent* ``limit`` rows are returned (still oldest first) instead of the
+        oldest ones, so a busy vessel's latest samples are never cut off by the row cap.
+        """
         since = _iso(utcnow() - timedelta(hours=hours))
+        if newest:
+            cur = await self.conn.execute(
+                "SELECT * FROM positions WHERE mmsi=? AND ts>=? ORDER BY ts DESC LIMIT ?", (mmsi, since, limit))
+            rows = [self._row_pos(r) for r in await cur.fetchall()]
+            rows.reverse()
+            return rows
         cur = await self.conn.execute(
             "SELECT * FROM positions WHERE mmsi=? AND ts>=? ORDER BY ts ASC LIMIT ?", (mmsi, since, limit))
         return [self._row_pos(r) for r in await cur.fetchall()]
@@ -251,6 +296,18 @@ class Database:
         p = await self.prices(symbol, 1)
         return p[0] if p else None
 
+    async def daily_closes(self, symbol: str, days: int = 400, end: datetime | None = None) -> list[PricePoint]:
+        """One point per UTC day (the day's last stored row) for the ``days`` days up to ``end`` (default now),
+        oldest first.  Aggregates in SQL so intraday rows can never crowd the daily history out of a
+        row-capped read.
+        """
+        since = _iso((end or utcnow()) - timedelta(days=days))
+        cur = await self.conn.execute(
+            """SELECT symbol, MAX(ts) AS ts, open, high, low, close, volume, source
+                 FROM prices WHERE symbol=? AND ts>=? GROUP BY substr(ts, 1, 10) ORDER BY ts ASC""",
+            (symbol, since))
+        return [PricePoint(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
+
     # ---- signals / regions ----
     async def add_signal(self, s: Signal) -> None:
         await self.conn.execute(
@@ -277,11 +334,16 @@ class Database:
               r.loadings_bbl_per_day, r.discharges_bbl_per_day, r.avg_laden_speed_kn) for r in rows])
         await self.conn.commit()
 
-    async def region_stats(self, region: str | None = None, limit: int = 5000) -> list[RegionStats]:
+    async def region_stats(self, region: str | None = None, limit: int = 5000,
+                           since: datetime | None = None) -> list[RegionStats]:
+        """Region statistics, oldest first. ``since`` bounds the read by time (uses ``ix_region_stats_ts``)."""
+        where, params = [], []
         if region:
-            cur = await self.conn.execute("SELECT * FROM region_stats WHERE region=? ORDER BY ts DESC LIMIT ?", (region, limit))
-        else:
-            cur = await self.conn.execute("SELECT * FROM region_stats ORDER BY ts DESC LIMIT ?", (limit,))
+            where.append("region=?"); params.append(region)
+        if since is not None:
+            where.append("ts>=?"); params.append(_iso(since))
+        sql = "SELECT * FROM region_stats" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts DESC LIMIT ?"
+        cur = await self.conn.execute(sql, (*params, limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return [RegionStats(**{**d, "ts": _dt(d["ts"])}) for d in rows]
@@ -367,11 +429,37 @@ class Database:
         r = await cur.fetchone()
         return r["value"] if r else default
 
-    async def prune(self, keep_days: int = 60) -> None:
-        cutoff = _iso(utcnow() - timedelta(days=keep_days))
-        await self.conn.execute("DELETE FROM positions WHERE ts<?", (cutoff,))
-        await self.conn.execute("DELETE FROM cargo WHERE ts<?", (cutoff,))
+    async def prune(self, keep_days: int = 60, keep_intraday_days: int = 7, keep_history_days: int = 400) -> dict[str, int]:
+        """Delete old rows from every table that grows with time; returns rows deleted per table.
+
+        * positions / cargo: older than ``keep_days``
+        * prices: intraday ticks/bars (``source`` in :data:`INTRADAY_SOURCE_SUFFIXES`) older than
+          ``keep_intraday_days``; daily history older than ``keep_history_days``
+        * region_stats / signals / equity_curve / kv ``aircount:*``: older than ``keep_history_days``
+          (the signal needs lookback + 30 d, the backtest and the 1Y market charts up to a year)
+        """
+        now = utcnow()
+        cutoff = _iso(now - timedelta(days=keep_days))
+        cutoff_intraday = _iso(now - timedelta(days=keep_intraday_days))
+        cutoff_hist = _iso(now - timedelta(days=max(keep_history_days, keep_days)))
+        deleted: dict[str, int] = {}
+
+        async def _del(name: str, sql: str, params: tuple) -> None:
+            cur = await self.conn.execute(sql, params)
+            deleted[name] = deleted.get(name, 0) + max(cur.rowcount or 0, 0)
+
+        await _del("positions", "DELETE FROM positions WHERE ts<?", (cutoff,))
+        await _del("cargo", "DELETE FROM cargo WHERE ts<?", (cutoff,))
+        intraday = " OR ".join("source LIKE ?" for _ in INTRADAY_SOURCE_SUFFIXES)
+        await _del("prices_intraday", f"DELETE FROM prices WHERE ts<? AND ({intraday})",
+                   (cutoff_intraday, *[f"%{sfx}" for sfx in INTRADAY_SOURCE_SUFFIXES]))
+        await _del("prices", "DELETE FROM prices WHERE ts<?", (cutoff_hist,))
+        await _del("region_stats", "DELETE FROM region_stats WHERE ts<?", (cutoff_hist,))
+        await _del("signals", "DELETE FROM signals WHERE ts<?", (cutoff_hist,))
+        await _del("equity_curve", "DELETE FROM equity_curve WHERE ts<?", (cutoff_hist,))
+        await _del("kv", "DELETE FROM kv WHERE key LIKE 'aircount:%' AND key<?", (f"aircount:{cutoff_hist}",))
         await self.conn.commit()
+        return deleted
 
 
 _db: Database | None = None

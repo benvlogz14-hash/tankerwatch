@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import copy
 import os
+import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +29,9 @@ DEFAULTS: dict[str, Any] = {
         "aishub": {"enabled": False},
         "datalastic": {"enabled": False},
         "flights": {"enabled": True, "poll_seconds": 60, "sources": ["opensky", "adsblol"]},
-        "prices": {"enabled": True, "poll_seconds": 300, "symbols": ["CL=F", "BZ=F", "USO", "BNO"]},
+        "prices": {"enabled": True, "poll_seconds": 300, "symbols": [
+            "CL=F", "BZ=F", "USO", "BNO", "XOM", "CVX", "SHEL", "BP", "TTE", "COP", "OXY", "VLO", "MPC", "PSX",
+            "FRO", "STNG", "DHT", "EURN", "INSW", "TNK"]},
         "weather": {"enabled": True, "poll_seconds": 1800},
         "simulator": {"enabled": True, "fleet_size": 420, "aircraft": 300, "speed_factor": 60.0, "seed": 7},
         "ai_analyst": {"enabled": False, "model": "claude-opus-5-6", "max_notes_per_day": 30},
@@ -47,9 +51,74 @@ DEFAULTS: dict[str, Any] = {
     "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.75,
                 "min_trade_strength": 0.15, "futures_margin_per_contract": 7000.0,
                 "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": "",
+                # autostart_paper: start the strategy loop on boot when the broker is the paper broker (SPEC "Paper
+                # Desk": in simulation mode paper trades appear on first run). Never auto-starts a live broker.
                 "autostart_paper": True, "paper_accounts": ["bot", "jeffrey", "donald"],
                 "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7}},
+    # ui: cosmetic preferences the Settings screen persists (also mirrored in localStorage by the front-end)
+    "ui": {"crt": False, "large_text": False},
 }
+
+#: Top-level config sections the HTTP API may edit. ``app`` is deliberately restricted (see
+#: ``APP_EDITABLE_KEYS``): data_dir/host/port decide where the database lives and which interfaces the
+#: unauthenticated API binds to, so they are only ever changed by editing config.yaml by hand.
+API_EDITABLE_SECTIONS: frozenset[str] = frozenset({"data_mode", "budget", "keys", "connectors", "cargo", "signals",
+                                                   "trading", "ui", "app"})
+APP_EDITABLE_KEYS: frozenset[str] = frozenset({"window_title", "open_browser", "log_level"})
+
+_SECRET_QUERY_RE = re.compile(r"(?i)\b(api[_-]?key|apikey|token|access_token|secret|client_secret|password|passwd|key)"
+                              r"=([^&\s'\"]+)")
+
+
+def redact_secrets(text: Any, extra: "list[str] | None" = None) -> str:
+    """Mask API keys that leaked into free text (URLs in exception messages, connector details, log lines).
+
+    Two passes: ``?api_key=…``-style query parameters are replaced by ``api_key=***`` and every configured
+    key value (``settings.data['keys']``, 6+ characters) is replaced by ``***`` wherever it appears.
+    """
+    s = str(text)
+    if not s:
+        return s
+    s = _SECRET_QUERY_RE.sub(lambda m: f"{m.group(1)}=***", s)
+    values: list[str] = list(extra or [])
+    try:
+        values += [str(v) for v in (settings.data.get("keys") or {}).values() if v]
+    except Exception:  # noqa: BLE001 - settings may not exist yet during import
+        pass
+    for v in sorted({v for v in values if len(v) >= 6}, key=len, reverse=True):
+        s = s.replace(v, "***")
+    return s
+
+
+def validate_shape(user: dict[str, Any]) -> None:
+    """Raise ``ValueError`` when ``user`` (a merged user config) cannot be loaded by :class:`Settings`.
+
+    Every top-level section whose DEFAULTS counterpart is a dict must be a dict (and vice versa), and the
+    nested ``app``/``keys``/``connectors`` sections must keep the types reload()/key() rely on.
+    """
+    if not isinstance(user, dict):
+        raise ValueError("config must be a mapping")
+    for k, v in user.items():
+        if k not in DEFAULTS:
+            raise ValueError(f"unknown config section '{k}'")
+        dv = DEFAULTS[k]
+        if isinstance(dv, dict) and not isinstance(v, dict):
+            raise ValueError(f"config section '{k}' must be a mapping, got {type(v).__name__}")
+        if not isinstance(dv, dict) and isinstance(v, dict):
+            raise ValueError(f"config value '{k}' must be a scalar, got a mapping")
+        if isinstance(dv, dict) and isinstance(v, dict):
+            for kk, vv in v.items():
+                dvv = dv.get(kk)
+                if isinstance(dvv, dict) and not isinstance(vv, dict):
+                    raise ValueError(f"config value '{k}.{kk}' must be a mapping, got {type(vv).__name__}")
+    app = user.get("app", {})
+    if isinstance(app, dict) and "data_dir" in app and not isinstance(app["data_dir"], str):
+        raise ValueError("app.data_dir must be a string")
+    keys = user.get("keys", {})
+    if isinstance(keys, dict) and any(isinstance(v, (dict, list)) for v in keys.values()):
+        raise ValueError("keys.* must be strings")
+    if "data_mode" in user and str(user["data_mode"]).lower() not in ("simulation", "live", "hybrid"):
+        raise ValueError("data_mode must be simulation | live | hybrid")
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -132,13 +201,56 @@ class Settings:
         return str(self.data.get("data_mode", "simulation"))
 
     def save(self, update: dict[str, Any]) -> None:
-        """Merge `update` into the user config file (not defaults) and reload."""
+        """Merge `update` into the user config file (not defaults) and reload.
+
+        The merged document is validated (:func:`validate_shape`) and proven loadable by a throwaway
+        ``Settings`` on a temp file *before* it replaces ``config.yaml`` atomically, so a malformed update
+        can never leave a config file the app cannot start from. Raises ``ValueError`` on rejection.
+        """
         user: dict = {}
         if self.path.exists():
             user = yaml.safe_load(self.path.read_text()) or {}
-        user = _deep_merge(user, update)
-        self.path.write_text(yaml.safe_dump(user, sort_keys=False))
+        if not isinstance(user, dict):
+            user = {}
+        merged = _deep_merge(user, update or {})
+        validate_shape(merged)
+        text = yaml.safe_dump(merged, sort_keys=False)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=".config-", suffix=".yaml", dir=str(self.path.parent))
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(text)
+            probe = Settings.__new__(Settings)
+            probe.path = tmp
+            probe.data = {}
+            try:
+                probe.reload()              # same code path as a fresh process start
+            except Exception as e:  # noqa: BLE001
+                raise ValueError(f"config would not load: {type(e).__name__}: {e}") from e
+            os.replace(tmp, self.path)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
         self.reload()
+
+    def filter_api_update(self, update: dict[str, Any]) -> dict[str, Any]:
+        """Keep only the sections/keys the HTTP API is allowed to change (see ``API_EDITABLE_SECTIONS``)."""
+        out: dict[str, Any] = {}
+        for k, v in (update or {}).items():
+            if k not in API_EDITABLE_SECTIONS:
+                continue
+            if k == "app":
+                if isinstance(v, dict):
+                    kept = {kk: vv for kk, vv in v.items() if kk in APP_EDITABLE_KEYS}
+                    if kept:
+                        out["app"] = kept
+                continue
+            out[k] = v
+        return out
 
     def masked(self) -> dict[str, Any]:
         d = copy.deepcopy(self.data)

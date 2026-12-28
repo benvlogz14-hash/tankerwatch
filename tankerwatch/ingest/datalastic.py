@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from ..bus import bus
-from ..config import settings
+from ..config import redact_secrets, settings
 from ..db import get_db
 from ..models import Position, VesselClass, VesselStatic, utcnow
 from .base import Connector
@@ -256,7 +256,9 @@ async def _get(path: str, params: dict[str, Any], *, client: Any = None, budget:
             raise RuntimeError(f"datalastic rejected the API key (HTTP {resp.status_code})")
         if resp.status_code == 404:
             return {}
-        resp.raise_for_status()
+        if resp.status_code >= 400:
+            # raise_for_status() would embed the full URL incl. ?api-key=… in the message; keep the key out.
+            raise RuntimeError(f"datalastic HTTP {resp.status_code} for /{path}")
         payload = resp.json()
         if isinstance(payload, dict) and payload.get("error"):
             raise RuntimeError(f"datalastic error: {payload['error']}")
@@ -415,7 +417,7 @@ class DatalasticConnector(Connector):
             await self.budget.load()
             data = await self.get_vessel_pro(477995900)  # arbitrary real tanker MMSI
         except Exception as e:  # noqa: BLE001
-            return False, f"{type(e).__name__}: {e}"
+            return False, redact_secrets(f"{type(e).__name__}: {e}")
         name = data.get("name") or "?"
         return True, f"ok: vessel_pro -> {name} (dwt {data.get('deadweight') or '?'}); {self.budget.remaining} calls left today"
 

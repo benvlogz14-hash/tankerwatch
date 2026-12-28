@@ -63,21 +63,36 @@ class RiskManager:
         return bool(enabled) and ack == LIVE_ACK_PHRASE
 
     # ------------------------------------------------------------------ observation
-    def observe(self, equity: float, ts: Optional[datetime] = None) -> None:
-        """Feed the latest equity; rolls the daily baseline, tracks the peak and trips the kill switch."""
+    def observe(self, equity: float, ts: Optional[datetime] = None) -> bool:
+        """Feed the latest equity; rolls the daily baseline, tracks the peak and trips the kill switch.
+
+        Returns True when persistent state changed (new day, new peak, halt), so callers can persist it.
+        Non-positive / non-finite equity is a broken broker read, not a 100 % loss: it is ignored.
+        """
+        try:
+            equity = float(equity)
+        except (TypeError, ValueError):
+            return False
+        if not (equity > 0.0) or equity != equity or equity in (float("inf"), float("-inf")):
+            return False
         ts = ts or datetime.now(timezone.utc)
         today = ts.astimezone(timezone.utc).date()
+        changed = False
         if self.day != today or self.start_of_day_equity is None:
             self.day = today
             self.start_of_day_equity = equity
+            changed = True
         if self.peak_equity is None or equity > self.peak_equity:
             self.peak_equity = equity
+            changed = True
         self.last_equity = equity
         dd = self.drawdown(equity)
         if not self.halted and dd >= self.max_drawdown_pct > 0:
             self.halted = True
             self.halt_reason = (f"max drawdown kill switch: equity {equity:,.0f} is {dd:.1%} below peak "
                                 f"{self.peak_equity:,.0f} (limit {self.max_drawdown_pct:.0%}); manual reset required")
+            changed = True
+        return changed
 
     def drawdown(self, equity: Optional[float] = None) -> float:
         """Fractional drawdown from the equity peak (0 when no peak yet)."""
@@ -119,6 +134,9 @@ class RiskManager:
         if broker != "paper" and not self.live_allowed():
             return False, (f"live-trading lock: broker '{broker}' requires trading.live_enabled=true and "
                            f"trading.live_ack='{LIVE_ACK_PHRASE}' in config")
+        if getattr(portfolio, "stale", False) or not portfolio.equity > 0:
+            # A failed broker read is not a 100 % drawdown: never feed it to observe(), never trade on it.
+            return False, "broker unavailable: portfolio could not be read; order skipped"
         self.observe(portfolio.equity, portfolio.ts)
         if self.halted:
             return False, f"bot halted: {self.halt_reason}"

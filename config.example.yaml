@@ -14,6 +14,9 @@ keys:
   alpaca_key: ""           # free paper trading — https://alpaca.markets
   alpaca_secret: ""
   anthropic: ""            # optional AI analyst — https://console.anthropic.com
+connectors:
+  prices:
+    symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK]
 trading:
   broker: paper            # paper | alpaca | ibkr
   instrument: CL=F
@@ -27,7 +30,7 @@ trading:
   max_drawdown_pct: 0.10          # kill switch: -10% from peak equity halts the bot
   live_enabled: false
   live_ack: ""             # type exactly: I UNDERSTAND   to allow live orders
-  autostart_paper: true    # simulation mode: start the paper bot with the app so trades appear on first run
+  autostart_paper: true    # simulation mode + paper broker: start the strategy loop on launch so trades appear on first run (live venues never auto-start)
   paper_accounts:          # named paper books, each opened at starting_cash; 'bot' is the signal bot's
     - bot
     - jeffrey

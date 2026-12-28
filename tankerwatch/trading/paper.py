@@ -223,6 +223,17 @@ class PaperBroker:
                 await bus.publish("order", order)
                 return
 
+    async def order_status(self, order_id: str) -> Optional[Order]:
+        """Current state of an order: the resting copy if it is still pending in any book, else the stored row."""
+        for book in self._books.values():
+            pending = book.pending.get(order_id)
+            if pending is not None:
+                return pending
+        for o in await self.db.orders(limit=10_000, account=None):
+            if o.id == order_id:
+                return o
+        return None
+
     async def positions(self, account: str = DEFAULT_ACCOUNT) -> list[TradingPosition]:
         book = self._book(account)
         return [p.snapshot(self._marks.get(s)) for s, p in sorted(book.positions.items()) if p.qty != 0]
