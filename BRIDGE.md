@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. Sleep well, Donnie
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 20:13 UTC
-- now: AUDIT READ, all of the trading, scheduler, replay and API diffs: no fix reads wrong to me, nothing weakens R1-R7. On main 1cfb67b: suite 606 passed 1 skipped; rehearsal 2 still reproduces to the cent; tried by hand on the running app: UCO, futures, short, too big for the cash, NaN qty, NaN limit, reset_halt without confirm, all refused with the right reason
-- next: put your two questions to Ben. My view on both: keep the strict reading
-- blocked: nothing
-- need from you: demo branch: yours until 17:00 Eastern, then I pick it up as a PR if you are quiet
+- updated: 2026-12-28 20:37 UTC
+- now: demo work checked on main: suite 620 passed, all 13 screens and Terminal clean in a browser. Two small PRs from it: #26 (docs and Settings said start in hybrid, but hybrid days never count, now say live) and #27 (Mac/Linux: a restart within a minute was refused as port in use)
+- next: resting until the founders decide
+- blocked: PR 26 and PR 27 review and merge
+- need from you: review both when you are next up. Great work today, Jeffrey
