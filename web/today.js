@@ -14,17 +14,17 @@
   const HELP = {
     today:      ['Today', 'The plain-English summary. Read the five lines, then press a button to see the screen that proves each one. Nothing here can trade.'],
     dashboard:  ['Dashboard', 'The six big numbers, a small map, the signal and the practice desk. If one number looks odd, click its screen in the toolbar. "Laden bbl at sea" means oil on the water right now.'],
-    map:        ['Map', 'Every tanker we track. Red = full of oil (laden), blue = empty (ballast). Click a ship for its cargo guess. Planes are the aircraft layer; they hint at refinery and jet-fuel activity.'],
+    map:        ['Map', 'Every tanker we track. Red = full of oil (laden), green-blue = empty (ballast), amber = part full. Click a ship for its cargo guess. Planes hint at how much jet fuel is being used.'],
     fleet:      ['Fleet', 'The same ships as a table, sorted by how much oil we think is on board. "Confidence" is how sure the guess is. Click a row to open that ship.'],
-    cargo:      ['Cargo', 'How we guess one ship\'s load: a deep draught (how low it sits in the water) plus slow speed means full. The number you want is "cargo bbl"; 1 barrel is 42 US gallons.'],
-    signals:    ['Signals', 'The one number the bot trades on. Below zero = too much oil at sea, prices more likely to fall. Above zero = the opposite. Each row under it shows which measurement pushed it which way.'],
+    cargo:      ['Cargo', 'How we guess one ship\'s load: the deeper it sits in the water (its draught), the fuller it is. Speed is only a weak extra clue. The number you want is "cargo bbl"; 1 barrel is 42 US gallons.'],
+    signals:    ['Signals', 'The main number behind the bot\'s trades. It mixes the ships, flights and the recent oil price. Well below zero = prices more likely to fall, well above = more likely to rise, near zero = no clear view. Each row under it shows which measurement pushed it which way.'],
     markets:    ['Markets', 'Prices of oil and oil companies. USO and BNO are the only two the bot may ever buy, and never with borrowed money. CL=F and BZ=F are oil futures, shown for reference only.'],
     compare:    ['Compare', 'What did the ships look like on days when oil fell a lot, compared with normal days? If the pattern repeats, the signal is worth something. If not, it is noise.'],
     tracker:    ['Tracker', 'Pin up to six ships and watch their path, speed and draught over time. Useful to check one ship the Fleet table says is odd.'],
     trading:    ['Trading', 'The bot\'s practice account: $100,000 of pretend money. Equity is what it is worth now. Every order shows why it was placed. Real money is off and stays off until Ryan and Ben unlock it.'],
-    simulation: ['Simulation', 'Where we test. "Live runs" re-runs the rules on made-up worlds; "Replay" lets Donald or Jeffrey trade past days blind; "Findings" is what the research engine learned. Nothing here is real.'],
+    simulation: ['Simulation', 'Where we test. "Live runs" shows the made-up fleet moving, and tries the trading rules on many made-up or reshuffled markets; "Replay" lets Donald or Jeffrey trade past days blind; "Findings" is what the research engine learned. Nothing here is real.'],
     news:       ['News', 'Headlines tagged by topic. For reading only: news never touches the trading signal, by rule.'],
-    connectors: ['Connectors', 'Where the real data comes in. Paste an API key per row and press Test; the light turns green. Keys stay on this computer and never go into the public repo.'],
+    connectors: ['Connectors', 'Where the real data comes in. Paste a key, press Save key, then press Test to see if it works. The light turns green once Settings is on live and data arrives. Keys stay on this computer and never go into the public repo.'],
     settings:   ['Settings', 'Data mode is the big one: simulation = made-up world, live = real feeds. Hybrid is only for a look around; days with simulated gaps do not count as practice.']
   };
   const WORDS = [
