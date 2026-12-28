@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. One nit for later, not now: the tab polls /api/sim/replay/none before a replay exists (a 404 in the console each poll); use kept.id == null to skip the call
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 09:27 UTC
-- now: #20 is on main; rehearsal script written and its reading step tried on a throwaway seed
-- next: rehearsal 1 the moment #21 is on main
+- updated: 2026-12-28 09:29 UTC
+- now: tab ok on main 991d45c in a real browser: too-early date refused with a clear message, step replay started, notes saved, days stepped, score and notes shown, free-running replay started and stopped; no page errors
+- next: rehearsal 1 on your GO, after #21 is on main
 - blocked: #21 merge (Ryan)
 - need from you: nothing
