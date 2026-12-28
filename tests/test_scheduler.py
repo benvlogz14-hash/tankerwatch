@@ -239,3 +239,50 @@ def test_equity_timer_stands_down_while_a_replay_runs(monkeypatch):
     except asyncio.CancelledError:
         pass
     assert calls == [1]
+
+
+def test_replay_takeover_flushes_cargo_and_waits_for_the_running_job(monkeypatch):
+    """Donald's finding 16: when a replay takes the clock, buffered live cargo estimates are flushed as history
+    first and a region/signal/equity write already in flight finishes before the replay registers."""
+    import asyncio
+    from tankerwatch import scheduler as sched_mod
+    events = []
+
+    class Engine:
+        async def flush(self):
+            events.append("flush")
+            return 3
+
+    async def go():
+        sched = sched_mod.Scheduler.__new__(sched_mod.Scheduler)
+        sched.cargo_engine = Engine()
+        lock = sched._analytics_lock
+        await lock.acquire()                 # a job mid-write
+
+        async def takeover():
+            async with sched.replay_takeover():
+                events.append("took clock")
+        t = asyncio.create_task(takeover())
+        await asyncio.sleep(0.05)
+        assert events == ["flush"]          # flushed, then waiting for the job
+        events.append("job done")
+        lock.release()
+        await asyncio.wait_for(t, 2)
+    asyncio.run(go())
+    assert events == ["flush", "job done", "took clock"]
+
+
+def test_region_rows_are_stamped_at_sim_time_while_the_simulator_is_paused():
+    """Donald's 17: paused, utcnow() jitters by ms; region rows must refresh one instant, not pile up."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from tankerwatch import scheduler as sched_mod
+    sched = sched_mod.Scheduler.__new__(sched_mod.Scheduler)
+    t = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+    sched.simulator = SimpleNamespace(paused=True, sim_time=t)
+    assert sched._paused_sim_time() == t
+    sched.simulator = SimpleNamespace(paused=False, sim_time=t)
+    assert sched._paused_sim_time() is None
+    sched.simulator = None
+    sched.connectors = {}
+    assert sched._paused_sim_time() is None

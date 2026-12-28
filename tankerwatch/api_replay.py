@@ -76,7 +76,8 @@ async def _session_or_404(request: Request, replay_id: str) -> replay.ReplaySess
 async def start(request: Request, body: ReplayBody) -> dict[str, Any]:
     try:
         s = await replay.start_replay(await _db(request), body.start, body.end, body.speed, body.symbols,
-                                      simulator=_simulator(request), mode=body.mode)
+                                      simulator=_simulator(request), mode=body.mode,
+                                      scheduler=getattr(request.app.state, "scheduler", None))
     except replay.ReplayError as e:
         _raise(e)
     return s.status_dict()

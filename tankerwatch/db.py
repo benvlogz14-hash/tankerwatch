@@ -202,6 +202,9 @@ def _replay_where(replay_id: str | None, column: str = "replay_id") -> tuple[lis
     return [f"{column}=?"], [rid]
 
 
+_STAMP = object()   # sentinel: "stamp by the running replay"
+
+
 def replay_stamp() -> str | None:
     """What a history write stamps into ``replay_id``: the running replay's id, ``None`` outside a replay."""
     return _active_replay_id()
@@ -553,9 +556,10 @@ class Database:
         return Position(**d)
 
     # ---- cargo ----
-    async def add_cargo(self, rows: Iterable[CargoEstimate]) -> None:
-        """Store cargo estimates, stamped with the running replay's id (``NULL`` outside a replay)."""
-        rid = replay_stamp()
+    async def add_cargo(self, rows: Iterable[CargoEstimate], replay_id: Any = _STAMP) -> None:
+        """Store cargo estimates, stamped with the running replay's id (``NULL`` outside a replay) unless the
+        caller says which partition the rows belong to (``replay_id=None``: live history, whatever the clock)."""
+        rid = replay_stamp() if replay_id is _STAMP else replay_id
         await self.conn.executemany(
             "INSERT INTO cargo (mmsi,ts,draught_m,sog_kn,laden_fraction,cargo_tonnes,cargo_bbl,method,confidence,state,replay_id) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?)",

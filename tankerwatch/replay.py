@@ -156,6 +156,9 @@ except ImportError:  # pragma: no cover
     _models_end_of_day = None
 
 
+from contextlib import nullcontext as _nullcontext
+
+
 def end_of_day(d: datetime | date) -> datetime:
     """23:59:59 UTC of the day ``d`` falls in (the hold point of a step-mode trading day; same stamp as a daily bar)."""
     if _models_end_of_day is not None:
@@ -264,10 +267,12 @@ class ReplaySession:
     def __init__(self, db: Any, start: Any, end: Any = None, speed: Any = None,
                  symbols: Optional[Iterable[str]] = None, *, bus: Any = None, simulator: Any = None,
                  tick_real_seconds: float = TICK_REAL_SECONDS, publish_positions: bool = True,
-                 publish_signals: bool = True, replay_id: str | None = None, mode: str | None = None) -> None:
+                 publish_signals: bool = True, replay_id: str | None = None, mode: str | None = None,
+                 scheduler: Any = None) -> None:
         self.db = db
         self.bus = bus or _default_bus
         self.simulator = simulator
+        self.scheduler = scheduler
         self.id = replay_id or f"rp-{uuid.uuid4().hex[:12]}"
         self.start = parse_when(start)
         self.end: datetime | None = parse_when(end, end_of_day=True) if end is not None else None
@@ -365,14 +370,19 @@ class ReplaySession:
         self.clock = end_of_day(self.start) if self.mode == "step" else self.start
         if self.mode == "step" and self.end is not None and self.end < self.clock:
             self.clock = self.end
-        set_clock_offset(self.clock - realnow())
-        self.status = "running"
-        self.started_real = realnow()
-        # This session owns the clock from here on: ``current_id()`` must name it BEFORE anything is published
-        # (the start-hold signal below makes the bot trade; the paper broker, db.py and prices.py all key the
-        # book, the marks and the ledger rows on ``current_id()``). Registering it after the start-hold work
-        # let the bot sell the PRACTICE book at the replay's price (verifier, PR #20 finding 3).
-        _register_active(self)
+        # Donald's finding 16: live rows still in flight (buffered cargo estimates, a region/signal/equity job
+        # mid-write) must land in history as history. The scheduler flushes the cargo engine and holds its
+        # analytics jobs off while we take the clock and register; without a scheduler we take it at once.
+        takeover = getattr(self.scheduler, "replay_takeover", None)
+        async with (takeover() if takeover is not None else _nullcontext()):
+            set_clock_offset(self.clock - realnow())
+            self.status = "running"
+            self.started_real = realnow()
+            # This session owns the clock from here on: ``current_id()`` must name it BEFORE anything is published
+            # (the start-hold signal below makes the bot trade; the paper broker, db.py and prices.py all key the
+            # book, the marks and the ledger rows on ``current_id()``). Registering it after the start-hold work
+            # let the bot sell the PRACTICE book at the replay's price (verifier, PR #20 finding 3).
+            _register_active(self)
         if self.mode == "step":
             # finding 11: the start is a hold point; the fleet totals and the score must be as-of the clock
             # before the trader is told the clock holds (waiting is true in the very first status).

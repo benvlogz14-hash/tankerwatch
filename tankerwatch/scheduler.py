@@ -22,6 +22,7 @@ Nothing here performs network I/O directly; connectors do that inside their own 
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import contextlib
 import importlib
 import logging
@@ -29,7 +30,7 @@ import os
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import AsyncIterator, Any, Callable, Optional
 
 from .bus import bus
 from .config import redact_secrets, settings
@@ -428,13 +429,50 @@ class Scheduler:
         self._push(make_log_entry(f"bot auto-started ({why})", "info", "scheduler"))
         return True
 
+    @property
+    def _analytics_lock(self) -> "asyncio.Lock":
+        """Held while a history write (region stats, signal, equity) is in flight; a replay takes it before it
+        takes the clock, so no live row is stamped with the replay's id (Donald's finding 16)."""
+        lock = getattr(self, "_analytics_lock_", None)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._analytics_lock_ = lock
+        return lock
+
+    @asynccontextmanager
+    async def replay_takeover(self) -> "AsyncIterator[None]":
+        """For ``replay.start_session``: flush the cargo engine's buffered live estimates and wait for the running
+        analytics job to finish, then hold the jobs off while the caller takes the clock and registers the replay
+        (after which the timers stand down on their own)."""
+        engine = self.cargo_engine
+        if engine is not None:
+            try:
+                await engine.flush()
+            except Exception as e:  # noqa: BLE001
+                log.warning("replay takeover: cargo flush failed: %s", e)
+        async with self._analytics_lock:
+            yield
+
+    def _paused_sim_time(self) -> "datetime | None":
+        """The frozen simulated instant while the simulator is paused, else None (then the clock is live).
+
+        Paused, ``utcnow()`` still jitters by milliseconds between the simulator's offset re-assertions, so a job
+        stamping ``utcnow()`` would store a fresh row set every pass instead of refreshing one (Donald's 17)."""
+        sim = getattr(self, "simulator", None)
+        if sim is None:
+            sim = (getattr(self, "connectors", None) or {}).get("simulator")
+        if sim is None or not getattr(sim, "paused", False):
+            return None
+        return getattr(sim, "sim_time", None)
+
     async def compute_region_stats(self) -> list[Any]:
         """Run ``analytics.fleet.compute_region_stats`` once; returns stored rows (or [])."""
         if self.db is None:
             return []
         try:
             mod = importlib.import_module("tankerwatch.analytics.fleet")
-            rows = await mod.compute_region_stats(self.db)
+            async with self._analytics_lock:
+                rows = await mod.compute_region_stats(self.db, now=self._paused_sim_time())
             self.last_region_stats_at = utcnow()
             return list(rows or [])
         except ModuleNotFoundError as e:
@@ -450,7 +488,8 @@ class Scheduler:
             return None
         try:
             mod = importlib.import_module("tankerwatch.analytics.signals")
-            sig = await mod.compute_signal(self.db)   # stores the signal and publishes it on the 'signal' topic
+            async with self._analytics_lock:
+                sig = await mod.compute_signal(self.db)   # stores the signal and publishes it on the 'signal' topic
             self.last_signal_at = utcnow()
             return sig
         except ModuleNotFoundError as e:
@@ -467,7 +506,8 @@ class Scheduler:
             if getattr(pf, "stale", False) or not float(pf.equity) > 0:
                 log.debug("equity snapshot skipped: broker read stale")
                 return
-            await self.db.add_equity(pf.ts, float(pf.equity), float(pf.cash))
+            async with self._analytics_lock:
+                await self.db.add_equity(pf.ts, float(pf.equity), float(pf.cash))
         except Exception as e:  # noqa: BLE001
             log.debug("equity snapshot failed: %s", e)
 

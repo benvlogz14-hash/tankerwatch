@@ -617,7 +617,12 @@ class CargoEngine:
         batch, self._pending = self._pending, []
         try:
             db = await self._get_db()
-            await db.add_cargo(batch)
+            # Every buffered estimate came from a LIVE position (replayed ones are never stored, see on_position),
+            # so the batch is history even when a replay has since taken the clock (Donald's finding 16).
+            try:
+                await db.add_cargo(batch, replay_id=None)
+            except TypeError:                      # a db without the keyword stamps by the running replay
+                await db.add_cargo(batch)
             self.flushed += len(batch)
         except Exception:  # noqa: BLE001
             log.exception("failed to store %d cargo estimates", len(batch))

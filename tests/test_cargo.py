@@ -342,3 +342,31 @@ class TestFleet:
         assert fleet.classify_event(-5.0, 29.95, 122.0, "East Asia") == "discharge"
         assert fleet.classify_event(-5.0, 26.64, 50.16, "Persian Gulf") is None   # discharge at export port
         assert fleet.classify_event(+0.1, 26.64, 50.16, "Persian Gulf") is None   # noise
+
+
+def test_buffered_live_estimates_are_stored_as_history_even_once_a_replay_runs(tmp_path, monkeypatch):
+    """Donald's finding 16: a flush that happens after a replay took the clock still writes history rows."""
+    import asyncio
+    from datetime import datetime, timezone
+    from tankerwatch import replay
+    from tankerwatch.analytics import cargo as cargo_mod
+    from tankerwatch.db import Database
+    from tankerwatch.models import CargoEstimate
+
+    async def go():
+        db = await Database(tmp_path / "c.sqlite").connect()
+        try:
+            engine = cargo_mod.CargoEngine(db)
+            engine._pending.append(CargoEstimate(mmsi=1, ts=datetime(2026, 12, 20, tzinfo=timezone.utc), draught_m=10.0,
+                                                 laden_fraction=0.5, cargo_tonnes=1.0, cargo_bbl=7.0, method="draught",
+                                                 confidence=0.5, state="laden"))
+            monkeypatch.setattr(replay, "current_id", lambda: "rp-live")
+            monkeypatch.setattr(cargo_mod, "_replay_current_id", lambda: "rp-live", raising=False)
+            import tankerwatch.db as dbm
+            monkeypatch.setattr(dbm, "_active_replay_id", lambda: "rp-live")
+            assert await engine.flush() == 1
+            cur = await db.conn.execute("SELECT replay_id FROM cargo")
+            return [r[0] for r in await cur.fetchall()]
+        finally:
+            await db.close()
+    assert asyncio.run(go()) == [None]
