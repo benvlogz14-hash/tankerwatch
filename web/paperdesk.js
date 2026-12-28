@@ -64,7 +64,7 @@
     const others = positions.filter(x => x.symbol !== symbol && x.qty);
     if (others.some(x => !finite(x.market_price))) return 'Waiting for a price to check the no-borrowing rule.';
     const total = others.reduce((sum, x) => sum + worth(x.symbol, x.qty, x.market_price), worth(symbol, next, price));
-    return total > equity ? `That would bring this account to ${money(total)} of positions with only ${money(equity)} in it. No borrowing.` : null;
+    return total > equity + 0.005 ? `That would bring this account to ${money(total)} of positions with only ${money(equity)} in it. No borrowing.` : null;
   }
   const helpers = {refuse, money, parseQty, describe, preview, rows, newest, isPaper};
   if (typeof module === 'object' && module.exports) { module.exports = helpers; return; }
@@ -134,7 +134,7 @@
       s.buy.disabled = off || !!why.buy; s.sell.disabled = off || !!why.sell;
       s.preview.textContent = !p ? '' : !paper ? `This account uses the ${p.broker || 'unknown'} broker, so trading from this card is off.`
         : !manual ? 'The signal bot trades this account by itself. Pick Donald or Jeffrey to place a trade.'
-        : typeof qty === 'string' ? qty : [preview(s.symbol.value, held(), qty, s.marks[s.symbol.value]),
+        : typeof qty === 'string' ? qty : [`Cash to spend: ${money(p.cash)}.`, preview(s.symbol.value, held(), qty, s.marks[s.symbol.value]),
           why.buy && why.buy === why.sell ? why.buy : [why.buy && `Buy is off: ${why.buy}`, why.sell && `Sell is off: ${why.sell}`].filter(Boolean).join(' ')].filter(Boolean).join(' ');
       const open = rows(p, 'positions').filter(x => x.qty);
       s.position.replaceChildren(!p ? 'Loading the account…' : !open.length ? `${name} has no open positions.` : h('div', {class: 'tw-pd-x'}, h('table', {},
