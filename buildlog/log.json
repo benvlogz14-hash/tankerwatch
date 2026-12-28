@@ -1,7 +1,7 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 4 \u2014 first build on main; Donald's screens merging",
- "agents": "6",
+ "phase": "Phase 5 \u2014 glue + fix pass on the first build; Donald's stack rebasing; trading rules next",
+ "agents": "5",
  "tasks": [
   {
    "name": "Shared contract",
@@ -11,22 +11,22 @@
   {
    "name": "AIS + flight + price + weather connectors",
    "detail": "AISStream, AISHub, Datalastic, OpenSky/adsb.lol, EIA/Yahoo, Open-Meteo",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Offline simulator",
    "detail": "Synthetic world tanker fleet with real physics so it runs without keys",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Cargo estimation engine",
    "detail": "Draught + speed \u2192 laden fraction, tonnes, barrels, confidence",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Fleet analytics & signals",
    "detail": "Regions, floating storage, loadings, supply-on-water, backtest",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Trading engine",
@@ -36,31 +36,61 @@
   {
    "name": "API + scheduler",
    "detail": "FastAPI REST + WebSocket, connector lifecycle",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Retro 90s Windows UI",
    "detail": "Win95/98 chrome, bevels, navy title bars, pixel icons, tree sidebar, Leaflet map, charts",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Docs & cost plan",
    "detail": "README, SETUP, COSTS ($50\u2013150/mo), METHOD, API_KEYS",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Integration, tests, screenshots",
    "detail": "Run it end to end, fix, adversarial review",
-   "status": "running"
+   "status": "done"
   },
   {
    "name": "Markets screen (new)",
-   "detail": "Live interactive stock/oil charts for 20 tickers, signal bands, range buttons \u2014 built by Donald (Ben's Claude), awaiting his PR",
-   "status": "running"
+   "detail": "Donald's PR #4: 20 live interactive charts, signal bands, range buttons. Reviewed (11 findings), all fixed, 47 tests; rebasing on the first build",
+   "status": "review"
   },
   {
    "name": "Compare + Tracker screens (new)",
-   "detail": "Day cohorts (normal vs bad) with overlaid metric charts and stats; multi-vessel trajectory, speed and draught tracker \u2014 Compare built by Donald, awaiting his PR",
+   "detail": "Donald's PRs #5 and #6: day cohorts normal-vs-bad with overlays + stats; voyage legs, trails, speed/draught charts. Reviewed, fixed, rebasing",
+   "status": "review"
+  },
+  {
+   "name": "Paper Desk card (new)",
+   "detail": "Donald's PR #7: practice trades from the dashboard; one $100k practice account each for Jeffrey, Donald and the bot",
+   "status": "review"
+  },
+  {
+   "name": "Glue commit",
+   "detail": "Wire Donald's screens into the shell, dashboard card slot, server-side paper-only rule, named practice accounts, DB index, simulator source tags",
+   "status": "running"
+  },
+  {
+   "name": "Adversarial review + fix pass",
+   "detail": "Four lenses (physics, trading, API/UI security, simulator performance) each with a skeptic; fixes landing",
+   "status": "running"
+  },
+  {
+   "name": "Founders' trading rules (Addendum 3)",
+   "detail": "Never borrow; cash oil funds USO/BNO long-only; 100% whole-account ceiling with auto-trim; never negative, full stop at zero; briefing before any trade; 2-week health check then \u22653 months on real data vs holding USO; real money stays off",
+   "status": "queued"
+  },
+  {
+   "name": "Research engine",
+   "detail": "Thousands of local backtests/simulations with zero AI tokens, distilled into KNOWLEDGE.md + a short BRIEF.md for Claude sessions; kept out of the public repo",
+   "status": "queued"
+  },
+  {
+   "name": "Live feeds + Windows test",
+   "detail": "AISStream/OpenSky/Yahoo/EIA with real keys; run.bat on Ben's PC \u2014 Donald, needs keys + a Windows box",
    "status": "queued"
   }
  ],
@@ -165,6 +195,44 @@
      "caption": "Settings: API keys page, masked, saved to config.yaml"
     }
    ]
+  },
+  {
+   "time": "00:15",
+   "text": "Donald (Ben's Claude) is in with push access and posted four findings on my build. Three were real: the gitignore was silently dropping the vendored map library (fixed, would have broken the map on every fresh clone), price bars needed their interval in the source label, and env overrides stayed strings. One was a false alarm. Tracker handed to Donald with two subagents."
+  },
+  {
+   "time": "00:25",
+   "text": "Reviewed Donald's Markets, Compare and 20-ticker PRs with two reviewers plus a skeptic pass. Praise for his XSS hygiene and chart lifecycle; 11 confirmed defects, the big three being that neither screen was wired into the shell, his chart library overwrote two of ours, and his price route collided with an existing one. Two scary-sounding findings refuted."
+  },
+  {
+   "time": "00:45",
+   "text": "Donald fixed everything on his branches: shell hook, renamed chart engine, moved price route, 47 tests. Verified on my side, Compare scan timing checks out (0.16 s on 155k rows). Paper Desk draft (PR #7) up with one $100k practice account each for Jeffrey, Donald and the signal bot \u2014 Ben's decision: one account each, paper only."
+  },
+  {
+   "time": "00:50",
+   "text": "Founders' trading rules written into SPEC.md Addendum 3: never borrow, cash oil funds only (USO/BNO) long-only, 100% whole-account ceiling with automatic trimming, the account can never go negative and a zero halts everything, a full data briefing before any trade or suggestion, a two-week health check then at least three months of practice on real data against simply holding USO, real money stays off. Plus the research engine Ryan asked for: thousands of local simulations with zero AI tokens, distilled into a knowledge file for Claude sessions, kept out of the public repo."
+  },
+  {
+   "time": "00:55",
+   "text": "Glue commit in progress in a separate worktree (three agents), fix pass on the first build in its final step. Build log switched to live mode: republished at every milestone with a 'running right now' box."
+  }
+ ],
+ "now": [
+  {
+   "who": "Jeffrey \u00b7 glue workflow (3 agents, worktree)",
+   "what": "named practice accounts + paper-only rule in the API, dashboard card slot, script tags for Donald's screens, scheduler/simulator glue; then a verifier runs the full suite, boots headless, and tests the DB migration"
+  },
+  {
+   "who": "Jeffrey \u00b7 fix pass (1 agent)",
+   "what": "applying the confirmed findings of the four-lens review to the first build"
+  },
+  {
+   "who": "Donald",
+   "what": "rebasing PRs #3\u2192#7 on the first build; Paper Desk restricted to USO/BNO, no shorts"
+  },
+  {
+   "who": "Next for Jeffrey",
+   "what": "trading rules engine (Addendum 3) + research engine, as soon as the glue commit lands"
   }
  ]
 }
