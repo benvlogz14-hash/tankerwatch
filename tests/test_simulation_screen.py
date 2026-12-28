@@ -46,3 +46,10 @@ def test_stub_serves_the_agreed_shapes():
         c.post("/api/sim/pause", json={"paused": False})
     run = sim_stub.fake_run(1, sim_stub.Sweep(**body))
     assert {"event", "run_id", "scenario", "metrics", "equity"} == set(run) and len(run["equity"]) <= 200
+
+
+def test_replay_page_cannot_trade():
+    js = (Path(__file__).resolve().parent.parent / "web" / "replay.js").read_text(encoding="utf-8")
+    assert set(re.findall(r"act\('([^']+)'", js)) == {"/api/sim/replay", "/api/sim/replay/stop"}
+    assert js.count("fetch(") == 1 and "innerHTML" not in js and "\u2014" not in js and "\u2013" not in js
+    assert not re.search(r"/api/(trading|orders?|paper|config|connectors)", js)

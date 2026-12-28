@@ -141,6 +141,35 @@ async def research_status() -> dict[str, Any]:
             "eta_s": (J["total"] - J["done"]) / rate * 60 if rate else None, "current": J["current"]}
 
 
+P: dict[str, Any] = {}
+
+
+@router.post("/api/sim/replay")
+async def replay_start(body: dict[str, Any]) -> dict[str, Any]:
+    P.update(id="replay-1", t0=time.monotonic(), on=True, body=body)
+    return {"replay_id": "replay-1"}
+
+
+@router.post("/api/sim/replay/stop")
+async def replay_stop() -> dict[str, Any]:
+    P["on"] = False
+    return {"ok": True}
+
+
+@router.get("/api/sim/replay/status")
+async def replay_status() -> dict[str, Any]:
+    if not P.get("on"):
+        return {"replay_id": None, "clock": None, "start": None, "end": None, "speed": None, "pct": None}
+    pct = min(100.0, (time.monotonic() - P["t0"]) * 20)          # five seconds from start to end
+    return {"replay_id": P["id"], "clock": "2026-12-01T12:00:00Z", "start": P["body"]["start"], "end": "2026-12-28", "speed": P["body"]["speed"], "pct": pct}
+
+
+@router.get("/api/sim/replay/{rid}/score")
+async def replay_score(rid: str) -> dict[str, Any]:
+    row = {"return": 0.012, "drawdown": 0.03, "n_trades": 4, "hit_rate": 0.5}
+    return {"donald": row, "bot": {**row, "return": -0.004}, "benchmark_uso": {"return": 0.02, "drawdown": 0.05}, "verdict": "Stub score. Not a real result."}
+
+
 def build(missing: bool = False) -> Any:
     """The real app plus these routes, and the script tag if index.html does not have it yet."""
     from fastapi.responses import HTMLResponse
@@ -151,7 +180,7 @@ def build(missing: bool = False) -> Any:
 
     @extra.get("/", include_in_schema=False)
     async def index() -> HTMLResponse:
-        page, tag = (Path(api.WEB_DIR) / "index.html").read_text(encoding="utf-8"), '<script src="research.js"></script><script src="simulation.js"></script>'
+        page, tag = (Path(api.WEB_DIR) / "index.html").read_text(encoding="utf-8"), '<script src="research.js"></script><script src="replay.js"></script><script src="simulation.js"></script>'
         return HTMLResponse(page if tag in page else page.replace("</body>", tag + "</body>"))
     if not missing:
         from tankerwatch import api_research

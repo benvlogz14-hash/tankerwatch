@@ -428,18 +428,21 @@
     paint();
   }
 
-  /* Two tabs: this file's live view, and the findings from research.js when it is installed. */
-  const findings = () => (window.TWScreens || {}).research;
+  /* Tabs: this file's live view, plus research.js and replay.js when they are installed. */
+  const TABS = {live: 'Live runs', replay: 'Replay', research: 'Findings'};
+  const part = k => k === 'live' ? {mount, unmount} : (window.TWScreens || {})[k];
   let tab = 'live';
-  function leave() { unmount(); if (findings()) findings().unmount(); }
+  const have = () => Object.keys(TABS).filter(part);
+  function leave() { for (const k of have()) part(k).unmount(); }
   function enter(root) {
     leave();
-    if (!findings()) return mount(root);
+    if (have().length === 1) return mount(root);
+    if (!part(tab)) tab = 'live';
     const area = h('div', {role: 'tabpanel'});
-    const tabs = [['live', 'Live runs'], ['findings', 'Findings']].map(([k, t]) => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k), style: `padding:5px 14px;${tab === k ? 'font-weight:bold;border-style:inset' : ''}`,
-      onclick: () => { tab = k; enter(root); root.querySelector('[aria-selected="true"]').focus(); }}, t));
+    const tabs = have().map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k), style: `padding:5px 14px;${tab === k ? 'font-weight:bold;border-style:inset' : ''}`,
+      onclick: () => { tab = k; enter(root); root.querySelector('[aria-selected="true"]').focus(); }}, TABS[k]));
     root.replaceChildren(h('div', {role: 'tablist', 'aria-label': 'Simulation', style: 'display:flex;gap:4px;padding:8px 8px 0;background:#F0F0F0'}, tabs), area);
-    return tab === 'live' ? mount(area) : findings().mount(area);
+    return part(tab).mount(area);
   }
 
   (window.TWScreens = window.TWScreens || {}).simulation = {title: 'TANKER.WATCH / SIMULATION', mount: enter, unmount: leave, onMessage: onWs};
@@ -450,6 +453,6 @@
         h('header', {class: 'module-header'}, h('h2', {id: 'h-simulation'}, 'TANKER.WATCH/SIMULATION')), h('div', {class: 'planned-body'})));
     }
     window.TW.registerScreen('simulation', {init() {}, enter() { return enter(document.querySelector('#screen-simulation .planned-body')); }, leave,
-      refresh() { if (S) { loadHistory(S); return poll(true); } if (tab === 'findings' && findings()) return findings().refresh(); }, onWs}, {label: 'Simulation', icon: 'chart', key: 'L'});
+      refresh() { if (S) { loadHistory(S); return poll(true); } if (tab !== 'live' && part(tab)) return part(tab).refresh(); }, onWs}, {label: 'Simulation', icon: 'chart', key: 'L'});
   }
 })();
