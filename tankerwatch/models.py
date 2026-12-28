@@ -186,7 +186,7 @@ class Portfolio(BaseModel):
     halt_reason: str = ""
 
 
-ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai"]
+ConnectorKind = Literal["ais", "flights", "prices", "weather", "broker", "sim", "ai", "news"]
 ConnectorState = Literal["idle", "connecting", "live", "degraded", "error", "disabled"]
 
 
