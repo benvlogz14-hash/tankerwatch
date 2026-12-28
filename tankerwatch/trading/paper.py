@@ -657,8 +657,10 @@ class PaperBroker:
         replay's book (fresh at ``starting_cash`` when it never traded). For the replay engine's scoring."""
         book = self._book(account, replay_id)
         positions = await self.positions(book.account, book.replay_id)
+        equity = await self.equity(book.account, book.replay_id)
+        dd = await max_drawdown_for(self.db, book.account, book.replay_id, equity) if getattr(self, "db", None) is not None else 0.0
         return Portfolio(ts=utcnow(), cash=await self.cash(book.account, book.replay_id),
-                         equity=await self.equity(book.account, book.replay_id), positions=positions,
+                         equity=equity, positions=positions, max_drawdown=dd,
                          daily_pnl=await self.day_pnl(book.account, book.replay_id), broker=self.name, account=book.account,
                          halted=self.zero_halted, halt_reason=self.zero_halt_detail if self.zero_halted else "")
 
@@ -847,6 +849,26 @@ def _register_end_hook() -> None:
         log.debug("replay end hook not registered: %s", e)
 
 
+async def max_drawdown_for(db: Any, account: str, replay_id: Optional[str], current_equity: Optional[float] = None) -> float:
+    """Fractional worst peak-to-trough fall of the ``(account, replay_id)`` book, from its stored equity rows plus
+    ``current_equity`` (Donald's rehearsal finding 3: named accounts always showed 0.0). Same unit as the bot's
+    ``risk.drawdown``: 0.0143 means 1.43%."""
+    try:
+        rows = await db.equity_curve(limit=100_000, account=account, replay_id=replay_id)
+    except Exception:  # noqa: BLE001
+        rows = []
+    values = [float(r.get("equity") or 0.0) for r in rows if isinstance(r, dict)]
+    if current_equity is not None:
+        values.append(float(current_equity))
+    peak, worst = None, 0.0
+    for v in values:
+        if peak is None or v > peak:
+            peak = v
+        elif peak > 0:
+            worst = max(worst, (peak - v) / peak)
+    return round(worst, 4)
+
+
 async def portfolio_for(db: Any, account: str, replay_id: Optional[str], *, marks: Optional[dict[str, float]] = None,
                         starting_cash: Optional[float] = None, settings: Settings | None = None) -> Portfolio:
     """Portfolio of the ``(account, replay_id)`` book rebuilt from the stored fills alone (no broker instance
@@ -870,9 +892,10 @@ async def portfolio_for(db: Any, account: str, replay_id: Optional[str], *, mark
             if pp is not None and pp.close:
                 mk[sym] = float(pp.close)
     positions = [p.snapshot(mk.get(sym)) for sym, p in sorted(book.positions.items()) if p.qty != 0]
-    return Portfolio(ts=utcnow(), cash=round(book.cash, 2), equity=round(book.equity(mk), 2), positions=positions,
-                     broker="paper", account=book.account)
+    equity = round(book.equity(mk), 2)
+    return Portfolio(ts=utcnow(), cash=round(book.cash, 2), equity=equity, positions=positions,
+                     max_drawdown=await max_drawdown_for(db, book.account, replay_id, equity), broker="paper", account=book.account)
 
 
 __all__ = ["PaperBroker", "DEFAULT_ACCOUNTS", "REPLAY_ENDED_NOTE", "normalise_account", "active_replay_id",
-           "on_replay_end", "portfolio_for"]
+           "on_replay_end", "portfolio_for", "max_drawdown_for"]
