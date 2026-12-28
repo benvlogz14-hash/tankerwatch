@@ -4,7 +4,7 @@
   const RANGES = {'1d': '1D', '1w': '1W', '1m': '1M', '3m': '3M', '1y': '1Y'};
   const SECONDS = {'5m': 300, '1d': 86400};
   const REFRESH_MS = 60000;
-  let S = null;
+  let S = null, ask = {};
 
   const h = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -39,7 +39,7 @@
 
   function mount(root) {
     unmount();
-    const s = S = {root, quotes: [], symbol: null, range: '3m', style: 'candles', bands: true, volume: true, chart: null, data: null, req: 0};
+    const s = S = {root, quotes: [], symbol: ask.symbol || null, range: ask.range || '3m', style: 'candles', bands: true, volume: true, chart: null, data: null, req: 0};
     const toggle = (key, label, apply) => h('label', {class: 'tw-mc-check'},
       h('input', {type: 'checkbox', ...(s[key] === true || s[key] === 'candles' ? {checked: true} : {}), onchange: e => apply(e.target.checked)}), label);
     s.rangeBox = h('div', {class: 'tw-mc-group', role: 'group', 'aria-label': 'Range'}, Object.entries(RANGES).map(([k, t]) =>
@@ -122,6 +122,15 @@
   const focusRow = sym => { const b = [...S.rows.children].find(r => r.dataset.symbol === sym); if (b) b.querySelector('button').focus(); };
   function select(symbol) { if (S.symbol !== symbol) { S.symbol = symbol; table(); load(); } }
 
+  /** Used by the Terminal: show({symbol, range}), before or after the screen is opened. */
+  function show(opts) {
+    ask = opts;
+    if (!S) return;
+    if (opts.range) S.range = opts.range;
+    if (opts.symbol && S.quotes.some(q => q.symbol === opts.symbol)) S.symbol = opts.symbol;
+    table();
+    return load();
+  }
   async function load() {
     const s = S, id = ++s.req;
     for (const b of s.rangeBox.children) { b.classList.toggle('on', b.dataset.range === s.range); b.setAttribute('aria-pressed', String(b.dataset.range === s.range)); }
@@ -176,7 +185,7 @@
     }
   }
 
-  (window.TWScreens = window.TWScreens || {}).markets = {title: 'TANKER.WATCH / MARKETS', mount, unmount, onMessage};
+  (window.TWScreens = window.TWScreens || {}).markets = {title: 'TANKER.WATCH / MARKETS', mount, unmount, onMessage, show};
   if (window.TW && window.TW.registerScreen) {
     window.TW.registerScreen('markets', {init() {}, enter() { return mount(document.querySelector('#screen-markets .planned-body')); },
       leave: unmount, refresh: () => refresh(true), onWs: onMessage});
