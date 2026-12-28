@@ -155,6 +155,10 @@
  ],
  "entries": [
   {
+   "time": "23:00",
+   "text": "Ryan asked for pictures on the Today page. Every panel now has one or more, each with a one-line caption saying how to read it: a bar for full vs empty ships in the map's colours; two lines for oil on the water and oil on parked ships over the last 60 days; the signal's needle, a green/red bar for each of the six measurements showing which way it pushed and how hard, and the signal's own 60-day line with a zero line; a 30-day sparkline under each of the four prices; and the bot's account value against the $100,000 it started with. Drawn with the app's own retro chart code, so the demo shows them too."
+  },
+  {
    "time": "22:46",
    "text": "Ryan wanted every number on one page, explained. Today now has a long version under the short one: eight panels that walk through the ships (how many, how full, how fast, where), the oil (on the water, parked, going on, coming off, and what each means), the signal with each of its six measurements in plain words and which way it pushed, the prices and which ones the bot may touch, the bot's money with its rules and its last trades in English, Jeffrey and Donald, every data feed and whether it is real yet, and which clock you are looking at. Donald read the first version against the running app, found five lines that could say more than the data supports, fixed them with a browser test, and his fix is merged into the long page. 622 tests."
   },
