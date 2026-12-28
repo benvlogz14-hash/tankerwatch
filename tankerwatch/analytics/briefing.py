@@ -37,6 +37,7 @@ FUTURE_SLACK = timedelta(minutes=2)       # clock differences between feeds; any
 SHIP_WINDOW = timedelta(hours=48)         # same window as the fleet statistics
 CHANGE_TOLERANCE = timedelta(hours=12)    # how far from "24 h ago" the comparison row may be
 NEWS_HOURS = 48
+MIN_SHIPS = 50                            # fewer ships than this recently and the fleet picture means little (SPEC R5)
 
 #: Age limit in seconds on real data.
 LIMITS_S: dict[str, float] = {
@@ -165,6 +166,8 @@ class _Reader:
         if not r["ships"]:
             raise Missing("No ship has reported a position in the last 48 h.")
         self.simulated = self.simulated or r["sim"] > 0
+        if 0 < r["recent"] < MIN_SHIPS:
+            raise Missing(f"Only {r['recent']} ships reported recently; at least {MIN_SHIPS} are needed.")
         return {"ts": _dt(r["ts"]), "summary": f"{r['ships']:,} ships reported in the last 48 h, {r['recent']:,} of them "
                                                f"in the last {_age(self.limit('positions'))}.",
                 "data": {"ships_48h": r["ships"], "ships_recent": r["recent"], "reports_48h": r["reports"],

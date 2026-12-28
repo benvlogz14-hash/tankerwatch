@@ -34,6 +34,7 @@ def at(monkeypatch, real, offset=timedelta(0), mode="live"):
     monkeypatch.setattr(briefing, "realnow", lambda: real)
     monkeypatch.setattr(briefing, "utcnow", lambda: real + offset)
     monkeypatch.setattr(briefing, "clock_offset", lambda: offset)
+    monkeypatch.setattr(briefing, "MIN_SHIPS", 3)          # fill() makes three
 
 
 async def fill(db, now, real=None, src="yahoo:5m", quote=None, skip=()):
@@ -100,6 +101,14 @@ def test_missing_required_blocks(tmp_path, monkeypatch, skip, name):
     at(monkeypatch, TUESDAY)
     out, s = brief(tmp_path, lambda db: fill(db, TUESDAY, skip=(skip,)))
     assert not out["ready"] and s[name]["status"] == "missing" and s[name]["summary"] and "NOT READY" in out["summary"]
+
+
+def test_too_few_ships_blocks(tmp_path, monkeypatch):
+    assert briefing.MIN_SHIPS == 50
+    at(monkeypatch, TUESDAY)
+    monkeypatch.setattr(briefing, "MIN_SHIPS", 4)
+    out, s = brief(tmp_path, lambda db: fill(db, TUESDAY))
+    assert not out["ready"] and s["positions"]["status"] != "ok" and "Only 3 ships" in s["positions"]["summary"]
 
 
 def test_empty_and_stale(tmp_path, monkeypatch):
