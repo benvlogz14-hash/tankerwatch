@@ -27,3 +27,8 @@ trading:
   max_drawdown_pct: 0.10          # kill switch: -10% from peak equity halts the bot
   live_enabled: false
   live_ack: ""             # type exactly: I UNDERSTAND   to allow live orders
+  autostart_paper: true    # simulation mode: start the paper bot with the app so trades appear on first run
+  paper_accounts:          # named paper books, each opened at starting_cash; 'bot' is the signal bot's
+    - bot
+    - jeffrey
+    - donald

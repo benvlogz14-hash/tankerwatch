@@ -413,6 +413,7 @@
     store.wsMessages++; store.newMessages++;
     const mc = $('#msg-count'); if (mc) mc.textContent = fmt.int(store.newMessages);
     const cur = screens[current]; if (cur && typeof cur.onWs === 'function') { try { cur.onWs(topic, data); } catch (e) { /* screen bug must not kill the feed */ } }
+    if (current === 'dashboard') fanOutToCards(topic, data);
     switch (topic) {
       case 'position': {
         const items = Array.isArray(data) ? data : [data];
@@ -830,13 +831,14 @@
     },
     enter() {
       mapBridge.moveTo('dash-map-slot');
-      this.refresh();
+      this.refresh(false, 'enter');
       this.timer = setInterval(() => this.refresh(true), 30000);
     },
     leave() { clearInterval(this.timer); this.timer = null; },
-    async refresh(light) {
+    async refresh(light, reason) {
       const tasks = [this.loadSummary(), loadPrices(instrument()).then(() => this.renderWti()), loadSignals().then(() => this.renderSignal()), loadPortfolio().then(() => this.renderPnl())];
       if (!light) tasks.push(loadVessels(), loadAircraft());
+      renderDashboardCards(reason || (light ? 'tick' : 'refresh'));   // cards render once per enter / F5 / 30 s tick
       await Promise.all(tasks);
       this.updateMapMeta();
       store.newMessages = 0; const mc = $('#msg-count'); if (mc) mc.textContent = '0';
@@ -1516,6 +1518,52 @@
     if (current === id) route();
   }
 
+  /**
+   * Plug-in point for dashboard panels (e.g. Donald's Paper Desk). Renders a Win95 panel (bevel-out, title bar) into the
+   * <div id="dashboard-cards"> slot under the KPI tiles.
+   *   TW.registerDashboardCard(id, renderFn, meta)
+   *     renderFn(el, api, ctx) — called on every dashboard enter and refresh (ctx = { reason: 'enter'|'refresh'|'tick'|'register',
+   *                             store, fmt, log, toast }); `el` is the card body and is yours to fill. Keep state on `el` or closures.
+   *     meta.title           — title-bar text (default: id upper-cased)
+   *     meta.onWs(topic, data, el) — receives the /ws fan-out while the dashboard is the active screen (same rule as screens)
+   *     meta.wide            — true: span the full width of the slot
+   *     meta.order           — sort key (lower first; default 100)
+   * Registering twice with the same id replaces the card. Returns the card body element (or null when the slot is missing).
+   */
+  const dashboardCards = {};
+  function cardTitle(id, meta) { return (meta && meta.title) ? String(meta.title) : String(id).toUpperCase(); }
+  function renderDashboardCard(card, reason) {
+    try {
+      const r = card.render(card.body, api, { reason, store, fmt, log, toast });
+      if (r && typeof r.catch === 'function') r.catch((e) => { log('card ' + card.id + ': ' + e.message, 'warn'); });
+    } catch (e) {
+      log('card ' + card.id + ' failed: ' + e.message, 'error');
+      if (!card.body.childNodes.length) card.body.innerHTML = '<div class="card-error mono">' + esc(card.id + ' failed: ' + e.message) + '</div>';
+    }
+  }
+  function renderDashboardCards(reason) { Object.values(dashboardCards).forEach((c) => renderDashboardCard(c, reason)); }
+  function fanOutToCards(topic, data) {
+    for (const c of Object.values(dashboardCards)) {
+      if (typeof c.onWs === 'function') { try { c.onWs(topic, data, c.body); } catch (e) { /* card bug must not kill the feed */ } }
+    }
+  }
+  function registerDashboardCard(id, renderFn, meta) {
+    const slot = $('#dashboard-cards'); if (!slot) return null;
+    meta = meta || {};
+    if (dashboardCards[id]) { dashboardCards[id].el.remove(); delete dashboardCards[id]; }
+    const el = document.createElement('div');
+    el.className = 'dash-card' + (meta.wide ? ' wide' : ''); el.id = 'card-' + id; el.dataset.card = id; el.style.order = String(num(meta.order, 100));
+    el.innerHTML = '<div class="titlebar"><span class="title"></span></div><div class="card-body"></div>';
+    $('.title', el).textContent = cardTitle(id, meta);
+    const body = $('.card-body', el);
+    slot.appendChild(el);
+    const card = { id, el, body, render: typeof renderFn === 'function' ? renderFn : () => {}, onWs: meta.onWs, meta };
+    dashboardCards[id] = card;
+    if (current === 'dashboard') renderDashboardCard(card, 'register');
+    return body;
+  }
+  function unregisterDashboardCard(id) { const c = dashboardCards[id]; if (!c) return false; c.el.remove(); delete dashboardCards[id]; return true; }
+
   /* ======================================================================
    * Boot
    * ==================================================================== */
@@ -1547,6 +1595,7 @@
     get selectedMmsi() { return store.selectedMmsi; },
     set selectedMmsi(v) { store.selectedMmsi = v == null ? null : Number(v); },
     selectVessel(mmsi) { store.selectedMmsi = Number(mmsi); navigate('cargo'); },
-    screens, mapBridge, registerScreen, setLargeText, setCrt, emptyBox, renderProgress
+    screens, mapBridge, registerScreen, registerDashboardCard, unregisterDashboardCard, dashboardCards,
+    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress
   };
 })();

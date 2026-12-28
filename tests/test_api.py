@@ -146,6 +146,35 @@ def test_manual_order_validation(client):
     assert r.status_code in (200, 422, 503)
 
 
+def test_paper_desk_order_and_accounts(client):
+    """Paper Desk card: origin 'dashboard' + a named account always lands on the paper broker."""
+    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "origin": "dashboard",
+                                                "account": "donald", "broker": "paper"})
+    assert r.status_code in (200, 503), r.text
+    if r.status_code == 200:
+        o = r.json()
+        assert o["broker"] == "paper" and o["account"] == "donald" and o["paper_only"] is True
+        assert o["status"] in ("filled", "submitted")          # no mark yet on an empty DB -> rests
+        assert [x["account"] for x in client.get("/api/trading/orders?account=donald").json()] == ["donald"]
+        bot_orders = client.get("/api/trading/orders").json()           # default account = bot
+        assert all(x["account"] == "bot" for x in bot_orders) and o["id"] not in {x["id"] for x in bot_orders}
+    # a live broker can never be named per order
+    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "broker": "alpaca"})
+    assert r.status_code == 422
+    r = client.get("/api/trading/accounts")
+    assert r.status_code in (200, 503)
+    if r.status_code == 200:
+        names = [x["account"] for x in r.json()]
+        assert names[:3] == ["bot", "jeffrey", "donald"]
+        bot_row = r.json()[0]                      # paper broker configured: the 'bot' book IS the bot's
+        assert bot_row["is_bot"] is True and "bot_running" in bot_row and "paper_shadow" not in bot_row
+        assert all({"account", "equity", "cash", "day_pnl", "positions_count"} <= set(x) for x in r.json())
+    pf = client.get("/api/trading/portfolio?account=jeffrey")
+    assert pf.status_code in (200, 503)
+    if pf.status_code == 200:
+        assert pf.json()["account"] == "jeffrey" and pf.json()["cash"] == 100_000
+
+
 def test_static_index_and_vendor(client):
     r = client.get("/")
     assert r.status_code == 200
@@ -172,8 +201,14 @@ def test_websocket_hello_and_batching(client):
         for i in range(3):
             client.portal.call(bus.publish, "position", Position(mmsi=100 + i, ts=now, lat=1.0, lon=2.0, source="test"))
         client.portal.call(bus.publish, "price", PricePoint(symbol="CL=F", ts=now, close=70.5, source="test"))
-        frames = [ws.receive_json() for _ in range(2)]
-        topics = {f["topic"]: f["data"] for f in frames}
+        # The shared app may also emit 'order'/'fill' frames here: the paper broker is marked from the bus, so a
+        # paper order left resting by a sibling test fills on this price. Keep the first frame of each topic.
+        topics: dict = {}
+        for _ in range(6):
+            f = ws.receive_json()
+            topics.setdefault(f["topic"], f["data"])
+            if {"price", "position"} <= set(topics):
+                break
         assert topics["price"]["close"] == 70.5
         assert isinstance(topics["position"], list) and [p["mmsi"] for p in topics["position"]] == [100, 101, 102]
 
@@ -272,3 +307,31 @@ def test_log_helpers():
     assert e["level"] == "warn" and e["source"] == "src" and "ts" in e
     n = normalise_log({"message": "m", "name": "n"})
     assert n["msg"] == "m" and n["source"] == "n"
+
+
+def test_optional_routers_are_included_lazily(monkeypatch):
+    """Donald's api_markets / api_compare / api_voyages routers are mounted when importable, skipped when not."""
+    import sys
+    import types
+    from fastapi import APIRouter
+    fake = types.ModuleType("tankerwatch.api_voyages")
+    router = APIRouter()
+
+    @router.get("/api/voyages/ping")
+    async def ping():
+        return {"ok": True}
+
+    fake.router = router
+    monkeypatch.setitem(sys.modules, "tankerwatch.api_voyages", fake)
+    app = api_mod.create_app()
+    # no lifespan on purpose: the shared get_db() singleton belongs to the module-scoped client
+    probe = TestClient(app)
+    assert probe.get("/api/voyages/ping").json() == {"ok": True}
+    paths = {getattr(r, "path", None) for r in app.routes}
+    assert "/api/prices" in paths and "/api/trading/accounts" in paths
+    # routers are included before the static mount so API routes win over web/
+    assert getattr(app.routes[-1], "name", "") == "web"
+    # an absent module is simply skipped (None in sys.modules -> ImportError)
+    monkeypatch.setitem(sys.modules, "tankerwatch.api_voyages", None)
+    app2 = api_mod.create_app()
+    assert TestClient(app2).get("/api/voyages/ping").status_code == 404

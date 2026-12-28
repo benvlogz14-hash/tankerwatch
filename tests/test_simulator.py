@@ -16,7 +16,7 @@ import pytest  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
 from tankerwatch.ingest.simulator import (  # noqa: E402
     AIRPORTS, CONNECTOR_CLASS, EDGES, PORTS, SEA_GRAPH, SIM_CLASS_TABLE, STORAGE_SPOTS, WAYPOINTS, PriceModel,
-    SimulatorConnector, VoyageState, haversine_nm, imo_check_digit,
+    PRICE_SOURCE_DAILY, PRICE_SOURCE_TICK, SimulatorConnector, VoyageState, haversine_nm, imo_check_digit, is_simulated,
 )
 from tankerwatch.models import Position, VesselClass, VesselStatic  # noqa: E402
 
@@ -314,7 +314,7 @@ def test_backfill_writes_history(tmp_db: Database):
     assert all(a.ts == b.ts and 3.0 - 0.02 <= b.close - a.close <= 5.0 + 0.02 for a, b in zip(cl, bz))
     assert all(a.ts < b.ts for a, b in zip(cl, cl[1:]))
     assert len(run(tmp_db.prices("USO", 1000))) >= days and len(run(tmp_db.prices("BNO", 1000))) >= days
-    assert all(b.source == "simulator" for b in cl)
+    assert all(b.source == "simulator:1d" for b in cl)  # finished daily bars carry the bar-size tag
 
     assert len(run(tmp_db.aircraft_count_history())) >= days
     vessels = run(tmp_db.list_vessels())
@@ -446,3 +446,35 @@ def test_simulation_clock_offset():
     finally:
         m.set_clock_offset(None)
     assert m.clock_offset() == _td(0) and abs(m.utcnow() - m.realnow()) < _td(seconds=2)
+
+
+# ---------------------------------------------------------------- price source tags (shared `prices` table)
+
+
+def test_price_source_tags_distinguish_daily_bars_from_ticks():
+    """Daily OHLC rows are 'simulator:1d', live ticks 'simulator:tick'; both still read as simulated."""
+    pm = PriceModel(random.Random(5))
+    day = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    bars = pm.daily_bar(day, 1.0e8)
+    ticks = pm.tick(day + timedelta(minutes=5), 300.0)
+    assert PRICE_SOURCE_DAILY == "simulator:1d" and PRICE_SOURCE_TICK == "simulator:tick"
+    assert bars and all(b.source == "simulator:1d" for b in bars)
+    assert ticks and all(t.source == "simulator:tick" for t in ticks)
+    assert all(is_simulated(x.source) for x in bars + ticks) and is_simulated("simulator") and not is_simulated("yahoo:1d")
+    # the Markets module's SimEquityFeed tags its synthetic bars 'sim:1d' / 'sim:5m'; both sides agree on startswith('sim')
+    assert is_simulated("sim:5m") and is_simulated("sim:1d") and not is_simulated(None) and not is_simulated("")
+    # the Markets module reads the bar size off the suffix: <n><m|h|d> or 'tick'
+    import re
+    tag = re.compile(r":(?:(\d+)(m|h|d)|tick)$")
+    assert tag.search("simulator:1d").group(1, 2) == ("1", "d") and tag.search("simulator:tick") is not None
+
+
+def test_connector_writes_tagged_prices(tmp_db):
+    c = SimulatorConnector(fleet_size=4, aircraft=1, seed=2)
+    c._db = tmp_db
+    c.sim_time = datetime(2026, 6, 1, 12, tzinfo=timezone.utc)
+    run(c.emit_daily(datetime(2026, 6, 1, tzinfo=timezone.utc)))
+    run(c.emit_price_tick(300.0))
+    rows = run(tmp_db.prices("CL=F", 10))
+    assert {r.source for r in rows} == {"simulator:1d", "simulator:tick"}
+    assert sorted(rows, key=lambda r: r.ts)[0].source == "simulator:1d"

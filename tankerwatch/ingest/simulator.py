@@ -425,6 +425,20 @@ class SimAircraft:
                         heading_deg=round(self.heading), on_ground=self.on_ground, source="simulator")
 
 
+#: ``PricePoint.source`` tags. Daily and intraday bars share the ``prices`` table, so the bar size rides on the
+#: source suffix (``<feed>:<size>``, like the prices connector's ``yahoo:1d`` / ``yahoo:5m``): analytics that only
+#: want finished days filter on ``:1d``; anything that asks "is this simulated?" must use ``source.startswith("simulator")``
+#: (positions and aircraft keep the bare ``"simulator"``).
+PRICE_SOURCE_DAILY = "simulator:1d"
+PRICE_SOURCE_TICK = "simulator:tick"
+
+
+def is_simulated(source: Optional[str]) -> bool:
+    """True for every synthetic price tag: ours (``simulator``, ``simulator:1d``, ``simulator:tick``) and the
+    Markets module's ``SimEquityFeed`` (``sim:1d``, ``sim:5m``). Both sides test ``startswith('sim')``."""
+    return str(source or "").startswith("sim")
+
+
 class PriceModel:
     """Synthetic oil prices.
 
@@ -483,7 +497,7 @@ class PriceModel:
             lo = min(self.day_low.get(sym, close), close, o) * (1 - abs(self.rng.gauss(0, 0.003)))
             vol = {"CL=F": 250_000, "BZ=F": 180_000, "USO": 4_000_000, "BNO": 600_000}[sym] * self.rng.uniform(0.6, 1.4)
             bars.append(PricePoint(symbol=sym, ts=day, open=round(o, 2), high=round(hi, 2), low=round(lo, 2),
-                                   close=round(close, 2), volume=round(vol), source="simulator"))
+                                   close=round(close, 2), volume=round(vol), source=PRICE_SOURCE_DAILY))
         self.last_close = closes
         self.day_open = dict(closes)
         self.day_high = dict(closes)
@@ -503,7 +517,7 @@ class PriceModel:
             self.day_high[sym] = max(self.day_high.get(sym, px), px)
             self.day_low[sym] = min(self.day_low.get(sym, px), px)
             out.append(PricePoint(symbol=sym, ts=ts, open=round(px, 2), high=round(px, 2), low=round(px, 2),
-                                  close=round(px, 2), volume=None, source="simulator"))
+                                  close=round(px, 2), volume=None, source=PRICE_SOURCE_TICK))
         return out
 
 

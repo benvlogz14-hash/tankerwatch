@@ -106,6 +106,18 @@ class OrderRequest(BaseModel):
     qty: float = Field(gt=0)
     type: str = Field(default="market", pattern="^(market|limit)$")
     limit_price: Optional[float] = None
+    #: Named paper account ('bot' | 'jeffrey' | 'donald' | ...). Anything but 'bot' is paper-only.
+    account: str = Field(default="bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    #: Where the order came from; 'dashboard' (the Paper Desk card) forces the paper broker.
+    origin: Optional[str] = Field(default=None, max_length=32)
+    #: Only 'paper' may be named here; the live broker is chosen in config, never per order.
+    broker: Optional[str] = Field(default=None, max_length=16)
+
+
+def paper_only(req: "OrderRequest") -> bool:
+    """The paper-only rule: dashboard orders and every non-bot account always trade on paper."""
+    return (req.origin or "").strip().lower() == "dashboard" or req.account.strip().lower() != "bot" \
+        or (req.broker or "").strip().lower() == "paper"
 
 
 # --------------------------------------------------------------------------- app factory
@@ -119,6 +131,8 @@ def create_app() -> FastAPI:
         app.state.started_at = utcnow()
         sched = Scheduler(db)
         app.state.scheduler = sched
+        app.state.paper_broker = None      # standalone PaperBroker when trading.broker is not 'paper'
+        app.state.paper_unsub = None
         try:
             await sched.start()
         except Exception:  # noqa: BLE001 - the API must come up even if a connector misbehaves
@@ -128,6 +142,9 @@ def create_app() -> FastAPI:
         finally:
             with contextlib.suppress(Exception):
                 await sched.stop()
+            if app.state.paper_unsub is not None:
+                with contextlib.suppress(Exception):
+                    app.state.paper_unsub()
             with contextlib.suppress(Exception):
                 await db.close()
 
@@ -397,27 +414,129 @@ def create_app() -> FastAPI:
             sched._ensure_bot()
         return sched.bot
 
+    def _is_paper(broker: Any) -> bool:
+        return broker is not None and getattr(broker, "name", "") == "paper" and hasattr(broker, "accounts")
+
+    def _ensure_price_feed(request: Request, pb: Any) -> None:
+        """Keep ``pb`` marked from the ``price`` bus topic whatever the bot does.
+
+        The bot's own ``on_price`` subscription is removed by ``bot.stop()``, so without this the founders' books
+        would fill at, and be valued with, the mark from the moment the bot was stopped.
+        """
+        state = request.app.state
+        if getattr(state, "paper_feed_target", None) is pb:
+            return
+        old = getattr(state, "paper_unsub", None)
+        if old is not None:
+            with contextlib.suppress(Exception):
+                old()
+
+        async def _on_price(topic: str, price: Any) -> None:
+            close = getattr(price, "close", None)
+            if close is not None:
+                with contextlib.suppress(Exception):
+                    await pb.mark(str(price.symbol), float(close))
+
+        state.paper_feed_target = pb
+        state.paper_unsub = bus.subscribe("price", _on_price)
+
+    async def _prime_mark(request: Request, pb: Any, symbol: str) -> None:
+        """Seed ``pb``'s mark for ``symbol`` from the last stored price of the symbol that prices it
+        (``CL=F`` for ``MCL=F``, which no feed publishes on its own) so market orders fill now."""
+        if pb.marks.get(symbol) is not None:
+            return
+        base = lazy("trading.broker").price_symbol(symbol)
+        lp = await db_of(request).latest_price(base)
+        if lp is not None:
+            await pb.mark(base, float(lp.close))
+
+    def _is_paper_shadow(request: Request, pb: Any) -> bool:
+        """True when ``pb`` is the standalone paper book (``trading.broker`` is a live venue): its ``bot``
+        account is a paper shadow the live bot never trades."""
+        bot = bot_or_none(request)
+        return getattr(bot, "broker", None) is not pb
+
+    async def paper_broker_of(request: Request) -> Any:
+        """The PaperBroker that holds the named accounts.
+
+        When ``trading.broker`` is ``paper`` it is the bot's own broker (so the ``bot`` account is the bot's
+        book). Otherwise a standalone PaperBroker is created once, replayed from the database and fed marks
+        from the ``price`` bus topic, so dashboard / founders' orders stay on paper while the bot is live.
+        """
+        bot = bot_or_none(request)
+        broker = getattr(bot, "broker", None) if bot is not None else None
+        if _is_paper(broker):
+            if not getattr(bot, "_connected", True):
+                with contextlib.suppress(Exception):
+                    await bot.connect()
+            _ensure_price_feed(request, broker)
+            return broker
+        state = request.app.state
+        pb = getattr(state, "paper_broker", None)
+        if pb is None:
+            try:
+                paper_mod = lazy("trading.paper")
+            except Exception as e:  # noqa: BLE001
+                raise ImportError(f"paper broker unavailable: {e}") from e
+            pb = paper_mod.PaperBroker(db_of(request), float(settings.get("trading.starting_cash", 100_000.0)),
+                                       accounts=settings.get("trading.paper_accounts") or None)
+            await pb.connect()
+            for sym in {str(settings.get("trading.instrument", "CL=F")), "CL=F", "BZ=F", "USO", "BNO"}:
+                await _prime_mark(request, pb, sym)
+            state.paper_broker = pb
+        _ensure_price_feed(request, pb)
+        return pb
+
+    AccountQ = Query("bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+
     @app.get("/api/trading/portfolio")
-    async def api_portfolio(request: Request) -> Any:
+    async def api_portfolio(request: Request, account: str = AccountQ) -> Any:
         bot = bot_or_none(request)
         if bot is None:
             return unavailable("trading")
         try:
-            return dump(await bot.portfolio())
+            if account.lower() == "bot":
+                return dump(await bot.portfolio())
+            pb = await paper_broker_of(request)
+            return dump(await pb.portfolio(account.lower()))
         except Exception as e:  # noqa: BLE001
             return unavailable("portfolio", e)
 
     @app.get("/api/trading/orders")
-    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000)) -> Any:
-        return dump(await db_of(request).orders(limit=limit))
+    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ) -> Any:
+        return dump(await db_of(request).orders(limit=limit, account=account.lower()))
 
     @app.get("/api/trading/fills")
-    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000)) -> Any:
-        return dump(await db_of(request).fills(limit=limit))
+    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ) -> Any:
+        return dump(await db_of(request).fills(limit=limit, account=account.lower()))
 
     @app.get("/api/trading/equity")
-    async def api_equity(request: Request, limit: int = Query(5000, ge=1, le=100000)) -> Any:
-        return dump(await db_of(request).equity_curve(limit=limit))
+    async def api_equity(request: Request, limit: int = Query(5000, ge=1, le=100000), account: str = AccountQ) -> Any:
+        return dump(await db_of(request).equity_curve(limit=limit, account=account.lower()))
+
+    @app.get("/api/trading/accounts")
+    async def api_accounts(request: Request) -> Any:
+        """Every paper account with equity, cash, day P&L and open-position count (the Paper Desk selector)."""
+        if bot_or_none(request) is None:
+            return unavailable("trading")
+        try:
+            pb = await paper_broker_of(request)
+            rows = await pb.accounts()
+        except Exception as e:  # noqa: BLE001
+            return unavailable("accounts", e)
+        bot = bot_or_none(request)
+        shadow = _is_paper_shadow(request, pb)
+        for row in rows:
+            row["is_bot"] = row["account"] == "bot" and not shadow
+            if row["account"] == "bot" and shadow:
+                # trading.broker is a live venue: this paper 'bot' book is not the live bot's book. Dashboard
+                # orders for 'bot' land in 'bot-paper' (see api_manual_order), so this row normally stays flat.
+                row["paper_shadow"] = True
+                row["note"] = f"paper shadow; the bot trades on {getattr(getattr(bot, 'broker', None), 'name', settings.get('trading.broker', 'paper'))}"
+            if row["is_bot"] and bot is not None:
+                row["bot_running"] = bool(getattr(bot, "running", False))
+                row["halted"] = bool(getattr(bot, "halted", False))
+        return dump(rows)
 
     @app.post("/api/trading/bot/{action}")
     async def api_bot_action(request: Request, action: str) -> Any:
@@ -453,31 +572,52 @@ def create_app() -> FastAPI:
 
     @app.post("/api/trading/order")
     async def api_manual_order(request: Request, req: OrderRequest) -> Any:
+        """Manual order. PAPER-ONLY RULE: ``origin == 'dashboard'`` or ``account != 'bot'`` always fills on the
+        paper broker whatever ``trading.broker`` is, and the response carries ``broker: 'paper'``. Naming a live
+        broker in the body is refused (422): the live broker is chosen in config, never per order."""
         bot = bot_or_none(request)
         if bot is None:
             return unavailable("trading")
         if req.type == "limit" and req.limit_price is None:
             raise HTTPException(422, "limit orders need limit_price")
+        named = (req.broker or "").strip().lower()
+        if named and named != "paper":
+            raise HTTPException(422, f"broker '{named}' cannot be named per order; dashboard and named-account "
+                                     f"orders are paper-only and the live broker is chosen in config")
+        account = req.account.strip().lower()
+        force_paper = paper_only(req)
+        configured = str(settings.get("trading.broker", "paper")).lower()
+        if force_paper and account == "bot" and configured != "paper":
+            account = "bot-paper"        # the live bot's rows stay the live bot's; its paper shadow gets its own book
+        origin = (req.origin or "api").strip().lower()
         order = Order(id=f"man-{uuid.uuid4().hex[:12]}", ts=utcnow(), symbol=req.symbol, side=req.side,  # type: ignore[arg-type]
                       qty=req.qty, type=req.type, limit_price=req.limit_price,  # type: ignore[arg-type]
-                      broker=str(settings.get("trading.broker", "paper")), note="manual order via API")
-        submit = None
-        broker = getattr(bot, "broker", None)
-        if broker is not None and hasattr(broker, "submit"):
-            submit = broker.submit
-        elif hasattr(bot, "submit"):
-            submit = bot.submit
-        if submit is None:
-            return unavailable("order submission")
+                      broker="paper" if force_paper else configured, account=account,
+                      note=f"manual order via {origin} ({account})")
         try:
-            result = await submit(order)
-            if isinstance(result, Order):
-                order = result
-            await db_of(request).upsert_order(order)
+            if force_paper:
+                pb = await paper_broker_of(request)
+                await _prime_mark(request, pb, order.symbol)      # prime the mark so market orders fill now
+                order = await pb.submit(order)
+            else:
+                broker = getattr(bot, "broker", None)
+                if broker is not None and getattr(broker, "name", "") == "paper" and hasattr(broker, "submit"):
+                    result = await broker.submit(order)
+                elif hasattr(bot, "submit"):
+                    result = await bot.submit(order)              # live venue: bot path enforces the live gate
+                else:
+                    return unavailable("order submission")
+                if isinstance(result, Order):
+                    order = result
+                await db_of(request).upsert_order(order)
+        except ImportError as e:
+            return unavailable("paper broker", e)
         except Exception as e:  # noqa: BLE001
             log.exception("manual order failed")
             return JSONResponse(status_code=500, content={"error": "order failed", "detail": f"{type(e).__name__}: {e}"})
-        return dump(order)
+        out = dump(order)
+        out["paper_only"] = force_paper
+        return out
 
     # ------------------------------------------------------------------ config
     @app.get("/api/config")
@@ -596,6 +736,22 @@ def create_app() -> FastAPI:
             bus.drop_queue(q)
             with contextlib.suppress(Exception):
                 await ws.close()
+
+    # ------------------------------------------------------- optional routers
+    # Donald's screens ship their own routers (api_markets, api_compare, api_voyages); they land via his PRs,
+    # so include them lazily and carry on without them when absent. Must come before the StaticFiles mount.
+    # Donald: tracker router here
+    for mod_name in ("tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages"):
+        try:
+            router = getattr(importlib.import_module(mod_name), "router")
+        except ImportError as e:
+            log.debug("optional router %s not available: %s", mod_name, e)
+            continue
+        except Exception as e:  # noqa: BLE001 - a broken optional module must not take the API down
+            log.warning("optional router %s failed to load: %s: %s", mod_name, type(e).__name__, e)
+            continue
+        app.include_router(router)
+        log.info("included router %s", mod_name)
 
     # ------------------------------------------------------------------ static
     if WEB_DIR.is_dir():

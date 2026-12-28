@@ -16,6 +16,27 @@ eyes, and even then only risk money you can afford to lose entirely.
 - `trading.broker: ibkr` connects to TWS/Gateway on port **7497** (IBKR's paper port). Port 7496
   is live.
 
+## Paper accounts (founders' decision 2026-12-28)
+
+- The paper broker keeps **one independent book per named account**, each opened at
+  `trading.starting_cash` ($100k): `bot` (the signal bot), `jeffrey` and `donald` (the founders'
+  practice desks). Names come from `trading.paper_accounts`; an unknown name is created on first
+  use. Marks are shared (one market); cash, positions, fills and the equity curve are not.
+- `orders`, `fills` and `equity_curve` carry an `account` column (default `bot`; older databases
+  are migrated on start-up and their rows become the bot's). `POST /api/trading/order` and
+  `GET /api/trading/{portfolio,orders,fills,equity}` take `account` (body or `?account=`, default
+  `bot`); `GET /api/trading/accounts` lists every account with equity, cash, day P&L and open
+  position count. The bot itself only ever trades `bot`.
+- **Paper-only rule for dashboard orders.** An order with `origin: "dashboard"` (the Paper Desk
+  card) or with any `account` other than `bot` is **always** executed on the paper broker, whatever
+  `trading.broker` says, and the response carries `broker: "paper"`. A body that names a live
+  broker explicitly (`alpaca`, `ibkr`) is refused with 422; the broker is chosen in config, never
+  per order. Live brokers ignore `account` (one real account) and are gated as below.
+- `trading.autostart_paper: true` starts the paper bot with the app in `data_mode: simulation` so
+  paper trades show up on first run. It never starts a live broker.
+- **Not built yet:** the 25% live hard cap. Today a real order is blocked by `live_enabled` +
+  `live_ack` only (next section); do not read anything else into the paper defaults.
+
 ## The live gate
 
 Live orders are refused unless **both** are true in `config.yaml`:
@@ -70,11 +91,14 @@ with ≥ $280k of equity) or trade USO/BNO for granular sizing.
 |---|---|---|---|---|---|
 | **CL=F** (NYMEX WTI) | Light sweet crude futures, physically delivered | **1,000 bbl** | $0.01/bbl | **$10** | $70,000 per contract |
 | **BZ=F** (ICE Brent) | Brent crude futures, cash settled | 1,000 bbl | $0.01/bbl | $10 | $70,000 |
+| **MCL=F** (NYMEX Micro WTI) | One tenth of CL=F, cash settled; the live preset in the founders' risk agreement | **100 bbl** | $0.01/bbl | $1 | $7,000 |
 | **USO** | ETF holding front-month WTI futures | 1 share | $0.01 | $0.01 | ≈ $70–80 per share |
 | **BNO** | ETF holding Brent futures | 1 share | $0.01 | $0.01 | ≈ $30 per share |
 
-`trading/broker.py`: `CONTRACT_MULTIPLIER = {'CL=F': 1000, 'BZ=F': 1000, 'USO': 1, 'BNO': 1}`,
-`TICK_SIZE = 0.01` for all four, `COMMISSION_PER_UNIT = 2.50` futures / `0.0` ETF.
+`trading/broker.py`: `CONTRACT_MULTIPLIER = {'CL=F': 1000, 'BZ=F': 1000, 'MCL=F': 100, 'USO': 1, 'BNO': 1}`,
+`TICK_SIZE = 0.01` for all five, `COMMISSION_PER_UNIT = 2.50` full-size futures / `0.85` micro / `0.0` ETF.
+No feed publishes a separate micro price: `MARK_PROXY = {'MCL=F': 'CL=F'}` makes the paper broker mark
+`MCL=F` from every `CL=F` price (and the bot observe `CL=F` when its instrument is `MCL=F`).
 
 A $1 move in WTI is **$1,000 per contract**. A bad day in oil is $3–5. A bad week in 2020 or
 2022 was $20+. One contract on a $100k account can lose 20% of it in a week.

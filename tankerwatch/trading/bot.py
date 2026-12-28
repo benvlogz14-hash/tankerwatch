@@ -10,6 +10,8 @@ Flow
   the signal sign), diffs it against the current exposure and submits the delta as a market order
   if the risk manager approves.
 * ``submit()`` is the manual path used by the UI; it goes through the same risk check.
+* The bot trades the paper account ``'bot'`` only (``TradingBot.ACCOUNT``); the founders' named
+  practice accounts are reached directly through the paper broker (see ``api.py``).
 * Every decision is published on the ``log`` topic as ``{ts, level, source: 'bot', text}``.
 """
 from __future__ import annotations
@@ -24,7 +26,8 @@ from ..bus import bus
 from ..config import Settings, settings as default_settings
 from ..db import Database
 from ..models import Order, Portfolio, PricePoint, Signal, TradingPosition, utcnow
-from .broker import BROKER_NAMES, Broker, BrokerError, BrokerUnavailable, OrderRejected, new_order_id
+from .broker import (BROKER_NAMES, Broker, BrokerError, BrokerUnavailable, OrderRejected, new_order_id,
+                     price_symbol)
 from .paper import PaperBroker
 from .risk import RiskManager
 
@@ -37,7 +40,8 @@ def make_broker(name: str, db: Database, settings: Settings) -> Broker:
     """Instantiate the broker for ``name`` (``paper`` | ``alpaca`` | ``ibkr``)."""
     name = (name or "paper").lower()
     if name == "paper":
-        return PaperBroker(db, float(settings.get("trading.starting_cash", 100_000.0)))
+        accounts = settings.get("trading.paper_accounts") or None
+        return PaperBroker(db, float(settings.get("trading.starting_cash", 100_000.0)), accounts=accounts)
     if name == "alpaca":
         from .alpaca import AlpacaBroker
         return AlpacaBroker(db, settings)
@@ -52,6 +56,8 @@ class TradingBot:
 
     #: How often (seconds) to re-observe equity for remote brokers (paper is observed every tick).
     REMOTE_OBSERVE_SECONDS = 15.0
+    #: The only paper account the signal bot ever trades.
+    ACCOUNT = "bot"
 
     def __init__(self, db: Database, settings: Settings | None = None) -> None:
         self.db = db
@@ -158,14 +164,12 @@ class TradingBot:
         was_running = self.running
         if was_running:
             await self.stop()
-        conn = self.db.conn
-        await conn.execute("DELETE FROM orders")
-        await conn.execute("DELETE FROM fills")
-        await conn.execute("DELETE FROM equity_curve")
-        await conn.execute("DELETE FROM kv WHERE key=?", (RISK_STATE_KEY,))
-        await conn.commit()
+        # Only the bot's own account is wiped; the founders' named paper accounts are left alone.
+        await self.db.clear_trading(self.ACCOUNT)
+        await self.db.conn.execute("DELETE FROM kv WHERE key=?", (RISK_STATE_KEY,))
+        await self.db.conn.commit()
         if isinstance(self.broker, PaperBroker):
-            await self.broker.reset()
+            await self.broker.reset(self.ACCOUNT)
             await self.broker.connect()
         self.risk = RiskManager(self.settings)
         self.last_signal = None
@@ -186,7 +190,7 @@ class TradingBot:
         except Exception as e:  # noqa: BLE001
             log.warning("mark failed: %s", e)
             return
-        if price.symbol != self.instrument or not self._connected:
+        if price.symbol != price_symbol(self.instrument) or not self._connected:   # MCL=F observes CL=F
             return
         now = utcnow()
         if self.broker.name != "paper" and self._last_observe and \
@@ -234,7 +238,7 @@ class TradingBot:
                 await self._log("debug", "no trade: already at target")
                 return
             order = Order(id=new_order_id(), ts=utcnow(), symbol=symbol, side="buy" if diff > 0 else "sell",
-                          qty=abs(round(diff, 4)), type="market", broker=self.broker.name,
+                          qty=abs(round(diff, 4)), type="market", broker=self.broker.name, account=self.ACCOUNT,
                           note=f"signal {signal.name} {signal.direction} {signal.value:+.2f}")
             await self._risk_and_submit(order, price)
 
@@ -246,6 +250,7 @@ class TradingBot:
         if not order.id:
             order.id = new_order_id()
         order.broker = self.broker.name
+        order.account = self.ACCOUNT          # the bot's path always trades the bot's account
         order.note = order.note or "manual"
         price = order.limit_price or await self._price(order.symbol)
         if not price:
@@ -302,7 +307,7 @@ class TradingBot:
         return Portfolio(ts=utcnow(), cash=round(cash, 2), equity=round(equity, 2), positions=positions,
                          daily_pnl=round(self.risk.daily_pnl(equity), 2), max_drawdown=round(self.risk.drawdown(equity), 4),
                          broker=self.broker.name, bot_running=self.running, halted=self.halted,
-                         halt_reason=self.halt_reason)
+                         halt_reason=self.halt_reason, account=self.ACCOUNT)
 
     async def _equity(self, positions: Optional[list[TradingPosition]] = None, cash: Optional[float] = None) -> float:
         fn = getattr(self.broker, "equity", None)

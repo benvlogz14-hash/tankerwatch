@@ -3,23 +3,33 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import tempfile
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
-import httpx
-import pytest
+# Pin the config/data paths before tankerwatch.config builds its singleton: whichever test module is imported
+# first decides where a config PUT lands, and it must never be the project's config.yaml.
+_TMP = Path(tempfile.mkdtemp(prefix="tw-trading-"))
+os.environ.setdefault("TW_APP__DATA_DIR", str(_TMP / "data"))
+os.environ.setdefault("TW_CONFIG", str(_TMP / "config.yaml"))
 
-from tankerwatch.bus import bus
-from tankerwatch.config import Settings
-from tankerwatch.db import Database
-from tankerwatch.models import Order, Portfolio, PricePoint, Signal, utcnow
-from tankerwatch.trading import bot as bot_mod
-from tankerwatch.trading.alpaca import PAPER_URL, AlpacaBroker
-from tankerwatch.trading.broker import (CONTRACT_MULTIPLIER, TICK_SIZE, Broker, BrokerUnavailable, NotInstalled,
-                                        OrderRejected, commission_for, new_order_id, notional)
-from tankerwatch.trading.ibkr import IBKRBroker
-from tankerwatch.trading.paper import PaperBroker
-from tankerwatch.trading.risk import RiskManager
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+
+from tankerwatch.bus import bus  # noqa: E402
+from tankerwatch.config import Settings  # noqa: E402
+from tankerwatch.db import Database  # noqa: E402
+from tankerwatch.models import Order, Portfolio, PricePoint, Signal, utcnow  # noqa: E402
+from tankerwatch.trading import bot as bot_mod  # noqa: E402
+from tankerwatch.trading.alpaca import PAPER_URL, AlpacaBroker  # noqa: E402
+from tankerwatch.trading.broker import (CONTRACT_MULTIPLIER, ETF_PROXY, PROXY_OF, TICK_SIZE, Broker,  # noqa: E402
+                                        BrokerUnavailable, NotInstalled, OrderRejected, commission_for, is_future,
+                                        new_order_id, notional, price_symbol)
+from tankerwatch.trading.ibkr import IBKRBroker  # noqa: E402
+from tankerwatch.trading.paper import PaperBroker  # noqa: E402
+from tankerwatch.trading.risk import RiskManager  # noqa: E402
 
 
 # ----------------------------------------------------------------------------- fixtures
@@ -60,8 +70,10 @@ async def new_db(tmp_path, name="t.sqlite") -> Database:
 
 # ----------------------------------------------------------------------------- broker.py
 def test_constants_and_helpers():
-    assert CONTRACT_MULTIPLIER == {"CL=F": 1000, "BZ=F": 1000, "USO": 1, "BNO": 1}
-    assert TICK_SIZE == {"CL=F": 0.01, "BZ=F": 0.01, "USO": 0.01, "BNO": 0.01}
+    assert CONTRACT_MULTIPLIER == {"CL=F": 1000, "BZ=F": 1000, "MCL=F": 100, "USO": 1, "BNO": 1}
+    assert TICK_SIZE == {"CL=F": 0.01, "BZ=F": 0.01, "MCL=F": 0.01, "USO": 0.01, "BNO": 0.01}
+    assert is_future("MCL=F") and notional("MCL=F", 1, 70.0) == 7_000 and price_symbol("MCL=F") == "CL=F"
+    assert price_symbol("CL=F") == "CL=F" and PROXY_OF == {"USO": "CL=F", "BNO": "BZ=F"} and ETF_PROXY["MCL=F"] == "USO"
     assert commission_for("CL=F", 2) == 5.0
     assert commission_for("USO", 500) == 0.0
     assert notional("CL=F", 2, 70.0) == 140_000
@@ -71,6 +83,27 @@ def test_constants_and_helpers():
 
 
 # ----------------------------------------------------------------------------- paper.py
+def test_paper_micro_crude_priced_off_cl(tmp_path):
+    """MCL=F (Paper Desk instrument list) has no price feed of its own: a CL=F mark prices it, a resting
+    MCL=F market order fills on the next CL=F tick and is valued at 100 bbl/contract."""
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        o = await pb.submit(mk_order(symbol="MCL=F", qty=3))
+        assert o.status == "submitted" and pb.marks.get("MCL=F") is None     # nothing priced yet: rests
+        await pb.mark("CL=F", 70.00)
+        assert pb.marks["MCL=F"] == 70.00 and pb.marks["CL=F"] == 70.00
+        assert (await db.orders())[0].status == "filled"
+        await pb.mark("CL=F", 71.00)
+        pos = await pb.positions()
+        assert len(pos) == 1 and pos[0].symbol == "MCL=F" and pos[0].qty == 3 and pos[0].avg_price == 70.01
+        assert pos[0].unrealized_pnl == pytest.approx((71.00 - 70.01) * 3 * 100)
+        assert pb.commissions_paid == pytest.approx(3 * 0.85)
+        await db.close()
+    asyncio.run(go())
+
+
 def test_paper_long_two_cl_pnl(tmp_path):
     async def go():
         db = await new_db(tmp_path)
@@ -485,4 +518,27 @@ def test_ibkr_front_month_and_not_installed(settings):
         with pytest.raises(BrokerUnavailable) as ei:
             await ib.connect()
         assert "LIVE port" in str(ei.value)
+    asyncio.run(go())
+
+
+# ----------------------------------------------------------------------------- named accounts (paper.py)
+def test_paper_accounts_bookkeeping(tmp_path):
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 50_000, accounts=["bot", "jeffrey"])
+        await pb.connect()
+        assert pb.account_names() == ["bot", "jeffrey"]
+        await pb.mark("USO", 70.0)
+        o = await pb.submit(mk_order("USO", "buy", 100))                  # default account: bot
+        assert o.account == "bot"
+        j = Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="sell", qty=50, account="JEFFREY")
+        assert (await pb.submit(j)).account == "jeffrey"                   # names are case-insensitive
+        assert await pb.exposure("USO") == 100 and await pb.exposure("USO", "jeffrey") == -50
+        assert pb.pending_orders == []
+        fills = await db.fills(account=None)
+        assert {f.account for f in fills} == {"bot", "jeffrey"}
+        assert len(await db.fills()) == 1                                  # default read = bot only
+        rows = {r["account"]: r for r in await pb.accounts()}
+        assert rows["jeffrey"]["cash"] == 50_000 and rows["jeffrey"]["positions_count"] == 1
+        await db.close()
     asyncio.run(go())

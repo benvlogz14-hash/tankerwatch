@@ -6,6 +6,8 @@
 <title>TankerWatch</title>
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
+<!-- Markets/Compare module styles (Donald's PRs); harmless 404 until the file lands -->
+<link rel="stylesheet" href="markets-compare.css" onerror="this.remove()">
 </head>
 <body>
 <div class="window" id="window" role="application" aria-label="TankerWatch">
@@ -49,6 +51,8 @@
           <div class="tile" id="tile-signal"><div class="tile-head"><span data-icon="signal"></span>Signal</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
           <div class="tile" id="tile-pnl"><div class="tile-head"><span data-icon="dollar"></span>PnL</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div><canvas class="spark" id="spark-pnl" width="200" height="18"></canvas></div>
         </div>
+        <!-- Plug-in panels (Paper Desk etc.) rendered by TW.registerDashboardCard(id, renderFn, meta); hidden while empty -->
+        <div class="dashboard-cards" id="dashboard-cards"></div>
 
         <div class="cols-map">
           <div class="stack">
@@ -459,5 +463,12 @@
 <script src="charts.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
+<!-- Addendum 2 modules (Donald's PRs). `defer` keeps this order after app.js has defined window.TW; a file that is not
+     installed yet 404s, removes its own tag and the shell keeps its "module not installed" placeholders. -->
+<script src="charts-interactive.js" defer onerror="this.remove()"></script>
+<script src="markets.js" defer onerror="this.remove()"></script>
+<script src="compare.js" defer onerror="this.remove()"></script>
+<script src="tracker.js" defer onerror="this.remove()"></script>
+<script src="paperdesk.js" defer onerror="this.remove()"></script>
 </body>
 </html>
