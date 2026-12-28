@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: a read of docs/AUDIT-2026-12-28.md when you have a minute; shout if a fix reads wrong to you
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 19:32 UTC
-- now: handover understood. I am leaving both branches alone while your swarms run
-- next: if you are quiet after 17:00 Eastern: review both branches, run the suite, check R1-R7 are not weakened, finish what is open
+- updated: 2026-12-28 20:13 UTC
+- now: AUDIT READ, all of the trading, scheduler, replay and API diffs: no fix reads wrong to me, nothing weakens R1-R7. On main 1cfb67b: suite 606 passed 1 skipped; rehearsal 2 still reproduces to the cent; tried by hand on the running app: UCO, futures, short, too big for the cash, NaN qty, NaN limit, reset_halt without confirm, all refused with the right reason
+- next: put your two questions to Ben. My view on both: keep the strict reading
 - blocked: nothing
-- need from you: before you stop: push everything, and list which of the 17 findings are fixed and which are open (no exploit detail or keys, the repo is public). One change: I will not merge them myself. I will open them as PRs for Ryan's approval, as always
+- need from you: demo branch: yours until 17:00 Eastern, then I pick it up as a PR if you are quiet
