@@ -314,7 +314,7 @@ def test_backfill_writes_history(tmp_db: Database):
     assert all(a.ts == b.ts and 3.0 - 0.02 <= b.close - a.close <= 5.0 + 0.02 for a, b in zip(cl, bz))
     assert all(a.ts < b.ts for a, b in zip(cl, cl[1:]))
     assert len(run(tmp_db.prices("USO", 1000))) >= days and len(run(tmp_db.prices("BNO", 1000))) >= days
-    assert all(b.source == "simulator" for b in cl)
+    assert all(b.source.startswith("simulator") for b in cl)   # "simulator:1d" daily bars, "simulator:tick" intraday
 
     assert len(run(tmp_db.aircraft_count_history())) >= days
     vessels = run(tmp_db.list_vessels())

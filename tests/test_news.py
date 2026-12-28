@@ -12,6 +12,7 @@ import pytest
 os.environ.setdefault("TW_CONFIG", os.path.join(tempfile.mkdtemp(prefix="tw-news-"), "config.yaml"))  # never the real one
 
 from tankerwatch import api_news
+from tankerwatch.config import settings
 from tankerwatch.db import Database
 from tankerwatch.ingest import news
 from tankerwatch.models import realnow
@@ -42,13 +43,13 @@ def test_relevance_and_topics():
 
 
 def test_feed():
-    (s,) = news.parse_feed(RSS, "Test", NOW)
+    (s,) = news.parse_feed(RSS.encode(), "Test", NOW)
     assert s["title"] == "OPEC+ extends output cuts & oil jumps" and s["url"] == "https://e.com/a?id=4"
     assert s["ts"] == NOW  # 10:00 EST is 15:00 UTC, later than now, so it is capped
     with pytest.raises(ValueError):
-        news.parse_feed('<!DOCTYPE x [<!ENTITY a "b">]><rss/>', "Test", NOW)
+        news.parse_feed(b'<!DOCTYPE x [<!ENTITY a "b">]><rss/>', "Test", NOW)
     atom = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Oil up</title><link href="https://e.com/z"/><updated>2026-12-28T01:00:00Z</updated></entry></feed>'
-    assert news.parse_feed(atom, "T", NOW)[0]["url"] == "https://e.com/z"
+    assert news.parse_feed(atom.encode(), "T", NOW)[0]["url"] == "https://e.com/z"
 
 
 def test_gdelt():
@@ -97,3 +98,48 @@ def test_store_poll_and_route(tmp_path, monkeypatch):
         finally:
             await db.close()
     asyncio.run(go())
+
+
+def test_unchanged_feed_is_not_sent_twice():
+    asked = []
+
+    def answer(req):
+        asked.append(req.headers.get("if-none-match"))
+        return httpx.Response(304) if asked[-1] == '"v1"' else httpx.Response(200, text="hello", headers={"ETag": '"v1"'})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+            conn = news.NewsConnector()
+            return [await conn._get(c, "https://e.com/feed") for _ in range(2)]
+    assert asyncio.run(go()) == [b"hello", b"hello"] and asked == [None, '"v1"']
+
+
+def test_feed_encodings():
+    item = "<rss><channel><item><title>Le p\u00e9trole: crude oil rises</title><link>https://e.com/p</link><pubDate>%s</pubDate></item></channel></rss>" % NOW.strftime("%a, %d %b %Y %H:%M:%S GMT")
+    for enc in ("ISO-8859-1", "UTF-8", "UTF-16"):
+        (s,) = news.parse_feed(f'<?xml version="1.0" encoding="{enc}"?>{item}'.encode(enc), "T", NOW)
+        assert "p\u00e9trole" in s["title"]
+    with pytest.raises(ValueError):
+        news.parse_feed('<!DOCTYPE x [<!ENTITY a "b">]><rss/>'.encode("utf-16"), "T", NOW)
+
+
+def test_huge_answer_is_cut_off(monkeypatch):
+    monkeypatch.setattr(news, "MAX_BYTES", 1000)
+    sent = []
+
+    async def body():
+        for _ in range(100):
+            sent.append(1)
+            yield b"x" * 500
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=body()))) as c:
+            await news.NewsConnector()._get(c, "https://e.com/feed")
+    with pytest.raises(ValueError):
+        asyncio.run(go())
+    assert len(sent) < 10
+
+
+def test_bad_poll_setting_falls_back(monkeypatch):
+    monkeypatch.setitem(settings.data, "connectors", {"news": {"poll_seconds": "15m"}})
+    assert news.NewsConnector().poll_seconds == 900

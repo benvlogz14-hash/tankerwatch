@@ -79,6 +79,6 @@
         h('header', {class: 'module-header'}, h('h2', {id: 'h-news'}, 'TANKER.WATCH/NEWS')), h('div', {class: 'planned-body'})));
     }
     window.TW.registerScreen('news', {init() {}, enter() { return mount(document.querySelector('#screen-news .planned-body')); }, leave: unmount, refresh: load, onWs: onMessage},
-      {label: 'News', icon: 'list', key: 'N'});
+      {label: 'News', icon: 'list', key: 'W'});
   }
 })();

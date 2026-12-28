@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -129,12 +130,12 @@ def _feed_time(text: Optional[str]) -> Optional[datetime]:
     return None
 
 
-def parse_feed(text: str, source: str, now: datetime) -> list[dict[str, Any]]:
-    """RSS 2.0 or Atom. Feeds with their own entity definitions are refused (they can be used to exhaust memory)."""
-    if "<!ENTITY" in text.upper():
+def parse_feed(data: bytes, source: str, now: datetime) -> list[dict[str, Any]]:
+    """RSS 2.0 or Atom, as raw bytes so the feed's own encoding is honoured. Feeds with their own entity definitions are refused (they can be used to exhaust memory)."""
+    if b"<!ENTITY" in data.replace(b"\0", b"").upper():          # the replace also catches UTF-16
         raise ValueError("feed defines XML entities")
     out = []
-    for item in ET.fromstring(text.strip().encode()).iter():
+    for item in ET.fromstring(data.lstrip()).iter():
         if item.tag.rsplit("}", 1)[-1] not in ("item", "entry"):
             continue
         f: dict[str, str] = {}
@@ -188,17 +189,31 @@ class NewsConnector(Connector):
     def __init__(self) -> None:
         super().__init__()
         self._gdelt_after: Optional[datetime] = None
+        self._last: dict[str, tuple[dict[str, str], bytes]] = {}   # per address: headers to send, and the answer to reuse on "not modified"
 
     @property
     def poll_seconds(self) -> float:
-        return max(300.0, float(settings.get("connectors.news.poll_seconds", 900) or 900))  # be polite to free services
+        try:
+            wanted = float(settings.get("connectors.news.poll_seconds", 900) or 900)
+        except (TypeError, ValueError):
+            wanted = 900.0
+        return max(300.0, wanted)  # be polite to free services
 
-    async def _get(self, client: httpx.AsyncClient, url: str, params: Optional[dict[str, Any]] = None) -> httpx.Response:
-        r = await client.get(url, params=params, timeout=30, follow_redirects=True)
-        r.raise_for_status()
-        if len(r.content) > MAX_BYTES:
-            raise ValueError("answer too large")
-        return r
+    async def _get(self, client: httpx.AsyncClient, url: str, params: Optional[dict[str, Any]] = None) -> bytes:
+        marks, old = self._last.get(url, ({}, None))
+        async with client.stream("GET", url, params=params, headers=marks, timeout=30, follow_redirects=True) as r:
+            if old is not None and r.status_code == 304:
+                return old
+            r.raise_for_status()
+            body = bytearray()
+            async for chunk in r.aiter_bytes():
+                body += chunk
+                if len(body) > MAX_BYTES:
+                    raise ValueError("answer too large")
+            marks = {k: r.headers[h] for k, h in (("If-None-Match", "etag"), ("If-Modified-Since", "last-modified")) if h in r.headers}
+        if marks:
+            self._last[url] = (marks, bytes(body))
+        return bytes(body)
 
     async def fetch(self, client: httpx.AsyncClient) -> tuple[list[dict[str, Any]], dict[str, str]]:
         """All sources at once; one that fails is reported and does not stop the others."""
@@ -207,10 +222,10 @@ class NewsConnector(Connector):
         async def gdelt() -> list[dict[str, Any]]:
             r = await self._get(client, GDELT_URL, {"query": GDELT_QUERY, "mode": "artlist", "format": "json",
                                                     "maxrecords": 100, "timespan": "1d", "sort": "datedesc"})
-            return parse_gdelt(r.json(), now)
+            return parse_gdelt(json.loads(r), now)
 
         async def feed(source: str, url: str) -> list[dict[str, Any]]:
-            return parse_feed((await self._get(client, url)).text, source, now)
+            return parse_feed(await self._get(client, url), source, now)
 
         jobs = {s: feed(s, u) for s, u in FEEDS.items()}
         if self._gdelt_after is None or now >= self._gdelt_after:
