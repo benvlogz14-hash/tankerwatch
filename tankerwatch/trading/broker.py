@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, Protocol, runtime_checkable
+from typing import Iterable, Optional, Protocol, runtime_checkable
 
 from ..models import Order, TradingPosition
 
@@ -41,8 +41,16 @@ PROXY_OF: dict[str, str] = {"USO": "CL=F", "BNO": "BZ=F"}
 #: ``MCL=F``; the bot treats a ``CL=F`` price as its own when its instrument is ``MCL=F``.
 MARK_PROXY: dict[str, str] = {"MCL=F": "CL=F"}
 
-#: Symbols treated as futures contracts (margin-settled, commission per contract).
+#: Symbols treated as futures contracts (margin-settled, commission per contract).  Reference / signal /
+#: backtest symbols only: the founders' rule R1 (never borrow) makes them untradable in every account.
 FUTURES: frozenset[str] = frozenset({"CL=F", "BZ=F", "MCL=F"})
+
+#: Cash oil funds the bot and every paper account may trade (R2: long-only, no margin).  ``trading.tradable``
+#: may narrow this list but never add a futures contract to it.
+TRADABLE_DEFAULT: tuple[str, ...] = ("USO", "BNO")
+
+#: Exact rejection text for any futures order (API 422 detail and ``OrderRejected`` message).
+FUTURES_REJECT_MSG = "futures are not tradable (R1: never borrow)"
 
 #: Valid broker names accepted in ``trading.broker``.
 BROKER_NAMES: tuple[str, ...] = ("paper", "alpaca", "ibkr")
@@ -74,8 +82,24 @@ def new_order_id(prefix: str = "tw") -> str:
 
 
 def is_future(symbol: str) -> bool:
-    """True for exchange-traded futures contracts (CL=F, BZ=F, MCL=F)."""
-    return symbol in FUTURES
+    """True for exchange-traded futures contracts (CL=F, BZ=F, MCL=F, anything Yahoo-style ``=F``)."""
+    return symbol in FUTURES or str(symbol).upper().endswith("=F")
+
+
+def normalise_tradable(values: Optional[Iterable[str]]) -> tuple[str, ...]:
+    """Upper-cased tradable list from config with every futures symbol stripped (R1); default USO/BNO."""
+    out: list[str] = []
+    for v in values or ():
+        sym = str(v).strip().upper()
+        if sym and not is_future(sym) and sym not in out:
+            out.append(sym)
+    return tuple(out) or TRADABLE_DEFAULT
+
+
+def is_tradable(symbol: str, tradable: Optional[Iterable[str]] = None) -> bool:
+    """True when ``symbol`` is a cash oil fund the founders allow (never a future)."""
+    sym = str(symbol).strip().upper()
+    return not is_future(sym) and sym in normalise_tradable(tradable)
 
 
 def price_symbol(symbol: str) -> str:
@@ -151,6 +175,7 @@ class Broker(Protocol):
 __all__ = [
     "Broker", "BrokerError", "BrokerUnavailable", "NotInstalled", "OrderRejected",
     "CONTRACT_MULTIPLIER", "TICK_SIZE", "COMMISSION_PER_UNIT", "ETF_PROXY", "PROXY_OF", "MARK_PROXY", "FUTURES",
-    "BROKER_NAMES", "LIVE_ACK_PHRASE", "new_order_id", "is_future", "price_symbol", "multiplier", "tick_size",
-    "commission_for", "round_to_tick", "notional", "side_sign",
+    "BROKER_NAMES", "LIVE_ACK_PHRASE", "TRADABLE_DEFAULT", "FUTURES_REJECT_MSG", "new_order_id", "is_future",
+    "is_tradable", "normalise_tradable", "price_symbol", "multiplier", "tick_size", "commission_for", "round_to_tick",
+    "notional", "side_sign",
 ]

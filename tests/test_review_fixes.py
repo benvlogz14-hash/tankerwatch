@@ -49,10 +49,18 @@ def pos(mmsi: int, sog: float, draught: float | None, ts: datetime = NOW) -> Pos
 def settings(tmp_path):
     s = Settings(path=tmp_path / "config.yaml")
     s.data["app"]["data_dir"] = str(tmp_path / "data")
-    s.data["trading"].update({"broker": "paper", "instrument": "CL=F", "starting_cash": 1_000_000.0,
-                              "max_notional_pct": 0.25, "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10,
-                              "live_enabled": False, "live_ack": ""})
+    s.data["trading"].update({"broker": "paper", "instrument": "USO", "starting_cash": 1_000_000.0,
+                              "max_notional_pct": 0.25, "max_gross_pct": 1.0, "daily_loss_limit_pct": 0.02,
+                              "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": ""})
     return s
+
+
+@pytest.fixture
+def ready_briefing(monkeypatch):
+    """R5 stub: the bot's pre-trade briefing reports ready (the real checks live in test_rules.py)."""
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "test", "symbol": symbol}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
 
 
 # ============================================================================ cargo physics
@@ -313,7 +321,7 @@ class TestTrading:
         ok, reason = rm.check(o, pf, 70.0)
         assert not ok and "unavailable" in reason
 
-    def test_broker_outage_does_not_trip_kill_switch(self, tmp_path, settings):
+    def test_broker_outage_does_not_trip_kill_switch(self, tmp_path, settings, ready_briefing):
         """trading-false-kill-switch-on-broker-error"""
         async def go():
             db = await Database(tmp_path / "t.sqlite").connect()
@@ -321,12 +329,12 @@ class TestTrading:
                 tb = bot_mod.TradingBot(db, settings)
                 tb.broker = _FlakyBroker(tb.broker)
                 await tb.start()
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="t"))
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
                 await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1, direction="long", strength=1.0))
-                assert (await tb.portfolio()).positions[0].qty == 3
+                assert (await tb.portfolio()).positions[0].qty == 3332
                 tb.broker.fail = True
                 tb._last_observe = None
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.5, source="t"))
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.5, source="t"))
                 pf = await tb.portfolio()
                 assert pf.stale is True and not tb.halted and pf.equity > 0
                 n = len(await db.orders())
@@ -339,18 +347,18 @@ class TestTrading:
                 await db.close()
         run(go())
 
-    def test_working_orders_count_towards_exposure(self, tmp_path, settings):
+    def test_working_orders_count_towards_exposure(self, tmp_path, settings, ready_briefing):
         """trading-duplicate-orders-remote-unfilled"""
         async def go():
             db = await Database(tmp_path / "w.sqlite").connect()
             try:
                 tb = bot_mod.TradingBot(db, settings)
                 await tb.start()
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="t"))
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
                 # pretend a 3-lot buy is working at the venue
-                tb._working["w1"] = bot_mod.Order(id="w1", ts=utcnow(), symbol="CL=F", side="buy", qty=3, type="market",
+                tb._working["w1"] = bot_mod.Order(id="w1", ts=utcnow(), symbol="USO", side="buy", qty=3332, type="market",
                                                   broker="paper", status="submitted")
-                assert tb._working_qty("CL=F") == 3
+                assert tb._working_qty("USO") == 3332
                 n = len(await db.orders())
                 await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1, direction="long", strength=1.0))
                 assert len(await db.orders()) == n                                   # target 3 already covered
@@ -359,22 +367,23 @@ class TestTrading:
                 await db.close()
         run(go())
 
-    def test_reversal_flattens_first_even_under_daily_loss_limit(self, tmp_path, settings):
+    def test_reversal_flattens_first_even_under_daily_loss_limit(self, tmp_path, settings, ready_briefing):
         """trading-reversal-blocked-cannot-flatten"""
         async def go():
             db = await Database(tmp_path / "r.sqlite").connect()
             try:
                 tb = bot_mod.TradingBot(db, settings)
                 await tb.start()
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="t"))
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
                 await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1, direction="long", strength=1.0))
-                assert (await tb.portfolio()).positions[0].qty == 3
-                # -3% day: daily loss limit now blocks increases
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=69.0, source="t"))
+                assert (await tb.portfolio()).positions[0].qty == 3332
+                # -8% day on a 25% position (~ -2% of equity): daily loss limit now blocks increases
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=69.5, source="t"))
                 tb._last_observe = None
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=68.9, source="t"))
-                ok, reason = tb.risk.check(bot_mod.Order(id="q", ts=utcnow(), symbol="CL=F", side="sell", qty=1, type="market",
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=68.9, source="t"))
+                ok, reason = tb.risk.check(bot_mod.Order(id="q", ts=utcnow(), symbol="USO", side="sell", qty=1, type="market",
                                                          broker="paper"), await tb.portfolio(), 68.9)
+                assert ok and "reducing" in reason
                 await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1, direction="short", strength=1.0))
                 pf = await tb.portfolio()
                 qty = pf.positions[0].qty if pf.positions else 0
@@ -386,14 +395,14 @@ class TestTrading:
                 await db.close()
         run(go())
 
-    def test_risk_state_persisted_on_fill(self, tmp_path, settings):
+    def test_risk_state_persisted_on_fill(self, tmp_path, settings, ready_briefing):
         """trading-risk-state-not-persisted-until-stop"""
         async def go():
             db = await Database(tmp_path / "p.sqlite").connect()
             try:
                 tb = bot_mod.TradingBot(db, settings)
                 await tb.start()
-                await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="t"))
+                await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
                 await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1, direction="long", strength=1.0))
                 raw = await db.get_kv(bot_mod.RISK_STATE_KEY)
                 assert raw and json.loads(raw)["peak_equity"]                      # without stop()
@@ -463,11 +472,13 @@ class TestApi:
     def test_manual_order_goes_through_risk_gate(self, api_client):
         """trading-api-order-bypasses-risk-gate: an over-cap order is refused with 422, not filled."""
         r = api_client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 500, "type": "market"})
+        assert r.status_code == 422 and "R1" in r.text                          # futures: never tradable
+        r = api_client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 50_000, "type": "market"})
         assert r.status_code in (422, 503), r.text
         if r.status_code == 422:
-            assert "rejected" in r.json()["error"] or "notional" in r.text or "price" in r.text
+            assert "rejected" in r.text or "R1" in r.text or "R5" in r.text or "price" in r.text
         # non-paper broker field is refused by validation
-        assert api_client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "broker": "alpaca"}).status_code == 422
+        assert api_client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "broker": "alpaca"}).status_code == 422
 
     def test_unhalt_and_reset_are_distinct(self, api_client):
         r = api_client.post("/api/trading/bot/unhalt")

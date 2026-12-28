@@ -21,7 +21,7 @@ from tankerwatch.config import Settings, settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
 from tankerwatch.models import Order, PricePoint, Signal, utcnow  # noqa: E402
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
-from tankerwatch.trading.broker import new_order_id  # noqa: E402
+from tankerwatch.trading.broker import OrderRejected, new_order_id  # noqa: E402
 from tankerwatch.trading.paper import PaperBroker  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,7 +40,7 @@ CREATE TABLE region_stats (region TEXT, ts TEXT, vessels INTEGER, laden_vessels 
 """
 
 
-def mk(account: str, symbol: str = "CL=F", side: str = "buy", qty: float = 1, type_: str = "market",
+def mk(account: str, symbol: str = "USO", side: str = "buy", qty: float = 1, type_: str = "market",
        limit: float | None = None) -> Order:
     return Order(id=new_order_id(), ts=utcnow(), symbol=symbol, side=side, qty=qty, type=type_,  # type: ignore[arg-type]
                  limit_price=limit, account=account)
@@ -99,18 +99,24 @@ def test_accounts_are_isolated_and_replayed(tmp_path):
         assert {r["account"] for r in rows} == {"bot", "jeffrey", "donald"}
         assert all(r["equity"] == 100_000 and r["cash"] == 100_000 and r["positions_count"] == 0 and r["day_pnl"] == 0
                    for r in rows)
-        await pb.mark("CL=F", 70.0)
-        j = await pb.submit(mk("jeffrey", qty=1))
+        await pb.mark("USO", 75.0)
+        j = await pb.submit(mk("jeffrey", qty=100))
         assert j.status == "filled" and j.account == "jeffrey" and j.broker == "paper"
-        d = await pb.submit(mk("donald", side="sell", qty=2))
+        d = await pb.submit(mk("donald", qty=200))
         assert d.status == "filled" and d.account == "donald"
+        # the founders' desks obey the founders' rules too: no shorts (R2), no futures (R1)
+        with pytest.raises(OrderRejected):
+            await pb.submit(mk("donald", side="sell", qty=500))
+        with pytest.raises(OrderRejected):
+            await pb.submit(mk("jeffrey", symbol="CL=F", qty=1))
         # the bot's book is untouched
         assert await pb.positions("bot") == [] and await pb.positions() == [] and await pb.cash("bot") == 100_000
-        assert (await pb.positions("jeffrey"))[0].qty == 1 and (await pb.positions("donald"))[0].qty == -2
-        assert await pb.exposure("CL=F", "jeffrey") == 1 and await pb.exposure("CL=F") == 0
-        await pb.mark("CL=F", 71.0)
-        assert await pb.equity("jeffrey") == pytest.approx(100_000 + (71 - 70.01) * 1000 - 2.5)
-        assert await pb.equity("donald") == pytest.approx(100_000 + (69.99 - 71) * 2 * 1000 - 5.0)
+        assert (await pb.positions("jeffrey"))[0].qty == 100 and (await pb.positions("donald"))[0].qty == 200
+        assert await pb.exposure("USO", "jeffrey") == 100 and await pb.exposure("USO") == 0
+        await pb.mark("USO", 76.0)
+        assert await pb.equity("jeffrey") == pytest.approx(100_000 + (76 - 75.01) * 100)
+        assert await pb.equity("donald") == pytest.approx(100_000 + (76 - 75.01) * 200)
+        assert await pb.cash("donald") == pytest.approx(100_000 - 200 * 75.01)        # cash account (R1)
         assert await pb.equity("bot") == 100_000
         # persisted per account
         assert len(await db.fills(account="jeffrey")) == 1 and len(await db.fills(account="donald")) == 1
@@ -119,19 +125,17 @@ def test_accounts_are_isolated_and_replayed(tmp_path):
         jc = await db.equity_curve(account="jeffrey")
         assert jc and all(r["account"] == "jeffrey" for r in jc)
         # unknown account opens on first use at starting cash
-        await pb.mark("USO", 75.0)
         await pb.submit(mk("ben", "USO", qty=10))
         assert "ben" in pb.account_names() and (await pb.positions("ben"))[0].qty == 10
         by = {r["account"]: r for r in await pb.accounts()}
         assert by["jeffrey"]["positions_count"] == 1 and by["bot"]["positions_count"] == 0
         assert by["jeffrey"]["day_pnl"] == pytest.approx(by["jeffrey"]["equity"] - 100_000)
         pf = await pb.portfolio("donald")
-        assert pf.account == "donald" and pf.broker == "paper" and pf.positions[0].qty == -2
+        assert pf.account == "donald" and pf.broker == "paper" and pf.positions[0].qty == 200
         # restart: every book is replayed from the database
         pb2 = PaperBroker(db, 100_000)
         await pb2.connect()
-        await pb2.mark("CL=F", 71.0)
-        await pb2.mark("USO", 75.0)
+        await pb2.mark("USO", 76.0)
         for a in ("bot", "jeffrey", "donald", "ben"):
             assert await pb2.cash(a) == pytest.approx(await pb.cash(a)), a
             assert [(p.symbol, p.qty) for p in await pb2.positions(a)] == [(p.symbol, p.qty) for p in await pb.positions(a)]
@@ -139,15 +143,23 @@ def test_accounts_are_isolated_and_replayed(tmp_path):
         await db.clear_trading("jeffrey")
         await pb2.reset("jeffrey")
         assert await pb2.cash("jeffrey") == 100_000 and await pb2.positions("jeffrey") == []
-        assert (await pb2.positions("donald"))[0].qty == -2 and await db.fills(account="donald")
+        assert (await pb2.positions("donald"))[0].qty == 200 and await db.fills(account="donald")
         await db.close()
     asyncio.run(go())
 
 
-def test_bot_trades_bot_account_only(tmp_path):
+@pytest.fixture
+def ready_briefing(monkeypatch):
+    """R5 stub: the bot's pre-trade briefing reports ready (the real checks live in test_rules.py)."""
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "test", "symbol": symbol}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
+
+
+def test_bot_trades_bot_account_only(tmp_path, ready_briefing):
     async def go():
         db = await Database(tmp_path / "b.sqlite").connect()
-        await db.add_prices([PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="test")])
+        await db.add_prices([PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
         s = Settings(path=tmp_path / "c.yaml")
         s.data["app"]["data_dir"] = str(tmp_path / "d")
         s.data["trading"].update({"broker": "paper", "starting_cash": 100_000.0, "max_notional_pct": 0.75,
@@ -155,7 +167,7 @@ def test_bot_trades_bot_account_only(tmp_path):
         tb = bot_mod.TradingBot(db, s)
         await tb.start()
         assert tb.broker.account_names()[:3] == ["bot", "jeffrey", "donald"]        # from trading.paper_accounts
-        o = await tb.submit(Order(id="", ts=utcnow(), symbol="CL=F", side="buy", qty=1, account="jeffrey"))
+        o = await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1, account="jeffrey"))
         assert o.account == "bot" and o.status == "filled"                             # the bot path is the bot's book
         assert (await tb.portfolio()).account == "bot"
         assert await db.orders(account="jeffrey") == [] and len(await db.orders()) == 1
@@ -207,8 +219,11 @@ def client():
 def test_dashboard_orders_are_paper_only_even_with_live_broker(client):
     assert settings.get("trading.broker") == "alpaca"
     db = client.app.state.db
-    client.portal.call(db.add_prices, [PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="test")])
+    client.portal.call(db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    # futures are refused for every account before anything else (R1)
     r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "origin": "dashboard"})
+    assert r.status_code == 422 and r.json()["detail"] == "futures are not tradable (R1: never borrow)"
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard"})
     assert r.status_code == 200, r.text
     o = r.json()
     # with a live venue configured, a dashboard order for 'bot' lands in its paper shadow book, never beside
@@ -216,18 +231,20 @@ def test_dashboard_orders_are_paper_only_even_with_live_broker(client):
     assert o["broker"] == "paper" and o["status"] == "filled" and o["account"] == "bot-paper" and o["paper_only"] is True
     assert client.get("/api/trading/orders?account=bot").json() == []
     assert [x["account"] for x in client.get("/api/trading/orders?account=bot-paper").json()] == ["bot-paper"]
-    # a founder's account is paper even without an origin
-    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "sell", "qty": 2, "account": "jeffrey"})
+    # a founder's account is paper even without an origin; a short sale is refused (R2) and a buy fills
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "sell", "qty": 2, "account": "jeffrey"})
+    assert r.status_code == 422 and "R2" in r.text
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 2, "account": "jeffrey"})
     assert r.status_code == 200, r.text
     o = r.json()
     assert o["broker"] == "paper" and o["account"] == "jeffrey" and o["status"] == "filled"
     # naming a live broker in the body is refused
     for body in ({"origin": "dashboard", "broker": "alpaca"}, {"broker": "ibkr"}, {"account": "donald", "broker": "alpaca"}):
-        r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, **body})
+        r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, **body})
         assert r.status_code == 422, body
-    assert client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "account": "no spaces!"}).status_code == 422
+    assert client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "no spaces!"}).status_code == 422
     # 'paper' may be named explicitly (the Paper Desk card does)
-    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "account": "donald", "broker": "paper"})
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "donald", "broker": "paper"})
     assert r.status_code == 200 and r.json()["broker"] == "paper" and r.json()["account"] == "donald"
     # per-account reads
     assert [x["account"] for x in client.get("/api/trading/orders?account=jeffrey").json()] == ["jeffrey"]
@@ -236,8 +253,8 @@ def test_dashboard_orders_are_paper_only_even_with_live_broker(client):
     eq = client.get("/api/trading/equity?account=jeffrey").json()
     assert eq and all(row["account"] == "jeffrey" for row in eq)
     pf = client.get("/api/trading/portfolio?account=jeffrey").json()
-    assert pf["account"] == "jeffrey" and pf["broker"] == "paper" and pf["positions"][0]["qty"] == -2
-    assert pf["cash"] == pytest.approx(100_000 - 5.0)
+    assert pf["account"] == "jeffrey" and pf["broker"] == "paper" and pf["positions"][0]["qty"] == 2
+    assert pf["cash"] == pytest.approx(100_000 - 2 * 75.01)
     # the live venue never saw any of it
     bot = client.app.state.scheduler.bot
     assert bot.broker.name == "alpaca" and not bot.broker._connected
@@ -256,6 +273,7 @@ def test_accounts_listing(client):
     assert rows["jeffrey"]["is_bot"] is False and "paper_shadow" not in rows["jeffrey"]
     assert rows["bot-paper"]["is_bot"] is False and rows["bot-paper"]["positions_count"] == 1
     assert rows["jeffrey"]["positions_count"] == 1 and rows["donald"]["positions_count"] == 1
-    assert rows["jeffrey"]["cash"] == pytest.approx(100_000 - 5.0)
-    assert rows["donald"]["cash"] == pytest.approx(100_000 - 2.5)
+    assert rows["jeffrey"]["cash"] == pytest.approx(100_000 - 2 * 75.01)
+    assert rows["donald"]["cash"] == pytest.approx(100_000 - 75.01)
+    assert all({"gross_exposure", "gross_pct", "over_cap"} <= set(x) for x in rows.values())
     assert rows["jeffrey"]["day_pnl"] == pytest.approx(rows["jeffrey"]["equity"] - 100_000)

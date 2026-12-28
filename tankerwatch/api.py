@@ -42,13 +42,13 @@ log = logging.getLogger("tankerwatch.api")
 WEB_DIR = ROOT / "web"
 WS_TOPICS = {"position", "static", "cargo", "aircraft", "price", "signal", "order", "fill", "status", "log",
              # Donald's screens (Addendum 2/3): replay clock + scoreboard, research-run events, briefing updates
-             "sim", "research", "briefing"}
+             "sim", "research", "briefing", "halt"}
 WS_BATCHED = {"position", "aircraft", "cargo"}
 
 #: Optional routers (Donald's screens), included when importable; see ``create_app``.
 OPTIONAL_ROUTERS: tuple[str, ...] = ("tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages",
                                      "tankerwatch.api_news", "tankerwatch.api_briefing", "tankerwatch.api_voice",
-                                     "tankerwatch.api_research")
+                                     "tankerwatch.api_research", "tankerwatch.api_replay", "tankerwatch.api_sim")
 WS_BATCH_SECONDS = 1.0
 WS_MAX_BATCH = 5000
 MASK_CHAR = "•"
@@ -255,6 +255,12 @@ def create_app() -> FastAPI:
                                     "instrument": settings.get("trading.instrument", "CL=F"),
                                     "live_enabled": bool(settings.get("trading.live_enabled", False))
                                     and settings.get("trading.live_ack") == "I UNDERSTAND"}
+        # The ceilings *in effect* (R3): config values above 1.0 are clamped to 1.0 wherever they are read.
+        with contextlib.suppress(Exception):
+            from .trading.risk import clamp_pct
+            bot_info["max_gross_pct"] = clamp_pct(settings.get("trading.max_gross_pct", 1.0), "trading.max_gross_pct")
+            bot_info["max_notional_pct"] = clamp_pct(settings.get("trading.max_notional_pct", 1.0),
+                                                     "trading.max_notional_pct")
         if sched.bot is not None:
             bot_info["running"] = bool(getattr(sched.bot, "running", False))
             bot_info["halted"] = bool(getattr(sched.bot, "halted", False))
@@ -585,15 +591,41 @@ def create_app() -> FastAPI:
             return unavailable("trading")
         try:
             if account.lower() == "bot":
-                return dump(await bot.portfolio())
+                out = dump(await bot.portfolio())
+                out["zero_halted"] = bool(getattr(bot, "zero_halted", False))
+                return out
             pb = await paper_broker_of(request)
-            return dump(await pb.portfolio(account.lower()))
+            out = dump(await pb.portfolio(account.lower()))
+            out["zero_halted"] = bool(getattr(pb, "zero_halted", False))
+            return out
         except Exception as e:  # noqa: BLE001
             return unavailable("portfolio", e)
 
+    def _order_kind(row: dict[str, Any]) -> str:
+        """``trim`` | ``signal`` | ``manual`` | ``other`` from the model field when present, else from the note."""
+        kind = row.get("kind")
+        if kind:
+            return str(kind)
+        note = str(row.get("note") or "").lower()
+        if note.startswith("trim"):
+            return "trim"
+        if note.startswith("signal"):
+            return "signal"
+        if note.startswith("manual"):
+            return "manual"
+        return "other"
+
     @app.get("/api/trading/orders")
     async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ) -> Any:
-        return dump(await db_of(request).orders(limit=limit, account=account.lower()))
+        """Orders of one account, newest first, with ``kind`` (``trim`` = R3 auto-trim, ``signal``, ``manual``),
+        ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``)."""
+        rows = dump(await db_of(request).orders(limit=limit, account=account.lower()))
+        for row in rows:
+            row["kind"] = _order_kind(row)
+            row["trim"] = row["kind"] == "trim"
+            row["flatten"] = "flatten" in str(row.get("note") or "").lower()
+            row["has_briefing"] = bool(row.get("briefing_json"))
+        return rows
 
     @app.get("/api/trading/fills")
     async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ) -> Any:
@@ -692,13 +724,23 @@ def create_app() -> FastAPI:
         if named and named != "paper":
             raise HTTPException(422, f"broker '{named}' cannot be named per order; dashboard and named-account "
                                      f"orders are paper-only and the live broker is chosen in config")
+        symbol = req.symbol.strip().upper()
+        try:
+            broker_mod = lazy("trading.broker")
+            if broker_mod.is_future(symbol):
+                raise HTTPException(422, broker_mod.FUTURES_REJECT_MSG)
+            if not broker_mod.is_tradable(symbol, settings.get("trading.tradable") or None):
+                allowed = ", ".join(broker_mod.normalise_tradable(settings.get("trading.tradable") or None))
+                raise HTTPException(422, f"{symbol} is not a tradable instrument (R2: cash oil funds only: {allowed})")
+        except ImportError as e:
+            return unavailable("trading", e)
         account = req.account.strip().lower()
         force_paper = paper_only(req)
         configured = str(settings.get("trading.broker", "paper")).lower()
         if force_paper and account == "bot" and configured != "paper":
             account = "bot-paper"        # the live bot's rows stay the live bot's; its paper shadow gets its own book
         origin = (req.origin or "api").strip().lower()
-        order = Order(id=f"man-{uuid.uuid4().hex[:12]}", ts=utcnow(), symbol=req.symbol, side=req.side,  # type: ignore[arg-type]
+        order = Order(id=f"man-{uuid.uuid4().hex[:12]}", ts=utcnow(), symbol=symbol, side=req.side,  # type: ignore[arg-type]
                       qty=req.qty, type=req.type, limit_price=req.limit_price,  # type: ignore[arg-type]
                       broker="paper" if force_paper else configured, account=account,
                       note=f"manual order via {origin} ({account})")
@@ -739,6 +781,65 @@ def create_app() -> FastAPI:
         out = dump(order)
         out["paper_only"] = force_paper
         return out
+
+    @app.get("/api/trading/briefing")
+    async def api_trading_briefing(request: Request, symbol: Optional[str] = Query(None, max_length=12)) -> Any:
+        """R5: the current pre-trade briefing for ``symbol`` (default ``trading.instrument``) with
+        ``implementation`` = ``donald`` (``analytics.briefing``) or ``fallback`` (``analytics.briefing_fallback``)."""
+        sym = (symbol or str(settings.get("trading.instrument", "USO"))).strip().upper()
+        try:
+            bot_mod = lazy("trading.bot")
+            return dump(await bot_mod.build_briefing(db_of(request), sym))
+        except ImportError as e:
+            return unavailable("briefing", e)
+        except Exception as e:  # noqa: BLE001
+            log.exception("briefing failed")
+            return JSONResponse(status_code=500, content={"error": "briefing failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
+
+    @app.get("/api/trading/practice")
+    async def api_trading_practice(request: Request) -> Any:
+        """R6 practice protocol: ``{started_at, days_elapsed, real_days, bot_return_pct,
+        buy_and_hold_uso_return_pct, verdict: 'health-check' | 'running' | 'eligible', message}``."""
+        try:
+            bot_mod = lazy("trading.bot")
+        except ImportError as e:
+            return unavailable("trading", e)
+        bot = bot_or_none(request)
+        try:
+            return dump(await bot_mod.practice_report(db_of(request), settings, bot))
+        except Exception as e:  # noqa: BLE001
+            log.exception("practice report failed")
+            return JSONResponse(status_code=500, content={"error": "practice report failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
+
+    @app.post("/api/trading/reset_halt")
+    async def api_trading_reset_halt(request: Request) -> Any:
+        """R4: a founder clears the zero halt (kv ``trading:halted``). Paper only: refused with 422 while
+        ``trading.live_enabled`` is on. The bot stays stopped until it is started again."""
+        live = settings.get("trading.live_enabled", False)
+        live = live if isinstance(live, bool) else str(live).strip().lower() in ("1", "true", "yes")
+        if live:
+            raise HTTPException(422, "reset_halt is paper-only: trading.live_enabled is true (R4/R7); "
+                                     "turn live trading off in config first")
+        bot = bot_or_none(request)
+        db = db_of(request)
+        try:
+            cleared = False
+            if bot is not None and hasattr(bot, "clear_zero_halt"):
+                await bot.clear_zero_halt()
+                cleared = True
+            pb = getattr(request.app.state, "paper_broker", None)
+            if pb is not None and hasattr(pb, "clear_zero_halt"):
+                await pb.clear_zero_halt()
+                cleared = True
+            if not cleared:
+                await db.set_kv("trading:halted", "")
+        except Exception as e:  # noqa: BLE001
+            log.exception("reset_halt failed")
+            return JSONResponse(status_code=500, content={"error": "reset_halt failed", "detail": redact_secrets(f"{type(e).__name__}: {e}")})
+        status = sched_of(request).bot_status()
+        await bus.publish("status", status)
+        return {"ok": True, "halted": (await db.get_kv("trading:halted") or "") == "zero",
+                "running": bool(getattr(bot, "running", False)), "status": dump(status)}
 
     # ------------------------------------------------------------------ config
     @app.get("/api/config")

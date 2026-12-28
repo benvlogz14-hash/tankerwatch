@@ -19,17 +19,16 @@ connectors:
     symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK]
 trading:
   broker: paper            # paper | alpaca | ibkr
-  instrument: CL=F
+  instrument: USO          # cash oil fund the bot trades: USO (WTI) or BNO (Brent). Never a futures contract.
+  tradable: [USO, BNO]     # the only instruments any account may trade (R1/R2: never borrow, long-only cash funds)
   starting_cash: 100000
-  # Risk limits (see docs/TRADING_RISK.md). One CL=F contract is ~$70k notional, so the cap must be
-  # >= 0.70 for a $100k account to hold a single contract at all.
-  max_notional_pct: 0.75          # max |position notional| per instrument, fraction of equity
-  min_trade_strength: 0.15        # signal strength from which the bot trades at least 1 futures contract
-  futures_margin_per_contract: 7000   # equity must cover this before the 1-contract minimum applies
+  # Founders' rules (see docs/TRADING_RISK.md). Values above 1.0 behave as 1.0.
+  max_gross_pct: 1.0              # R3: gross exposure <= 100% of equity; the bot trims back under it on the next tick
+  max_notional_pct: 1.0           # same ceiling per instrument (Ryan: 100% of the account may sit in one fund)
   daily_loss_limit_pct: 0.02      # no new risk after -2% on the day
   max_drawdown_pct: 0.10          # kill switch: -10% from peak equity halts the bot
-  live_enabled: false
-  live_ack: ""             # type exactly: I UNDERSTAND   to allow live orders
+  live_enabled: false      # R7: real money stays OFF. Live orders also need live_ack AND a practice verdict 'eligible'
+  live_ack: ""             # type exactly: I UNDERSTAND   (see GET /api/trading/practice for the verdict)
   autostart_paper: true    # simulation mode + paper broker: start the strategy loop on launch so trades appear on first run (live venues never auto-start)
   paper_accounts:          # named paper books, each opened at starting_cash; 'bot' is the signal bot's
     - bot
