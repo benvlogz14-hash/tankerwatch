@@ -59,7 +59,8 @@ keys:
   anthropic: ""
 trading:
   broker: paper            # paper | alpaca | ibkr
-  instrument: CL=F
+  instrument: USO          # or BNO; futures (CL=F, BZ=F) are never tradable (R1: never borrow)
+  tradable: [USO, BNO]
   starting_cash: 100000
   live_enabled: false
   live_ack: ""
@@ -103,6 +104,11 @@ python app.py --headless --mode simulation       # API at http://127.0.0.1:8765/
 Optional extras (commented out in `requirements.txt`): `ib_insync` for Interactive Brokers,
 `alpaca-py` for Alpaca, `pyinstaller` to build a one-folder Windows distribution with
 `pyinstaller tankerwatch.spec`.
+
+Two listed packages are optional too: `pywebview` (the native window; without it the app falls
+back to your browser, so headless and Linux users without a GTK/WebKit toolkit can comment it
+out) and `sherpa-onnx` (the Terminal's voice input; it also downloads a one-time ~103 MB speech
+model on first use). Everything else works without them.
 
 ## Troubleshooting
 

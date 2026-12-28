@@ -29,41 +29,17 @@ Three facts shape everything in this app:
 2. **No trading strategy is guaranteed.** The backtest is walk-forward with no look-ahead, but
    it is still a backtest on a short history. Expect the live signal to be noisier than the
    equity curve suggests.
-3. **Default is paper trading.** Live orders require two explicit config changes
-   (`trading.live_enabled: true` and `trading.live_ack: "I UNDERSTAND"`). See
-   `docs/TRADING_RISK.md` before you flip either.
+3. **Default is paper trading.** Live orders need three gates: two explicit config changes
+   (`trading.live_enabled: true` and `trading.live_ack: "I UNDERSTAND"`) **and** a practice
+   verdict of `eligible` from `GET /api/trading/practice`. See `docs/TRADING_RISK.md` before
+   you flip either.
 
 ## Screens
 
-Screenshots go in `docs/img/` (not yet captured — see the Windows packaging task in
-`AGENTS.md`). Until then, here is the dashboard as a mock-up:
+![TankerWatch dashboard in simulation mode](docs/img/dashboard.png)
 
-```
-┌─ TankerWatch ─────────────────────────────────────────────────── ▁ ▢ ✕ ┐
-│ File  View  Data  Trading  Help                                          │
-│ [▶ Start] [■ Stop] [⚓ Fleet] [🗺 Map] [~ Signals] [$ Trading] [⚙ Keys]  │
-├──────────────┬───────────────────────────────────────────────────────────┤
-│ ▾ TANKER.WATCH│ TANKER.WATCH / DASHBOARD                                 │
-│  ├ Dashboard │ ┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌───────┐ │
-│  ├ Map       │ │LADEN@SEA ││FLOATING  ││LOADINGS  ││ WTI      ││SIGNAL │ │
-│  ├ Fleet     │ │ 1.42 Gbbl││  61 Mbbl ││ 38 Mb/d  ││ $71.20   ││ -0.31 │ │
-│  ├ Cargo     │ │ ▲ +0.8%  ││ ▼ -2.1%  ││ ▲ +4.0%  ││ ▲ +0.6%  ││ SHORT │ │
-│  ├ Markets   │ └──────────┘└──────────┘└──────────┘└──────────┘└───────┘ │
-│  ├ Compare   │ ┌─ WORLD ──────────────────────────┐┌─ SIGNAL ──────────┐ │
-│  ├ Tracker   │ │  ▪ laden  ▪ ballast  ▪ partial   ││ Supply on water   │ │
-│  ├ Signals   │ │      ▪▪ ▪     ▪▪▪▪    ▪          ││ rose 0.8% w/w and │ │
-│  ├ Trading   │ │  ▪▪▪    ▪▪▪ ▪▪  ▪▪▪▪▪▪  ▪▪       ││ floating storage  │ │
-│  ├ Connectors│ │         ▪▪▪▪▪▪▪▪▪▪    ▪▪▪        ││ built: bearish.   │ │
-│  └ Settings  │ └──────────────────────────────────┘└───────────────────┘ │
-│              │ ┌─ LOG ───────────────────────────────────────────────────┐│
-│              │ │ 23:41:02 aisstream  live  412 msg/min                   ││
-│              │ │ 23:41:10 cargo      VLCC 9xxxxxx 18.9m -> 1.96 Mbbl 0.71││
-│              │ │ 23:41:30 signal     recomputed: -0.31 (short, 0.42)  █  ││
-│              │ └─────────────────────────────────────────────────────────┘│
-├──────────────┴───────────────────────────────────────────────────────────┤
-│ ● aisstream ● flights ● prices ○ weather │ SIM │ 23:41 UTC │ 3 new msgs  │
-└──────────────────────────────────────────────────────────────────────────┘
-```
+The dashboard in simulation mode: fleet KPI tiles, the world map with laden/ballast tankers and
+aircraft, the current signal gauge, and the Paper Desk (practice money only).
 
 Screens (hash-routed): `#dashboard` `#map` `#fleet` `#cargo` `#markets` `#compare` `#tracker`
 `#signals` `#trading` `#connectors` `#settings`.
