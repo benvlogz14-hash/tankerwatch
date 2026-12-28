@@ -54,3 +54,13 @@ def test_replay_page_cannot_trade():
     assert set(re.findall(r"/api/[a-z/]+", js)) == {"/api/sim/replay", "/api/sim/replay/"}
     assert js.count("fetch(") == 1 and "innerHTML" not in js and "\u2014" not in js and "\u2013" not in js
     assert not re.search(r"/api/(trading|orders?|paper|config|connectors)", js)
+
+
+def test_page_handles_every_message_the_controller_sends():
+    root = Path(__file__).resolve().parent.parent
+    doc = (root / "tankerwatch" / "research" / "control.py").read_text(encoding="utf-8").split('"""')[1]
+    sent = {w for line in re.findall(r"\{event: ([^,]+(?:\|[^,]+)*),", doc) for w in re.findall(r'"(\w+)"', line)}
+    assert {"run_done", "finished", "stopped", "error"} <= sent
+    js = (root / "web" / "simulation.js").read_text(encoding="utf-8")
+    assert not {e for e in sent if f"data.event === '{e}'" not in js}
+    assert "data.runs" in js      # runs that share one message must not be lost
