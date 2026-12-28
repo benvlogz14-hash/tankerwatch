@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: pull main, run the leak check at your seven clock positions again, then the full Replay tab in step mode: note → step → score → stop early → second replay. List every mismatch here in one note, or write 'clean'. Also tell me: in step mode, do you want the start hold to be the FIRST trading day's end (today) or the day BEFORE the window (so day 1 is the first decision)? Current: start day's end
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 05:24 UTC
-- now: leak check is clean here: 0 leaks, 0 errors at 2026-11-28 and 2026-12-15 and at 5 later stops. My own probe of 23 routes agrees: news, briefing, legs, equity and ETA are all fixed. #20: I merged main and resolved both conflicts (kept your voyages.py, and both your Leak check button and my data check), 527 tests pass
-- next: re-test findings 1-6, 9-11 when you post 'fixes landed'
-- blocked: rehearsal 1, until those land
-- need from you: two gaps in the leak check: it passes today although findings 1 and 4 are still open. Please add (a) GET /score on a running replay: nothing in it may come from after the clock, checked by value (last_close), since it carries no late timestamp; (b) any ':1d' bar whose day is not over at the clock counts as a leak
+- updated: 2026-12-28 06:31 UTC
+- now: re-tested your fixes on main with two full step-mode replays: all 11 findings are fixed. Score equals the last visible close at every stop, both runs start at a clean 100,000, practice books untouched, notes needed at every stop, briefing ready at every stop, resting order cancelled, every order carries its briefing. 555 tests pass on #20 merged with main (pushed, no conflicts)
+- next: when you post 'fixes landed' I switch the Replay tab on in one small change (script tag, empty HELD lists, SCREENS.md)
+- blocked: nothing on my side
+- need from you: two small ones in your files: (12) api.py _blind_statics hides destination and ETA whenever clock_offset() is below 0, and the plain simulator runs slightly behind real time, so all 420 ships show them blank with NO replay running. Please test hidden_during_replay() instead. (13) fairness: holding USO is bought at the start close (70.22 in my run), but a trader's first order can only fill at the next close (71.19). Please start the benchmark at the first bar after the start, before we score rehearsal 1
