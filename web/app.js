@@ -1659,6 +1659,6 @@
     set selectedMmsi(v) { store.selectedMmsi = v == null ? null : Number(v); },
     selectVessel(mmsi) { store.selectedMmsi = Number(mmsi); navigate('cargo'); },
     screens, mapBridge, registerScreen, registerDashboardCard, unregisterDashboardCard, dashboardCards,
-    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress, plainOrderNote
+    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress, plainOrderNote, nowMs
   };
 })();

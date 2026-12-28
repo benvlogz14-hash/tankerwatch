@@ -313,7 +313,7 @@
     s.noSim = missing('Fleet speed control is not in this version of the app yet, so these buttons are off. The map still shows the fleet at its normal pace.');
     s.speed = h('input', {type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, 'aria-label': 'Fleet speed', oninput: () => {
       s.held = performance.now(); showSpeed(s, SPEEDS[s.speed.value]); clearTimeout(s.wait);
-      s.wait = setTimeout(() => send('sim', '/api/sim/speed', {factor: SPEEDS[s.speed.value]}, `Fleet speed set to x${SPEEDS[s.speed.value]}.`), 200); }});
+      s.wait = setTimeout(() => send('sim', '/api/sim/speed', {factor: SPEEDS[s.speed.value]}, `Fleet speed set to ${speedLabel(SPEEDS[s.speed.value])}.`), 200); }});
     s.speedText = h('b'); s.paceText = h('div', {class: 'muted'});
     s.simPause = button('Pause', () => send('sim', '/api/sim/pause', {paused: !s.sim.paused}, s.sim.paused ? 'Fleet resume asked for.' : 'Fleet pause asked for.'));
     s.fleetSet = h('fieldset', {class: 'rows', style: 'border:0;padding:0;margin:0;min-width:0'}, h('div', {}, 'Speed ', s.speedText), s.speed, s.paceText, h('div', {class: 'bar'}, s.simPause));
@@ -383,7 +383,9 @@
     const body = {grid: want.grid, runs: want.runs, days: want.days, scenarios: [...want.scenarios], jobs: want.jobs};
     return send('research', '/api/research/sweep', body, `Sweep asked for: ${body.runs} runs of ${body.days} days.`);
   }
-  function showSpeed(s, f) { s.speedText.textContent = `x${f}`; s.speed.setAttribute('aria-valuetext', `times ${f}`); }
+  /* The factor is fleet-MINUTES per real second (api_sim.py), so x60 means one fleet hour every second: say so. */
+  const speedLabel = f => `${f} fleet-min per second (1 s = ${f >= 60 && f % 60 === 0 ? `${f / 60} h` : f === 1 ? '1 min' : `${f} min`})`;
+  function showSpeed(s, f) { s.speedText.textContent = speedLabel(f); s.speed.setAttribute('aria-valuetext', speedLabel(f)); }
   function vessels(s) {
     const all = [...window.TW.store.vessels.values()].filter(v => num(v.lat) != null);
     for (const v of all) if (!trails.has(v.mmsi)) addPoint(v, v.state);

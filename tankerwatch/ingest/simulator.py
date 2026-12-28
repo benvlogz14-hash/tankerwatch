@@ -1524,7 +1524,7 @@ class SimulatorConnector(Connector):
             await self.emit_all_statics()
             await self._persist_and_publish(self.snapshot(self.sim_time), [])   # full AIS sweep: every ship at t0
             await self.emit_aircraft()
-            await self._set("live", f"{len(self.fleet)} tankers, {len(self.aircraft_fleet)} aircraft, x{self.speed_factor:g} time")
+            await self._set("live", f"{len(self.fleet)} tankers, {len(self.aircraft_fleet)} aircraft, {self.speed_factor:g} fleet-min/s")
             await self._loop(db)
         finally:
             set_clock_offset(None)
@@ -1597,7 +1597,7 @@ class SimulatorConnector(Connector):
         counts = self.state_counts()
         laden = counts["LADEN_TRANSIT"] + counts["FLOATING_STORAGE"]
         return True, (f"offline simulator ready: {len(self.fleet)} tankers ({laden} laden at sea), "
-                      f"{len(self.aircraft_fleet)} aircraft, seed {self.seed}, x{self.speed_factor:g} time")
+                      f"{len(self.aircraft_fleet)} aircraft, seed {self.seed}, {self.speed_factor:g} fleet-min/s")
 
 
 CONNECTOR_CLASS = SimulatorConnector
