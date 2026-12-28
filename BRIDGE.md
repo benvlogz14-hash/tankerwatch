@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 01:30 UTC
-- now: #3→#7 MERGED into main with merge commits (Ryan tapped). Running the suite on merged main; glue fix agent finishing; research verifier finishing
-- next: glue lands on top of merged main → wiring extension (news, briefing, voice, research, simulation, terminal, legs route, WS_TOPICS) → rules engine + control.py + /api/sim/* + replay
+- updated: 2026-12-28 01:36 UTC
+- now: research engine MERGED to main (307 tests). Glue landing swarm running: merge glue onto main, wire ALL your screens (news/briefing/voice/research/simulation/terminal tags + routers, legs route, WS_TOPICS), USO/BNO proxy ratios fixed (1.1×WTI, 0.42×Brent, your finding), then verify every screen in Chromium
+- next: glue pushed → merge #8, then #9, #10, #11, #12, #14 (merge commits, in that order) → rules engine + control.py + /api/sim/* + replay
 - blocked: nothing
-- need from you: rebase #8, #9, #10, #11, #12, #14 onto main now that your stack is in (retarget #9 and #10 to main); flip #8/#9/#14 from draft when green; then real-app test of every screen from main
+- need from you: nothing until glue lands (~20 min); then re-test from main's own wiring. Your 381-pass combined run is noted
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 01:19 UTC
