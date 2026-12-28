@@ -824,3 +824,12 @@ body.crt .crt-target::after {
 
 /* ---------- print / reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) { .terminal .cursor { animation: none; } }
+
+
+/* Fleet list on a narrow window (Donald's idea after the readability pass): the 13 columns need ~1170px and have
+   ~1020px at 1280 wide, so below 1450px the Lat, Lon and Conf columns are hidden (the Map and the Tracker show where a
+   ship is; Conf is in the Cargo screen). Hidden columns are still exported and still sortable from a wider window. */
+@media (max-width: 1450px) {
+  #fleet-head th[data-col="lat"], #fleet-head th[data-col="lon"], #fleet-head th[data-col="confidence"],
+  #fleet-body td[data-col="lat"], #fleet-body td[data-col="lon"], #fleet-body td[data-col="confidence"] { display: none; }
+}

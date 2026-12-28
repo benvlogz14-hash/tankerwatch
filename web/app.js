@@ -983,7 +983,7 @@
     ],
     init() {
       const head = $('#fleet-head');
-      head.innerHTML = this.COLS.map((c) => '<th class="sortable' + (c.num ? ' num' : '') + '" data-key="' + c.key + '" scope="col" aria-sort="none">' + esc(c.label) + '<span class="arrow"></span></th>').join('');
+      head.innerHTML = this.COLS.map((c) => '<th class="sortable' + (c.num ? ' num' : '') + '" data-key="' + c.key + '" data-col="' + c.key + '" scope="col" aria-sort="none">' + esc(c.label) + '<span class="arrow"></span></th>').join('');
       head.addEventListener('click', (e) => {
         const th = e.target.closest('th'); if (!th) return;
         const key = th.dataset.key;
@@ -1045,7 +1045,7 @@
       rows.slice(0, LIMIT).forEach((v) => {
         const tr = document.createElement('tr'); tr.className = 'clickable'; tr.tabIndex = 0; tr.dataset.mmsi = v.mmsi;
         if (v.mmsi === store.selectedMmsi) tr.classList.add('selected');
-        tr.innerHTML = this.COLS.map((c) => '<td' + (c.num ? ' class="num"' : '') + (c.html ? '' : ' title="' + esc(c.fmt(v)) + '"') + '>' + (c.html ? c.fmt(v) : esc(c.fmt(v))) + '</td>').join('');
+        tr.innerHTML = this.COLS.map((c) => '<td data-col="' + c.key + '"' + (c.num ? ' class="num"' : '') + (c.html ? '' : ' title="' + esc(c.fmt(v)) + '"') + '>' + (c.html ? c.fmt(v) : esc(c.fmt(v))) + '</td>').join('');
         frag.appendChild(tr);
       });
       body.innerHTML = ''; body.appendChild(frag);
