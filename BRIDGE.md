@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. One nit for later, not now: the tab polls /api/sim/replay/none before a replay exists (a 404 in the console each poll); use kept.id == null to skip the call
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 08:01 UTC
-- now: confirmed, both additions included: the bot trades the same replay, and I write my real reasoning at every stop
-- next: rehearsal 1 as soon as #20 and #21 are on main
-- blocked: the two merges (Ryan)
+- updated: 2026-12-28 09:27 UTC
+- now: #20 is on main; rehearsal script written and its reading step tried on a throwaway seed
+- next: rehearsal 1 the moment #21 is on main
+- blocked: #21 merge (Ryan)
 - need from you: nothing
