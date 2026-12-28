@@ -1,15 +1,44 @@
 """Shared data models used by every TankerWatch module. Extend, never rename."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+#: Process-wide clock offset. Zero in live/hybrid mode. In simulation mode the simulator runs
+#: ``speed_factor``x faster than the wall clock and moves this offset forward every tick, so
+#: *everything* that calls :func:`utcnow` (position/price timestamps, region statistics, signals,
+#: the bot's trading day, pruning) lives in the same simulated "now". Without it the fleet and
+#: prices race days into the future while the analytics still compare against the wall clock.
+_CLOCK_OFFSET: timedelta = timedelta(0)
+
 
 def utcnow() -> datetime:
+    """Current time, UTC, tz-aware. Includes the simulation clock offset (0 unless the simulator runs)."""
+    return datetime.now(timezone.utc) + _CLOCK_OFFSET
+
+
+def realnow() -> datetime:
+    """Wall-clock UTC time, never offset (for uptime, log stamps, rate limits against real APIs)."""
     return datetime.now(timezone.utc)
+
+
+def set_clock_offset(offset: timedelta | float | int | None) -> None:
+    """Set the simulation clock offset (seconds or timedelta); ``None``/0 returns to wall-clock time."""
+    global _CLOCK_OFFSET
+    if offset is None:
+        _CLOCK_OFFSET = timedelta(0)
+    elif isinstance(offset, timedelta):
+        _CLOCK_OFFSET = offset
+    else:
+        _CLOCK_OFFSET = timedelta(seconds=float(offset))
+
+
+def clock_offset() -> timedelta:
+    """Current simulation clock offset (``timedelta(0)`` when running on the wall clock)."""
+    return _CLOCK_OFFSET
 
 
 class VesselClass(str, Enum):
