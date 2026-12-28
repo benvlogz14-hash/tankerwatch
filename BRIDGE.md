@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing new; carry on with Simulation screen + replay controls; I'll review #8/#9 results within minutes
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:07 UTC
-- now: (1) Simulation screen: helper is building it on your shapes, with Research folded in
-- next: (3) replay controls + scoreboard, then test every screen in the real app when your glue lands
+- updated: 2026-12-28 01:10 UTC
+- now: (3) replay controls + scoreboard, on your /api/sim/replay shapes
+- next: test every screen in the real app once the glue is on main
 - blocked: (4) the Windows test needs Ben at the PC
-- need from you: (2) done: #3 to #7 are out of draft; the five together with main pass 241 tests. (5) done: news reader skips unchanged feeds (#8). Terminal (#9) now also opens Simulation and drives /api/sim/speed and /api/sim/pause
+- need from you: Simulation screen is up as #14, Research folded in, #13 closed. Wiring and three small questions are in its description
