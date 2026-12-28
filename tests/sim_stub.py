@@ -97,7 +97,9 @@ def fake_run(i: int, body: Sweep) -> dict[str, Any]:
 
 async def _sweep(body: Sweep) -> None:
     from tankerwatch.bus import bus
-    best = None
+    best, day0 = None, 1_700_000_000_000
+    await bus.publish("research", {"event": "sweep_started", "sweep_id": "s1", "total": body.runs, "benchmark": [[day0 + d * 86_400_000, 1e5 + 100 * d] for d in range(body.days)]})
+    await asyncio.sleep(1)
     try:
         for i in range(body.runs):
             J["current"] = [{"run_id": f"r{j:05d}", "scenario": body.scenarios[j % len(body.scenarios)], "params": {"lookback_days": 30 + j % 5 * 15, "entry": 0.25}}
