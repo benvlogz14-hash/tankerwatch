@@ -218,7 +218,10 @@ def enrich(static: VesselStatic) -> VesselStatic:
        DWT is not, DWT is estimated from the hull envelope and clamped to the class band so
        an unusually short VLCC does not become a Suezmax by accident.
     3. If the class is still UNKNOWN nothing is invented; the copy is returned as-is.
-    The returned object's `updated_at` is refreshed only when something changed.
+    The returned object's `updated_at` is refreshed only when something changed, and every field that
+    was filled from the table (or estimated) is recorded in ``specs_filled`` so downstream consumers
+    (``analytics.cargo.resolve_dims``) can discount guessed dimensions instead of trusting them as
+    measured. Fields already listed in the input's ``specs_filled`` stay listed.
     """
     data = static.model_dump()
     length = _pos(data.get("length_m"))
@@ -226,19 +229,29 @@ def enrich(static: VesselStatic) -> VesselStatic:
     draught = _pos(data.get("design_draught_m"))
     dwt = _pos(data.get("dwt_t"))
     cls = static.vessel_class if isinstance(static.vessel_class, VesselClass) else VesselClass(static.vessel_class)
+    filled: list[str] = [str(x) for x in (data.get("specs_filled") or [])]
+
+    def _mark(field: str) -> None:
+        if field not in filled:
+            filled.append(field)
 
     if cls == VesselClass.UNKNOWN:
         cls = infer_class(length, beam, dwt)
+        if cls != VesselClass.UNKNOWN:
+            _mark("vessel_class")
 
     changed = cls != static.vessel_class
     row = CLASS_TABLE.get(cls)
     if row is not None:
         if length is None:
             length, changed = row["length_m"], True
+            _mark("length_m")
         if beam is None:
             beam, changed = row["beam_m"], True
+            _mark("beam_m")
         if draught is None:
             draught, changed = row["design_draught_m"], True
+            _mark("design_draught_m")
         if dwt is None:
             observed_dims = all(_pos(data.get(k)) for k in ("length_m", "beam_m", "design_draught_m"))
             if observed_dims:
@@ -247,8 +260,10 @@ def enrich(static: VesselStatic) -> VesselStatic:
             else:
                 dwt = row["dwt_t"]
             changed = True
+            _mark("dwt_t")
 
-    data.update(length_m=length, beam_m=beam, design_draught_m=draught, dwt_t=dwt, vessel_class=cls)
+    data.update(length_m=length, beam_m=beam, design_draught_m=draught, dwt_t=dwt, vessel_class=cls,
+                specs_filled=filled)
     if changed:
         data["updated_at"] = utcnow()
     return VesselStatic(**data)

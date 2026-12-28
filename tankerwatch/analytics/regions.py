@@ -46,9 +46,17 @@ REGIONS: dict[str, Polygon] = {
     # (an IMPORT region), which is what the signal logic expects.
     "Arabian Sea": [(26.4, 59.0), (26.4, 68.0), (8.0, 68.0), (5.0, 60.0), (5.0, 50.0), (12.0, 50.0),
                     (15.0, 52.0), (22.4, 59.0)],
-    "West Africa": [(16.2, -20.0), (16.2, -14.0), (5.5, -1.0), (7.0, 9.8), (-10.2, 14.4), (-10.2, -20.0)],
-    "US Gulf": [(31.2, -98.2), (31.2, -80.8), (24.2, -80.8), (18.6, -86.8), (18.6, -98.2)],
-    "Caribbean": [(24.2, -88.4), (24.2, -58.0), (7.4, -58.0), (7.4, -84.4), (18.6, -88.4)],
+    # Northern edge follows the Bight of Benin coast (vertex at 7.2N 3.5E) so the Lagos and Lome
+    # offshore lightering / STS zones count as West Africa.
+    "West Africa": [(16.2, -20.0), (16.2, -14.0), (5.5, -1.0), (7.2, 3.5), (7.0, 9.8), (-10.2, 14.4),
+                    (-10.2, -20.0)],
+    # Reaches south to 17.8N so the Bay of Campeche export terminals (Dos Bocas, Cayo Arcas,
+    # Coatzacoalcos/Pajaritos) are US Gulf, not open Atlantic.
+    "US Gulf": [(31.2, -98.2), (31.2, -80.8), (24.2, -80.8), (18.6, -86.8), (17.8, -90.0), (17.8, -98.2)],
+    # South-west corner follows the Central American isthmus (like North Atlantic) so the Pacific side of
+    # the Panama Canal (Balboa anchorage) is Pacific, not Caribbean.
+    "Caribbean": [(24.2, -88.4), (24.2, -58.0), (7.4, -58.0), (7.4, -77.0), (8.4, -77.0), (9.2, -80.4),
+                  (16.0, -88.6), (18.6, -88.4)],
     "Indian Ocean": [(26.4, 40.0), (26.4, 100.0), (-40.0, 100.0), (-40.0, 40.0)],
     # West edge hugs the Central American isthmus so the eastern Pacific stays Pacific.
     "North Atlantic": [(70.0, -100.0), (70.0, 20.0), (0.0, 20.0), (0.0, -77.0), (8.4, -77.0),
@@ -89,6 +97,7 @@ PORT_POLYGONS: dict[str, PortBox] = {
     "Houston": _box(29.55, -94.95, 0.40, 0.50),
     "Corpus Christi": _box(27.80, -97.30, 0.35, 0.45),
     "LOOP": _box(28.88, -90.03, 0.35, 0.40),
+    "Dos Bocas": _box(18.45, -93.20, 0.35, 0.45),          # Pemex Maya crude export terminal, Bay of Campeche
     # --- Russia / Black Sea / Baltic ---
     "Primorsk": _box(60.35, 28.70),
     "Novorossiysk": _box(44.70, 37.80),
@@ -115,7 +124,7 @@ PortRole = str  # "export" | "import" | "both"
 PORT_ROLES: dict[str, PortRole] = {
     "Ras Tanura": "export", "Fujairah": "both", "Kharg": "export", "Basra": "export", "Yanbu": "export",
     "Bonny": "export", "Escravos": "export",
-    "Houston": "both", "Corpus Christi": "export", "LOOP": "both",
+    "Houston": "both", "Corpus Christi": "export", "LOOP": "both", "Dos Bocas": "export",
     "Primorsk": "export", "Novorossiysk": "export", "Hound Point": "export", "Sture": "export",
     "Jose": "export",
     "Singapore": "both", "Ningbo": "import", "Qingdao": "import", "Yeosu": "import", "Chiba": "import",

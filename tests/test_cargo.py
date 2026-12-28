@@ -126,8 +126,10 @@ class TestEstimate:
         stale = cargo.estimate(vlcc(), pos(1, 0, 0, sog=13.8, draught=21.5), draught_age_hours=200.0)
         assert fresh.method == "fused" and stale.method == "fused"
         assert fresh.confidence > stale.confidence
-        assert stale.confidence <= 0.45                       # 0.4 floor at/after stale hours, minus disagreement
-        assert stale.laden_fraction < fresh.laden_fraction    # fast speed pulls a stale draught down
+        assert stale.confidence <= cargo.STALE_AGE_FLOOR + 0.05   # 0.6 floor at/after stale hours, minus disagreement
+        assert stale.confidence >= 0.45                           # ...but a stale draught is still decent evidence
+        assert stale.laden_fraction <= fresh.laden_fraction       # fast speed may nudge a stale draught, never flip it
+        assert stale.state == "laden" and stale.laden_fraction > 0.9
 
     def test_class_defaults_when_dims_missing(self):
         unknown = VesselStatic(mmsi=9)                        # nothing known
@@ -165,6 +167,8 @@ class TestEngine:
                 # state flip stores immediately even within the interval
                 e4 = await engine.on_position("position", pos(1, 26, 52, sog=0, draught=9.0, ts=t0 + timedelta(minutes=13)))
                 assert e4.state == "ballast" and engine.stored == 3
+                assert engine.pending == 3                                     # batched, not yet written
+                assert await engine.flush() == 3 and engine.pending == 0
                 hist = await tmpdb.cargo_history(1)
                 assert len(hist) == 3
             finally:
@@ -177,6 +181,7 @@ class TestEngine:
             engine = cargo.CargoEngine(db=tmpdb)
             e = await engine.on_position("position", pos(5, 26, 52, sog=0, draught=21.5))
             assert e is not None and e.cargo_tonnes > 250_000
+            await engine.flush()
             s = await cargo.summary(tmpdb)
             assert s["laden_vessels"] == 1 and s["total_laden_bbl"] > 1.9e6
             assert "VLCC" in s["by_class"]

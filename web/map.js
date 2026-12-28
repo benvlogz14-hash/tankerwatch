@@ -18,6 +18,7 @@
 (function (global) {
   'use strict';
 
+  var MAX_CACHED_TRACKS = 6;      // tracks kept for vessels that are neither selected nor pinned (`show`)
   var COLORS = {
     laden: '#C00000', ballast: '#008080', partial: '#FFB000', unknown: '#808080', aircraft: '#800080',
     land: '#C0C0C0', sea: '#008080', ink: '#000000', navy: '#000080', white: '#FFFFFF', grey: '#C0C0C0',
@@ -387,10 +388,21 @@
       return true;
     },
 
+    /** Drop cached tracks nobody is looking at (not `show`n, not selected), oldest first, keeping at most `keep`. */
+    _pruneTracks: function (keep) {
+      var self = this, keys = Object.keys(this._tracks).filter(function (k) {
+        var t = self._tracks[k]; return t && !t.show && String(k) !== String(self._selected);
+      });
+      while (keys.length > keep) { this.clearTrack(keys.shift()); }
+    },
+
     /** Select a vessel (highlight + popup) without moving the map; pass null to clear. */
     select: function (mmsi) {
       if (this._selected != null && this._selected != mmsi) this._hideTrack(this._selected);
       this._selected = mmsi == null ? null : mmsi;
+      // Each selection fetched a track; only the handful most recently looked at stays in memory
+      // (a long session clicking through the fleet used to accumulate every track ever loaded).
+      this._pruneTracks(MAX_CACHED_TRACKS);
       if (mmsi == null) { if (this.map) this.map.closePopup(); this.redraw(); return; }
       var i = this._byMmsi[mmsi];
       if (i == null) return;

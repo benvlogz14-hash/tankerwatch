@@ -35,6 +35,7 @@ State: ``laden`` if fraction ≥ 0.75, ``ballast`` if ≤ 0.35, ``partial`` betw
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from datetime import datetime, timedelta
@@ -50,17 +51,19 @@ log = logging.getLogger("tankerwatch.cargo")
 # Vessel class defaults (mirror of SPEC.md).  ingest/vessel_specs.py is the authoritative
 # table when it exists; it is built in parallel, so we fall back to this copy.
 # --------------------------------------------------------------------------------------
+# ``ballast_draught_ratio`` = T_ballast / T_design: crude carriers ~0.42, product tankers sit a touch deeper
+# (0.44–0.46).  vessel_specs.CLASS_TABLE overrides these when it loads.
 _LOCAL_CLASS_TABLE: dict[VesselClass, dict[str, float]] = {
-    VesselClass.VLCC:    {"length_m": 330.0, "beam_m": 60.0, "design_draught_m": 22.0, "dwt_t": 300_000.0, "cb": 0.84},
-    VesselClass.SUEZMAX: {"length_m": 274.0, "beam_m": 48.0, "design_draught_m": 17.0, "dwt_t": 157_000.0, "cb": 0.83},
-    VesselClass.AFRAMAX: {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82},
-    VesselClass.LR2:     {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82},
-    VesselClass.PANAMAX: {"length_m": 228.0, "beam_m": 32.0, "design_draught_m": 13.0, "dwt_t": 75_000.0, "cb": 0.82},
-    VesselClass.LR1:     {"length_m": 228.0, "beam_m": 32.0, "design_draught_m": 13.0, "dwt_t": 75_000.0, "cb": 0.82},
-    VesselClass.MR:      {"length_m": 183.0, "beam_m": 32.0, "design_draught_m": 12.0, "dwt_t": 50_000.0, "cb": 0.81},
-    VesselClass.HANDY:   {"length_m": 150.0, "beam_m": 27.0, "design_draught_m": 10.0, "dwt_t": 35_000.0, "cb": 0.80},
+    VesselClass.VLCC:    {"length_m": 330.0, "beam_m": 60.0, "design_draught_m": 22.0, "dwt_t": 300_000.0, "cb": 0.84, "ballast_draught_ratio": 0.42},
+    VesselClass.SUEZMAX: {"length_m": 274.0, "beam_m": 48.0, "design_draught_m": 17.0, "dwt_t": 157_000.0, "cb": 0.83, "ballast_draught_ratio": 0.42},
+    VesselClass.AFRAMAX: {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82, "ballast_draught_ratio": 0.42},
+    VesselClass.LR2:     {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82, "ballast_draught_ratio": 0.45},
+    VesselClass.PANAMAX: {"length_m": 228.0, "beam_m": 32.0, "design_draught_m": 13.0, "dwt_t": 75_000.0, "cb": 0.82, "ballast_draught_ratio": 0.44},
+    VesselClass.LR1:     {"length_m": 228.0, "beam_m": 32.0, "design_draught_m": 13.0, "dwt_t": 75_000.0, "cb": 0.82, "ballast_draught_ratio": 0.45},
+    VesselClass.MR:      {"length_m": 183.0, "beam_m": 32.0, "design_draught_m": 12.0, "dwt_t": 50_000.0, "cb": 0.81, "ballast_draught_ratio": 0.46},
+    VesselClass.HANDY:   {"length_m": 150.0, "beam_m": 27.0, "design_draught_m": 10.0, "dwt_t": 35_000.0, "cb": 0.80, "ballast_draught_ratio": 0.46},
     # A fleet-weighted "typical crude tanker" used when we know nothing: Aframax-ish.
-    VesselClass.UNKNOWN: {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82},
+    VesselClass.UNKNOWN: {"length_m": 245.0, "beam_m": 42.0, "design_draught_m": 14.5, "dwt_t": 110_000.0, "cb": 0.82, "ballast_draught_ratio": 0.42},
 }
 
 try:  # prefer the shared table when the specs module exists
@@ -92,6 +95,11 @@ SPEED_MAX_CONFIDENCE = 0.35
 LADEN_THRESHOLD = 0.75
 BALLAST_THRESHOLD = 0.35
 UNKNOWN_CONFIDENCE = 0.2
+#: Confidence multiplier of a draught at/after ``stale_draught_hours``.  A stale-but-plausible AIS draught
+#: is still far better evidence than a speed cue, so the floor is generous.
+STALE_AGE_FLOOR = 0.6
+#: Draught-derived fractions outside [BALLAST_THRESHOLD, LADEN_THRESHOLD] are physically unambiguous; the
+#: speed prior may only move the fraction inside that band (see :func:`draught_ambiguity`).
 
 
 # --------------------------------------------------------------------------------------
@@ -110,6 +118,8 @@ def cargo_params() -> dict[str, float]:
     return {
         "bbl_per_tonne": _cfg("bbl_per_tonne", BBL_PER_TONNE_DEFAULT),
         "seawater_density": _cfg("seawater_density", SEAWATER_DENSITY_DEFAULT),
+        # Fallback T_ballast/T_design for classes without a table entry; known classes use
+        # CLASS_TABLE[cls]["ballast_draught_ratio"] (see :func:`ballast_ratio_for`).
         "ballast_draught_ratio": _cfg("ballast_draught_ratio", 0.42),
         "cargo_share_of_dwt": _cfg("cargo_share_of_dwt", 0.97),
         "stale_draught_hours": _cfg("stale_draught_hours", 72.0),
@@ -153,33 +163,69 @@ def infer_class(length_m: float | None, beam_m: float | None, dwt_t: float | Non
 def resolve_dims(static: VesselStatic | None) -> dict[str, Any]:
     """Fill in missing dimensions from the class table.
 
-    Returns a dict with ``length_m, beam_m, design_draught_m, dwt_t, cb, vessel_class`` and
-    ``dims_quality`` in {1.0 (measured), 0.85 (class inferred from L×B), 0.7 (class only),
-    0.5 (nothing known)} used to scale confidence.
+    Returns a dict with ``length_m, beam_m, design_draught_m, dwt_t, cb, ballast_draught_ratio,
+    vessel_class`` and ``dims_quality`` in {1.0 (measured), 0.85 (class inferred from L×B), 0.7
+    (class only), 0.5 (nothing known)} used to scale confidence.
+
+    Provenance matters: live connectors pass every static through ``vessel_specs.enrich()``, which
+    fills ``design_draught_m``/``dwt_t`` from the class table.  Such values are *guesses*, so a field
+    listed in ``static.specs_filled`` — or equal to the class-table default when no provenance was
+    stored — never earns the "measured" quality.
     """
     if static is None:
         static = VesselStatic(mmsi=0)
     vc = static.vessel_class if isinstance(static.vessel_class, VesselClass) else VesselClass(str(static.vessel_class))
+    filled = set(getattr(static, "specs_filled", None) or [])
     quality = 0.7
     if vc == VesselClass.UNKNOWN:
         vc = infer_class(static.length_m, static.beam_m, static.dwt_t)
         quality = 0.85 if vc != VesselClass.UNKNOWN else 0.5
+    elif "vessel_class" in filled:
+        # class itself was inferred from L×B by enrich(): same footing as inferring it here
+        quality = 0.85 if (static.length_m and static.beam_m) else 0.7
     row = CLASS_TABLE.get(vc, CLASS_TABLE[VesselClass.UNKNOWN])
+    # Legacy rows (stored before provenance was recorded) that carry *exactly* the class-table values in
+    # every populated dimension are table fills in disguise; a real ship matching one number is not.
+    looks_table_filled = (not filled and vc != VesselClass.UNKNOWN and all(
+        abs(float(v) - float(row[f])) < 1e-6
+        for f, v in (("length_m", static.length_m), ("beam_m", static.beam_m),
+                     ("design_draught_m", static.design_draught_m), ("dwt_t", static.dwt_t)) if v))
+
+    def _measured(field: str, value: float | None) -> bool:
+        """A value counts as measured only if present and not (known or apparently) table-filled."""
+        if not value or field in filled or looks_table_filled:
+            return False
+        return True
+
+    td_meas = _measured("design_draught_m", static.design_draught_m)
+    dwt_meas = _measured("dwt_t", static.dwt_t)
     td = static.design_draught_m or row["design_draught_m"]
     dwt = static.dwt_t or row["dwt_t"]
-    if static.design_draught_m and static.dwt_t:
+    if td_meas and dwt_meas:
         quality = 1.0
-    elif static.design_draught_m or static.dwt_t:
+    elif td_meas or dwt_meas:
         quality = max(quality, 0.85)
+    elif vc != VesselClass.UNKNOWN and static.length_m and static.beam_m and not looks_table_filled \
+            and "length_m" not in filled and "beam_m" not in filled:
+        quality = max(quality, 0.85)   # real hull dimensions, class-table draught/DWT
     return {
         "length_m": static.length_m or row["length_m"],
         "beam_m": static.beam_m or row["beam_m"],
         "design_draught_m": float(td),
         "dwt_t": float(dwt),
         "cb": float(row.get("cb", 0.82)),
+        "ballast_draught_ratio": ballast_ratio_for(vc),
         "vessel_class": vc,
         "dims_quality": quality,
     }
+
+
+def ballast_ratio_for(vc: VesselClass) -> float:
+    """T_ballast / T_design for a class: the class table's value, else the configured fallback (0.42)."""
+    row = CLASS_TABLE.get(vc)
+    if vc != VesselClass.UNKNOWN and row and row.get("ballast_draught_ratio"):
+        return float(row["ballast_draught_ratio"])
+    return float(cargo_params()["ballast_draught_ratio"])
 
 
 def displacement_t(length_m: float, beam_m: float, draught_m: float, cb: float = 0.82,
@@ -204,12 +250,12 @@ def laden_fraction_from_draught(draught_m: float, design_draught_m: float, balla
 
 def draught_confidence(draught_age_hours: float | None, dims_quality: float, draught_m: float,
                        design_draught_m: float) -> float:
-    """1.0 for a fresh draught with measured dims → 0.4·quality at ``stale_draught_hours``."""
+    """1.0 for a fresh draught with measured dims → ``STALE_AGE_FLOOR``·quality at ``stale_draught_hours``."""
     stale = max(cargo_params()["stale_draught_hours"], 1.0)
     if draught_age_hours is None:
         age_factor = 0.85           # unknown age: assume reasonably fresh but not certain
     else:
-        age_factor = max(0.4, 1.0 - 0.6 * (max(draught_age_hours, 0.0) / stale))
+        age_factor = max(STALE_AGE_FLOOR, 1.0 - (1.0 - STALE_AGE_FLOOR) * (max(draught_age_hours, 0.0) / stale))
     conf = age_factor * dims_quality
     # Implausible draughts (typo, wrong units, wrong class) halve the confidence.
     if draught_m > 1.15 * design_draught_m or draught_m < 0.25 * design_draught_m:
@@ -229,6 +275,13 @@ def laden_probability_from_speed(sog_kn: float | None) -> float:
 def speed_confidence(p_laden: float) -> float:
     """Confidence of the speed-only prior, ≤ 0.35, zero when P = 0.5."""
     return clamp(SPEED_MAX_CONFIDENCE * abs(2.0 * p_laden - 1.0), 0.0, SPEED_MAX_CONFIDENCE)
+
+
+def draught_ambiguity(laden_fraction: float) -> float:
+    """How much room the speed prior has to move a draught-derived fraction: 0 at a clear ballast or
+    design draught (fraction 0 or 1), 1 at the midpoint; ``4·f·(1−f)`` in between."""
+    f = clamp(laden_fraction)
+    return 4.0 * f * (1.0 - f)
 
 
 def classify_state(laden_fraction: float, confidence: float) -> CargoState:
@@ -262,12 +315,16 @@ def estimate(static: VesselStatic, pos: Position, draught_age_hours: float | Non
     speed_informative = sog is not None and sog >= SPEED_INFORMATIVE_KN
 
     if draught is not None:
-        f_d = laden_fraction_from_draught(draught, td, params["ballast_draught_ratio"])
+        f_d = laden_fraction_from_draught(draught, td, dims["ballast_draught_ratio"])
         conf_d = draught_confidence(draught_age_hours, dims["dims_quality"], draught, td)
         if speed_informative and conf_speed > 0:
-            # Bayesian-flavoured blend: the speed prior only matters when the draught is doubtful.
+            # Bayesian-flavoured blend.  The speed prior gets weight only when the draught is doubtful
+            # (stale / guessed dims) AND physically ambiguous: a hull sitting at its design draught or at
+            # its ballast draught is laden/ballast whatever the speed says, so the speed term is scaled by
+            # 4·f·(1−f), which is zero at either end.  Outside the ambiguous band the speed cue can still
+            # raise or lower *confidence* (agreement term) but never the fraction.
             w_d = conf_d
-            w_s = conf_speed * ((1.0 - conf_d) + 0.05)
+            w_s = conf_speed * ((1.0 - conf_d) + 0.05) * draught_ambiguity(f_d)
             fraction = (w_d * f_d + w_s * p_speed) / (w_d + w_s)
             agreement = 1.0 - abs(f_d - p_speed)          # 1 = perfect agreement
             confidence = clamp(conf_d + (agreement - 0.5) * conf_speed, 0.05, 1.0)
@@ -301,20 +358,36 @@ class CargoEngine:
       across reports, so age = now − last change, not now − last report.
     * Rate-limits storage/publication to one estimate per vessel per
       ``min_interval`` (10 min) unless the cargo state flips.
+    * On the first report of a vessel after a (re)start the draught memory is seeded from the stored
+      cargo history (``ts`` of the last draught *change*), so a restart does not reset every vessel's
+      draught age to zero.
+    * Estimates are published on the bus immediately but written to SQLite in batches (one
+      ``executemany`` + commit per ``flush_interval``/``flush_rows``), not one fsync per position.
     """
 
+    FLUSH_INTERVAL_S = 2.0
+    FLUSH_ROWS = 200
+    SEED_HISTORY_ROWS = 400
+
     def __init__(self, db: Any | None = None, min_interval: timedelta = timedelta(minutes=10),
-                 static_cache_size: int = 50_000) -> None:
+                 static_cache_size: int = 50_000, flush_interval: float = FLUSH_INTERVAL_S,
+                 flush_rows: int = FLUSH_ROWS) -> None:
         self._db = db
         self.min_interval = min_interval
         self._static_cache_size = static_cache_size
         self._static: dict[int, VesselStatic] = {}
         self._draught: dict[int, tuple[float, datetime]] = {}       # mmsi -> (draught_m, ts of last change)
+        self._seeded: set[int] = set()                                # mmsis whose draught memory was seeded from the DB
         self._last_stored: dict[int, tuple[datetime, CargoState]] = {}
         self._latest: dict[int, CargoEstimate] = {}
         self._unsubs: list = []
+        self._pending: list[CargoEstimate] = []
+        self._flush_task: Any = None
+        self.flush_interval = float(flush_interval)
+        self.flush_rows = int(flush_rows)
         self.computed = 0
-        self.stored = 0
+        self.stored = 0          # estimates queued for / written to the database
+        self.flushed = 0         # rows actually written
 
     # ---- lifecycle ----
     def subscribe(self) -> None:
@@ -337,6 +410,7 @@ class CargoEngine:
 
     async def stop(self) -> None:
         self.unsubscribe()
+        await self.flush()
 
     async def _get_db(self):
         if self._db is None:
@@ -366,6 +440,36 @@ class CargoEngine:
             self._static[mmsi] = s
         return s
 
+    async def _seed_draught(self, mmsi: int) -> None:
+        """First sight of ``mmsi`` in this process: recover (draught, ts of last change) from stored cargo rows."""
+        if mmsi in self._seeded or mmsi in self._draught:
+            return
+        self._seeded.add(mmsi)
+        try:
+            db = await self._get_db()
+            cur = await db.conn.execute(
+                "SELECT ts, draught_m FROM cargo WHERE mmsi=? AND draught_m IS NOT NULL ORDER BY id DESC LIMIT ?",
+                (mmsi, self.SEED_HISTORY_ROWS))
+            rows = await cur.fetchall()
+        except Exception:  # noqa: BLE001
+            log.debug("draught seed failed for %s", mmsi, exc_info=True)
+            return
+        if not rows:
+            return
+        newest = float(rows[0]["draught_m"])
+        since_raw = rows[0]["ts"]
+        for r in rows[1:]:
+            if abs(float(r["draught_m"]) - newest) >= 0.05:
+                break
+            since_raw = r["ts"]
+        try:
+            since = datetime.fromisoformat(str(since_raw))
+            if since.tzinfo is None:
+                since = since.replace(tzinfo=utcnow().tzinfo)
+        except ValueError:
+            return
+        self._draught[mmsi] = (newest, since)
+
     def _track_draught(self, pos: Position) -> tuple[float | None, float | None]:
         """Update the per-vessel draught memory; return (draught_m, age_hours)."""
         ts = pos.ts
@@ -386,6 +490,8 @@ class CargoEngine:
         if not isinstance(pos, Position):
             return None
         static = await self.static_for(pos.mmsi)
+        if pos.mmsi not in self._draught and pos.mmsi not in self._seeded:
+            await self._seed_draught(pos.mmsi)
         draught, age = self._track_draught(pos)
         if draught is not None and (pos.draught_m is None or pos.draught_m <= 0):
             pos = pos.model_copy(update={"draught_m": draught})
@@ -398,14 +504,49 @@ class CargoEngine:
         if not due:
             return est
         self._last_stored[pos.mmsi] = (est.ts, est.state)
-        try:
-            db = await self._get_db()
-            await db.add_cargo([est])
-            self.stored += 1
-        except Exception:  # noqa: BLE001
-            log.exception("failed to store cargo estimate for %s", pos.mmsi)
+        self._pending.append(est)
+        self.stored += 1
+        if len(self._pending) >= self.flush_rows:
+            await self.flush()
+        else:
+            self._schedule_flush()
         await bus.publish("cargo", est)
         return est
+
+    # ---- batched persistence ----
+    def _schedule_flush(self) -> None:
+        if self._flush_task is not None and not self._flush_task.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._flush_task = loop.create_task(self._flush_later(), name="cargo:flush")
+
+    async def _flush_later(self) -> None:
+        try:
+            await asyncio.sleep(self.flush_interval)
+        except asyncio.CancelledError:
+            raise
+        await self.flush()
+
+    async def flush(self) -> int:
+        """Write every buffered estimate in one transaction; returns the number of rows written."""
+        if not self._pending:
+            return 0
+        batch, self._pending = self._pending, []
+        try:
+            db = await self._get_db()
+            await db.add_cargo(batch)
+            self.flushed += len(batch)
+        except Exception:  # noqa: BLE001
+            log.exception("failed to store %d cargo estimates", len(batch))
+            return 0
+        return len(batch)
+
+    @property
+    def pending(self) -> int:
+        return len(self._pending)
 
     # ---- queries ----
     def latest(self, mmsi: int) -> CargoEstimate | None:
@@ -454,5 +595,5 @@ async def summary(db: Any) -> dict[str, Any]:
 __all__ = [
     "CLASS_TABLE", "estimate", "CargoEngine", "summary", "resolve_dims", "infer_class", "displacement_t",
     "laden_fraction_from_draught", "laden_probability_from_speed", "draught_confidence", "speed_confidence",
-    "classify_state", "cargo_params", "clamp",
+    "draught_ambiguity", "ballast_ratio_for", "classify_state", "cargo_params", "clamp", "STALE_AGE_FLOOR",
 ]

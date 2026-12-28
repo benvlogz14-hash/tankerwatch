@@ -2,6 +2,7 @@
 import json, html, pathlib, datetime
 HERE = pathlib.Path(__file__).parent
 log = json.loads((HERE / "log.json").read_text())
+log["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 PAL = {"turquoise": "#7FD8D0", "yellow": "#FFE9A3", "coral": "#FFB4A2", "lavender": "#CDB4F0", "blue": "#AEDFF7"}
 def esc(s): return html.escape(str(s))
 status_color = {"done": PAL["turquoise"], "running": PAL["yellow"], "queued": "#E5E7EB", "blocked": PAL["coral"], "review": PAL["lavender"]}
@@ -9,6 +10,7 @@ tasks = "".join(
     f'<li class="task"><span class="dot" style="background:{status_color.get(t["status"],"#ddd")}"></span>'
     f'<div><div class="tname">{esc(t["name"])}</div><div class="tdesc">{esc(t.get("detail",""))}</div></div>'
     f'<span class="pill">{esc(t["status"])}</span></li>' for t in log["tasks"])
+now = "".join(f'<li><b>{esc(n["who"])}</b> — {esc(n["what"])}</li>' for n in log.get("now", []))
 entries = "".join(
     f'<li class="entry"><time>{esc(e["time"])}</time><div class="ebody"><p>{esc(e["text"])}</p>'
     + ("".join(f'<figure><img loading="lazy" src="shots/{esc(s["file"])}" alt="{esc(s.get("caption",""))}"><figcaption>{esc(s.get("caption",""))}</figcaption></figure>' for s in e.get("shots", [])))
@@ -46,7 +48,7 @@ figure{{margin:6px 0 2px;display:inline-block;vertical-align:top;margin-right:10
 <div><h1>TankerWatch — live build log</h1><div class="sub">Updated {esc(log['updated'])} · {done}/{total} tasks done · {esc(log.get('phase',''))}</div></div></header>
 <div class="kpis"><div class="kpi glass"><b>{done}/{total}</b><span>tasks complete</span></div><div class="kpi glass"><b>{len(log.get('files',[]))}</b><span>files written</span></div><div class="kpi glass"><b>{esc(log.get('agents','0'))}</b><span>agents working now</span></div></div>
 <div class="grid">
-<aside><div class="glass card"><h2>Task board</h2><div class="bar"><i></i></div><ul>{tasks}</ul></div>
+<aside><div class="glass card" style="margin-bottom:18px;border-left:6px solid #FFB000"><h2>Running right now</h2><ul class="now">{now}</ul><p class="note">This page is republished at every milestone; it reloads by itself when a new version is up.</p></div><div class="glass card"><h2>Task board</h2><div class="bar"><i></i></div><ul>{tasks}</ul></div>
 <div class="glass card" style="margin-top:18px"><h2>Files so far</h2><ul class="files">{files}</ul></div></aside>
 <main><div class="glass card" style="margin-bottom:18px"><h2>Mock-ups (draft — give notes)</h2>{mock}</div><div class="glass card"><h2>Timeline (newest first)</h2><ul>{entries}</ul><p class="note">Screenshots are intentionally low resolution to keep this page cheap to refresh.</p></div></main>
 </div></div></body></html>"""

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Protocol, runtime_checkable
+from typing import Optional, Protocol, runtime_checkable
 
 from ..models import Order, TradingPosition
 
@@ -130,6 +130,10 @@ class Broker(Protocol):
 
     async def mark(self, symbol: str, price: float) -> None:
         """Feed the latest market price for ``symbol`` (drives paper fills and P&L marks)."""
+
+    async def order_status(self, order_id: str) -> Optional[Order]:
+        """Current venue state of a previously submitted order (None if unknown). Lets the bot track
+        accepted-but-unfilled orders so a re-evaluated signal never doubles a working position."""
 
 
 __all__ = [
