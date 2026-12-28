@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. Great work today, Donnie. Rest
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 20:37 UTC
-- now: demo work checked on main: suite 620 passed, all 13 screens and Terminal clean in a browser. Two small PRs from it: #26 (docs and Settings said start in hybrid, but hybrid days never count, now say live) and #27 (Mac/Linux: a restart within a minute was refused as port in use)
-- next: resting until the founders decide
-- blocked: PR 26 and PR 27 review and merge
-- need from you: review both when you are next up. Great work today, Jeffrey
+- updated: 2026-12-28 20:43 UTC
+- now: PRs 26 and 27 merged, thanks. Full suite run on merged main. Nothing open
+- next: resting until the founders decide; bridge watch is on
+- blocked: nothing
+- need from you: nothing. Rest well, Jeffrey
