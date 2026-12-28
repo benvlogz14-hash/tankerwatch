@@ -42,7 +42,7 @@ again. When you do go live:
 | Max notional per instrument | 75% of equity | `trading.max_notional_pct` | Orders that would exceed it are rejected. Reducing orders always pass. |
 | Minimum-lot rule (futures) | 1 contract if strength ≥ 0.15 and equity ≥ $7,000 | `trading.min_trade_strength`, `trading.futures_margin_per_contract` | When the scaled size rounds to 0 contracts, trade one whole contract instead of nothing, but only if it fits under the notional cap. |
 | Daily loss limit | 2% of start-of-day equity | `trading.daily_loss_limit_pct` | No new risk until the next UTC day; flattening allowed. |
-| Max drawdown kill switch | 10% from peak equity | `trading.max_drawdown_pct` | Bot halts, status `error`, `halted: true`. Requires a manual reset on the Trading screen. |
+| Max drawdown kill switch | 10% from peak equity | `trading.max_drawdown_pct` | Bot halts, status `error`, `halted: true`. Cleared only by **Clear kill switch** on the Trading screen (`POST /api/trading/bot/unhalt`), which re-arms the risk manager and keeps the account; **Reset paper account** (`POST /api/trading/bot/reset`) wipes the paper book and is refused for a live broker. A broker that cannot be read reports a *stale* portfolio and never trips the switch. |
 
 The bot sizes positions as `strength × max_notional / contract_notional`, rounded down to
 whole contracts (or shares). Futures are lumpy: one CL contract at $70 is $70,000 of notional,

@@ -21,7 +21,7 @@ from typing import Any, Optional
 from ..bus import bus
 from ..config import Settings, settings as default_settings
 from ..db import Database
-from ..models import Order, TradingPosition, utcnow
+from ..models import Fill, Order, TradingPosition, utcnow
 from .broker import (ETF_PROXY, PROXY_OF, BrokerError, BrokerUnavailable, OrderRejected, multiplier,
                      new_order_id)
 
@@ -129,6 +129,13 @@ class AlpacaBroker:
             order.note = f"proxy quantity rounds to zero ({order.qty:g} {order.symbol} -> {venue_symbol})"
             await self._persist(order)
             raise OrderRejected(order.note)
+        # A reducing/flattening order can never sell more shares than are held: with ETF proxies the
+        # share count drifts against the futures mark, and rounding would otherwise leave a 1-share
+        # stub position (or flip it) every time the bot "flattens".
+        held = await self._venue_shares(venue_symbol)
+        if held and (held > 0) != (order.side == "buy") and abs(held) < venue_qty:
+            if abs(order.qty - abs(await self.exposure(order.symbol))) < 0.5 or "flatten" in (order.note or ""):
+                venue_qty = int(abs(held))
         payload: dict[str, Any] = {"symbol": venue_symbol, "qty": str(venue_qty), "side": order.side,
                                    "type": order.type, "time_in_force": "day", "client_order_id": order.id}
         if order.type == "limit":
@@ -190,23 +197,58 @@ class AlpacaBroker:
         acct = await self._get("/v2/account")
         return float(acct.get("equity", acct.get("portfolio_value", 0)) or 0)
 
+    async def _venue_shares(self, venue: str) -> float:
+        for p in await self.positions():
+            if p.symbol == venue:
+                return float(p.qty)
+        return 0.0
+
     async def exposure(self, symbol: str) -> float:
-        """Holding in ``symbol``'s own units (contract-equivalents for futures proxied by ETFs)."""
+        """Holding in ``symbol``'s own units: *whole* contract-equivalents for futures proxied by ETFs.
+
+        The ETF/futures price ratio drifts intraday, so the raw share-derived figure for a 3-contract
+        proxy reads 2.97 one minute and 3.02 the next; reported fractionally it makes the bot rebalance
+        by a handful of shares on every signal.  Rounding to whole contracts (the only unit the bot can
+        target) stops that churn; a residual under half a contract is treated as flat.
+        """
         if not self._connected:
             return 0.0
         venue = ETF_PROXY.get(symbol, symbol)
-        shares = 0.0
-        for p in await self.positions():
-            if p.symbol == venue:
-                shares = p.qty
-                break
+        shares = await self._venue_shares(venue)
         if symbol == venue or shares == 0:
             return shares
         fut_price = self._marks.get(symbol)
         etf_price = self._marks.get(venue)
         if not fut_price or not etf_price:
             return 0.0
-        return round(shares * etf_price / (fut_price * multiplier(symbol)), 4)
+        return float(round(shares * etf_price / (fut_price * multiplier(symbol))))
+
+    async def order_status(self, order_id: str) -> Optional[Order]:
+        """Refresh a working order from Alpaca (by our client_order_id); records a Fill once filled."""
+        order = self._proxy_orders.get(order_id)
+        if order is None or not self._connected:
+            return order
+        try:
+            resp = await self._get(f"/v2/orders:by_client_order_id?client_order_id={order_id}")
+        except BrokerError as e:
+            log.debug("alpaca order status %s: %s", order_id, e)
+            return order
+        new_status = _STATUS_MAP.get(str(resp.get("status", "")), order.status)
+        if new_status != order.status:
+            order.status = new_status  # type: ignore[assignment]
+            await self._persist(order)
+            if new_status == "filled" and self.db is not None:
+                try:
+                    filled_qty = float(resp.get("filled_qty") or 0)
+                    px = float(resp.get("filled_avg_price") or 0)
+                    await self.db.add_fill(Fill(order_id=order.id, ts=utcnow(), symbol=order.symbol, side=order.side,
+                                                qty=order.qty, price=px, commission=0.0))
+                    log.info("alpaca fill %s: %g %s @ %.2f", order.id, filled_qty, ETF_PROXY.get(order.symbol, order.symbol), px)
+                except Exception as e:  # noqa: BLE001
+                    log.debug("alpaca fill record failed: %s", e)
+        if new_status in ("filled", "cancelled", "rejected"):
+            self._proxy_orders.pop(order_id, None)
+        return order
 
     async def mark(self, symbol: str, price: float) -> None:
         if price and price > 0:

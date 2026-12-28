@@ -8,9 +8,11 @@ total aircraft count (``db.record_aircraft_count``) which feeds the jet-fuel dem
 Budget notes
 ------------
 * OpenSky anonymous: 400 credits/day; one ``/states/all`` call for the whole world costs
-  4 credits, so anonymous polling is throttled to every 300 s. With an OAuth2 client
-  (``keys.opensky_client_id`` / ``keys.opensky_client_secret``) the budget is 4000+/day and
-  we poll every 60 s.
+  4 credits, i.e. 100 calls/day, so anonymous polling is spaced ``86400 * 4 / 400 = 864 s``
+  apart (the interval is *derived* from the budget, see ``OPENSKY_ANON_INTERVAL_S``). The
+  request meter is persisted in kv (``flights:opensky_meter``) so a restart does not reset the
+  quota. With an OAuth2 client (``keys.opensky_client_id`` / ``keys.opensky_client_secret``)
+  the budget is 4000+/day and we poll every 60 s.
 * adsb.lol has no published hard limit; we poll a fixed list of hub points (default 12,
   radius 250 nm) each cycle.
 
@@ -19,6 +21,7 @@ No network access happens at import time.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
 import time
@@ -40,10 +43,13 @@ OPENSKY_STATES_URL = "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 ADSBLOL_POINT_URL = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}"
 
-OPENSKY_ANON_INTERVAL_S = 300.0   # 400 credits/day, 4 credits per world call -> 100 calls/day max
 OPENSKY_AUTH_INTERVAL_S = 60.0
 OPENSKY_ANON_DAILY_CREDITS = 400
 OPENSKY_CREDITS_PER_CALL = 4
+#: Anonymous spacing derived from the budget: 400 credits/day at 4 credits per world call = 100 calls/day
+#: = one call every 864 s, so the quota lasts the whole day instead of running dry after ~8 hours.
+OPENSKY_ANON_INTERVAL_S = 86400.0 * OPENSKY_CREDITS_PER_CALL / OPENSKY_ANON_DAILY_CREDITS
+OPENSKY_METER_KV = "flights:opensky_meter"
 ADSBLOL_DEFAULT_RADIUS_NM = 250
 HTTP_TIMEOUT_S = 25.0
 
@@ -111,6 +117,25 @@ class RequestMeter:
         if self.daily_budget is None:
             return f"{self.per_day()} req/day"
         return f"{self.per_day()}/{self.daily_budget} req/day"
+
+    # --- persistence (so a restart does not reset a provider's daily quota) ---
+    def dump(self, now: Optional[float] = None) -> str:
+        self._trim(time.time() if now is None else now)
+        return json.dumps({"total": self.total, "window": [round(t, 1) for t in self._window]})
+
+    def load(self, raw: Optional[str], now: Optional[float] = None) -> None:
+        if not raw:
+            return
+        try:
+            d = json.loads(raw)
+            window = [float(t) for t in d.get("window", [])]
+            self.total = max(self.total, int(d.get("total", 0)))
+        except (TypeError, ValueError, AttributeError):
+            return
+        now = time.time() if now is None else now
+        merged = sorted(list(self._window) + [t for t in window if t <= now + 60])
+        self._window = deque(merged)
+        self._trim(now)
 
 
 # ----------------------------------------------------------------------------- parsing
@@ -246,6 +271,7 @@ class FlightsConnector(Connector):
         self._token: Optional[str] = None
         self._token_expires_at: float = 0.0
         self._next_opensky_at: float = 0.0
+        self._meter_loaded = False
         self.last_count: int = 0
         self.last_poll_at: Optional[datetime] = None
 
@@ -268,8 +294,24 @@ class FlightsConnector(Connector):
         return settings.has_key("opensky_client_id", "opensky_client_secret")
 
     def opensky_interval(self) -> float:
-        """60 s with OAuth credentials, 300 s anonymous (400 credits/day)."""
+        """60 s with OAuth credentials; anonymous: the budget-derived ``OPENSKY_ANON_INTERVAL_S`` (864 s)."""
         return OPENSKY_AUTH_INTERVAL_S if self.opensky_authenticated() else OPENSKY_ANON_INTERVAL_S
+
+    async def load_meter(self, db) -> None:
+        """Restore the OpenSky request window from kv (once per process)."""
+        if self._meter_loaded:
+            return
+        self._meter_loaded = True
+        try:
+            self.opensky_meter.load(await db.get_kv(OPENSKY_METER_KV))
+        except Exception as e:  # noqa: BLE001
+            log.debug("opensky meter restore failed: %s", e)
+
+    async def save_meter(self, db) -> None:
+        try:
+            await db.set_kv(OPENSKY_METER_KV, self.opensky_meter.dump())
+        except Exception as e:  # noqa: BLE001
+            log.debug("opensky meter persist failed: %s", e)
 
     def hub_points(self) -> list[tuple[float, float]]:
         pts = settings.get("connectors.flights.adsblol_points")
@@ -370,7 +412,10 @@ class FlightsConnector(Connector):
             srcs = self.sources
             errors: list[str] = []
             now_m = time.monotonic()
+            db = db or await get_db()
             if "opensky" in srcs and now_m >= self._next_opensky_at:
+                await self.load_meter(db)
+                hits_before = self.opensky_meter.total
                 try:
                     batch.extend(await self.fetch_opensky(client))
                     self._next_opensky_at = now_m + self.opensky_interval()
@@ -378,6 +423,8 @@ class FlightsConnector(Connector):
                     errors.append(f"opensky: {type(e).__name__}")
                     log.warning("opensky fetch failed: %s", e)
                     self._next_opensky_at = now_m + self.opensky_interval()
+                if self.opensky_meter.total != hits_before:
+                    await self.save_meter(db)
             if "adsblol" in srcs:
                 try:
                     batch.extend(await self.fetch_adsblol(client))
@@ -387,7 +434,6 @@ class FlightsConnector(Connector):
             if errors and not batch:
                 raise RuntimeError("; ".join(errors))
             merged = dedupe_aircraft(batch)
-            db = db or await get_db()
             now = utcnow()
             if merged:
                 await db.upsert_aircraft(merged)
