@@ -41,16 +41,17 @@ DEFAULTS: dict[str, Any] = {
               "stale_draught_hours": 72},
     "signals": {"lookback_days": 60, "weights": {"supply_on_water": -0.35, "floating_storage": -0.25, "loadings": -0.2,
                                                    "discharges": 0.1, "jet_fuel": 0.1, "momentum": 0.2}},
-    # max_notional_pct: one CL=F/BZ=F contract is ~$70k notional, so a 25% cap on a $100k paper account could
-    # never hold a single contract and the bot would never trade. 0.75 lets a $100k account carry exactly one
-    # contract; the drawdown kill switch (10%) and daily loss limit (2%) are what actually bound the risk.
-    # min_trade_strength / futures_margin_per_contract: when the sized quantity rounds to 0 contracts but the
-    # signal is at least this strong and equity covers the margin estimate, the bot trades a single contract.
+    # Founders' trading rules (SPEC Addendum 3, docs/TRADING_RISK.md):
+    #   instrument / tradable: cash oil funds only (USO = WTI, BNO = Brent). Futures (CL=F, BZ=F, MCL=F) are
+    #     signal/reference symbols and are refused in every account (R1 never borrow, R2 long-only).
+    #   max_gross_pct: whole-account ceiling, gross exposure <= this fraction of equity; hard-clamped to 1.0 (R3).
+    #     max_notional_pct is the same ceiling per instrument (also clamped to 1.0; default 1.0 as Ryan asked).
+    #   live_enabled + live_ack 'I UNDERSTAND' + a practice verdict of 'eligible' gate real money (R7).
     # autostart_paper: in data_mode simulation the paper bot starts with the app so trades appear on first run.
     # paper_accounts: named paper books, each opened at starting_cash ('bot' is the signal bot's; the others are
     # the founders' practice desks). Orders from the dashboard / for a non-bot account are always paper.
-    "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.75,
-                "min_trade_strength": 0.15, "futures_margin_per_contract": 7000.0,
+    "trading": {"broker": "paper", "instrument": "USO", "tradable": ["USO", "BNO"], "starting_cash": 100000.0,
+                "max_gross_pct": 1.0, "max_notional_pct": 1.0,
                 "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": "",
                 # autostart_paper: start the strategy loop on boot when the broker is the paper broker (SPEC "Paper
                 # Desk": in simulation mode paper trades appear on first run). Never auto-starts a live broker.

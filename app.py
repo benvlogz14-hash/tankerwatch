@@ -193,6 +193,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         server.stop()
         return 2
     log.info("TankerWatch %s mode at %s", settings.data_mode, server.url)
+    try:  # one database per data mode (db.py); say which file this run writes
+        from tankerwatch.db import db_path_for_mode
+        log.info("database: %s", db_path_for_mode(settings.data_mode))
+    except Exception:  # noqa: BLE001 - informational only
+        pass
 
     stop_event = threading.Event()
 

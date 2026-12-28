@@ -1,0 +1,549 @@
+"""The founders' trading rules (SPEC Addendum 3, R1-R7), attacked one by one.
+
+R1 never borrow, R2 long-only cash oil funds, R3 100 % ceiling with auto-trim, R4 zero halt, R5 briefing before
+every trade, R6 practice protocol, R7 real money off.  Every rule binds every account (bot, jeffrey, donald).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import tempfile
+from datetime import timedelta
+from pathlib import Path
+
+_TMP = Path(tempfile.mkdtemp(prefix="tw-rules-"))
+os.environ.setdefault("TW_APP__DATA_DIR", str(_TMP / "data"))
+os.environ.setdefault("TW_CONFIG", str(_TMP / "config.yaml"))
+os.environ["TW_APP__NO_SCHEDULER"] = "1"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from tankerwatch import api as api_mod  # noqa: E402
+from tankerwatch.analytics import briefing_fallback  # noqa: E402
+from tankerwatch.bus import bus  # noqa: E402
+from tankerwatch.config import DEFAULTS, Settings, settings  # noqa: E402
+from tankerwatch.db import Database  # noqa: E402
+from tankerwatch.models import (Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
+                                set_clock_offset, utcnow)
+from tankerwatch.trading import bot as bot_mod  # noqa: E402
+from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, new_order_id  # noqa: E402
+from tankerwatch.trading.paper import PaperBroker  # noqa: E402
+from tankerwatch.trading.risk import ZERO_HALT_KEY, RiskManager, check_rules, clamp_pct  # noqa: E402
+
+
+# ----------------------------------------------------------------------------- helpers
+def mk_settings(tmp_path, **trading) -> Settings:
+    s = Settings(path=tmp_path / "config.yaml")
+    s.data["app"]["data_dir"] = str(tmp_path / "data")
+    s.data["trading"].update({"broker": "paper", "instrument": "USO", "starting_cash": 100_000.0,
+                              "max_gross_pct": 1.0, "max_notional_pct": 1.0, "daily_loss_limit_pct": 0.02,
+                              "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": ""})
+    s.data["trading"].update(trading)
+    return s
+
+
+def order(symbol="USO", side="buy", qty=1, account="bot", type_="market", limit=None) -> Order:
+    return Order(id=new_order_id(), ts=utcnow(), symbol=symbol, side=side, qty=qty, type=type_,  # type: ignore[arg-type]
+                 limit_price=limit, account=account)
+
+
+async def seed_briefing_data(db: Database, symbol: str = "USO", price: float = 75.0, vessels: int = 60) -> None:
+    """Everything the fallback briefing wants to see fresh: ships, a price, a signal, region stats."""
+    now = utcnow()
+    await db.add_positions([Position(mmsi=200_000_000 + i, ts=now - timedelta(minutes=i % 20), lat=26.0 + i * 0.01,
+                                     lon=52.0, sog_kn=12.0, cog_deg=90.0, draught_m=20.0, source="test")
+                            for i in range(vessels)])
+    await db.add_prices([PricePoint(symbol=symbol, ts=now, close=price, source="test")])
+    await db.add_signal(Signal(ts=now, name="supply_on_water", value=-1.0, zscore=-1.0, direction="long", strength=1.0,
+                               explanation="test"))
+    await db.add_region_stats([RegionStats(region="Persian Gulf", ts=now, vessels=vessels, laden_vessels=30,
+                                           laden_tonnes=6e6, laden_bbl=4.4e7)])
+
+
+async def plant_legacy_short(db: Database, account: str = "donald", qty: float = 2000, price: float = 75.0) -> None:
+    """A stored sell fill with nothing held: the kind of bad row R4 exists for (a short the rules now forbid)."""
+    oid = f"legacy-{account}"
+    await db.upsert_order(Order(id=oid, ts=utcnow() - timedelta(days=1), symbol="USO", side="sell", qty=qty,
+                                status="filled", broker="paper", account=account, note="legacy"))
+    await db.add_fill(Fill(order_id=oid, ts=utcnow() - timedelta(days=1), symbol="USO", side="sell", qty=qty, price=price,
+                           account=account))
+
+
+@pytest.fixture
+def ready_briefing(monkeypatch):
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "stub", "symbol": symbol,
+                "implementation": "test"}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
+
+
+# ============================================================================= defaults (R2)
+def test_default_instrument_is_uso_and_futures_fall_back(tmp_path):
+    assert DEFAULTS["trading"]["instrument"] == "USO"
+    assert DEFAULTS["trading"]["tradable"] == ["USO", "BNO"]
+    assert DEFAULTS["trading"]["max_gross_pct"] == 1.0 and DEFAULTS["trading"]["max_notional_pct"] == 1.0
+    assert "futures_margin_per_contract" not in DEFAULTS["trading"] and "min_trade_strength" not in DEFAULTS["trading"]
+    s = mk_settings(tmp_path)
+    assert s.get("trading.instrument") == "USO"
+    assert api_mod.OrderRequest(side="buy", qty=1).symbol == str(settings.get("trading.instrument"))
+
+    async def go():
+        db = await Database(tmp_path / "d.sqlite").connect()
+        tb = bot_mod.TradingBot(db, mk_settings(tmp_path, instrument="CL=F"))
+        assert tb.instrument == "USO"            # a futures contract in config is never traded (R1)
+        await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R1 never borrow
+def test_r1_borrow_attempt_rejected_cash_never_negative(tmp_path):
+    async def go():
+        db = await Database(tmp_path / "r1.sqlite").connect()
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 75.0)
+        for account in ("bot", "jeffrey", "donald"):
+            with pytest.raises(OrderRejected) as ei:
+                await pb.submit(order(qty=2000, account=account))         # $150k on $100k of cash
+            assert "R1" in str(ei.value) and "never borrow" in str(ei.value)
+            assert await pb.cash(account) == 100_000 and await pb.positions(account) == []
+        # exactly what cash buys at the slipped price passes; one share more does not
+        ok_qty = int(100_000 // 75.01)
+        assert (await pb.submit(order(qty=ok_qty, account="jeffrey"))).status == "filled"
+        assert await pb.cash("jeffrey") >= 0
+        with pytest.raises(OrderRejected):
+            await pb.submit(order(qty=1, account="jeffrey"))
+        # a resting limit that cash can no longer cover is refused at fill time, not filled into debt
+        await pb.mark("USO", 80.0)
+        lim = await pb.submit(order(qty=1200, account="donald", type_="limit", limit=70.0))   # 84k of 100k: allowed
+        assert lim.status == "submitted"
+        spend = await pb.submit(order(qty=1000, account="donald"))                              # 80k spent at market
+        assert spend.status == "filled" and await pb.cash("donald") == pytest.approx(100_000 - 1000 * 80.01)
+        await pb.mark("USO", 69.0)                                                               # limit crosses
+        assert lim.status == "rejected" and "R1" in lim.note
+        assert await pb.cash("donald") >= 0
+        for a in ("bot", "jeffrey", "donald"):
+            assert await pb.cash(a) >= 0
+        # the pure rule says the same
+        ok, why = check_rules("USO", "buy", 2000, 75.01, cash=100_000, held_qty=0, gross_other=0, equity=100_000)
+        assert not ok and "R1" in why
+        await db.close()
+    asyncio.run(go())
+
+
+def test_r1_futures_are_not_tradable_anywhere(tmp_path):
+    async def go():
+        db = await Database(tmp_path / "fut.sqlite").connect()
+        pb = PaperBroker(db, 1_000_000)
+        await pb.connect()
+        await pb.mark("CL=F", 70.0)
+        await pb.mark("BZ=F", 75.0)
+        for sym in ("CL=F", "BZ=F", "MCL=F", "NG=F"):
+            for account in ("bot", "jeffrey", "donald"):
+                with pytest.raises(OrderRejected) as ei:
+                    await pb.submit(order(symbol=sym, qty=1, account=account))
+                assert str(ei.value) == FUTURES_REJECT_MSG
+        rm = RiskManager(mk_settings(tmp_path, tradable=["CL=F", "USO"]))     # config cannot smuggle a future in
+        assert rm.tradable == ("USO",)
+        assert rm.size_for(1.0, 1_000_000, 70.0, "CL=F") == 0
+        await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R2 long only
+def test_r2_short_sell_rejected_and_bearish_sells_to_cash(tmp_path, ready_briefing):
+    async def go():
+        db = await Database(tmp_path / "r2.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        await tb.start()
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+        # bearish with nothing held: nothing to sell, no short
+        await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1.2, direction="short", strength=1.0))
+        assert await db.orders() == []
+        with pytest.raises(OrderRejected) as ei:
+            await tb.submit(order(side="sell", qty=10))
+        assert "R2" in str(ei.value)
+        # bullish buys up to the ceiling, bearish sells everything to cash and waits
+        await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+        assert (await tb.portfolio()).positions[0].qty == 1333
+        await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1.0, direction="short", strength=1.0))
+        pf = await tb.portfolio()
+        assert pf.positions == [] and pf.cash > 0
+        assert all(o.qty > 0 and o.side in ("buy", "sell") for o in await db.orders())
+        assert min(float(r["cash"]) for r in await db.equity_curve()) >= 0
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R3 ceiling + trim
+def test_r3_cap_above_one_behaves_as_one(tmp_path):
+    assert clamp_pct(1.5, "test.key") == 1.0 and clamp_pct("junk", "test.key2") == 1.0 and clamp_pct(0.4, "t3") == 0.4
+    s = mk_settings(tmp_path, max_gross_pct=1.5, max_notional_pct=2.0)
+    rm = RiskManager(s)
+    assert rm.max_gross_pct == 1.0 and rm.max_notional_pct == 1.0
+    assert rm.size_for(1.0, 100_000, 75.0, "USO") == int(100_000 // 75.01)
+
+    async def go():
+        db = await Database(tmp_path / "r3.sqlite").connect()
+        pb = PaperBroker(db, 100_000, settings=s)
+        await pb.connect()
+        await pb.mark("USO", 75.0)
+        assert pb.max_gross_pct == 1.0
+        with pytest.raises(OrderRejected):
+            await pb.submit(order(qty=1600, account="jeffrey"))              # 120% of equity: still refused
+        assert (await pb.submit(order(qty=1333, account="jeffrey"))).status == "filled"
+        await db.close()
+    asyncio.run(go())
+
+
+def test_r3_mark_move_above_cap_trims_bot_only(tmp_path, ready_briefing):
+    async def go():
+        db = await Database(tmp_path / "trim.sqlite").connect()
+        s = mk_settings(tmp_path, max_gross_pct=0.5)
+        tb = bot_mod.TradingBot(db, s)
+        await tb.start()
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+        await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+        bot_qty = (await tb.portfolio()).positions[0].qty
+        assert bot_qty == int(50_000 // 75.01)
+        # jeffrey's desk holds the same amount on the same marks
+        await tb.broker.submit(order(qty=bot_qty, account="jeffrey"))
+        n_jeff = len(await db.orders(account="jeffrey"))
+        # USO doubles: the bot's book is now ~ 2/3 invested, above the 50 % ceiling -> trim on this tick
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=150.0, source="t"))
+        trims = [o for o in await db.orders() if o.note.startswith("trim")]
+        assert len(trims) == 1 and trims[0].side == "sell" and trims[0].status == "filled" and "R3" in trims[0].note
+        pf = await tb.portfolio()
+        gross = sum(abs(p.qty) * p.market_price for p in pf.positions)
+        assert gross <= 0.5 * pf.equity + 1e-6 and pf.positions[0].qty > 0
+        # once under the ceiling the next tick does not trim again
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=150.0, source="t"))
+        assert len([o for o in await db.orders() if o.note.startswith("trim")]) == 1
+        # manual desks are never trimmed, only flagged
+        assert len(await db.orders(account="jeffrey")) == n_jeff
+        rows = {r["account"]: r for r in await tb.broker.accounts()}
+        assert rows["jeffrey"]["over_cap"] is True and rows["bot"]["over_cap"] is False
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R4 zero halt
+def test_r4_zero_equity_halts_everything_until_reset(tmp_path, ready_briefing):
+    async def go():
+        db = await Database(tmp_path / "r4.sqlite").connect()
+        await plant_legacy_short(db, "donald", qty=2000, price=75.0)       # cash 250k, short 2000 USO
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        halts: list = []
+        unsub = bus.subscribe("halt", lambda t, d: halts.append(d))
+        try:
+            await tb.start()
+            assert tb.running and await tb.broker.cash("donald") == pytest.approx(250_000)
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+            assert not tb.zero_halted
+            # crafted mark: USO 130 -> donald equity = 250k - 2000 x 130 < 0 -> everything stops
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=130.0, source="t"))
+            assert await db.get_kv(ZERO_HALT_KEY) == "zero"
+            assert tb.zero_halted and tb.halted and not tb.running and "R4" in tb.halt_reason
+            assert halts and halts[0]["reason"] == "zero"
+            # every new order is refused, in every account
+            with pytest.raises(OrderRejected) as ei:
+                await tb.submit(order(qty=1))
+            assert "R4" in str(ei.value)
+            with pytest.raises(OrderRejected):
+                await tb.broker.submit(order(qty=1, account="jeffrey"))
+            await tb.start()
+            assert not tb.running                                              # cannot start while halted
+            # a founder resets; the flag clears and trading can resume
+            await tb.clear_zero_halt()
+            assert (await db.get_kv(ZERO_HALT_KEY) or "") == "" and not tb.zero_halted
+            await tb.start()
+            assert tb.running
+            o = await tb.submit(order(qty=1))
+            assert o.status == "filled"
+            await tb.stop()
+        finally:
+            unsub()
+            await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R5 briefing
+def test_r5_briefing_not_ready_blocks_orders_and_publishes(tmp_path):
+    async def go():
+        db = await Database(tmp_path / "r5.sqlite").connect()
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        events: list = []
+        unsub = bus.subscribe("briefing", lambda t, d: events.append(d))
+        try:
+            await tb.start()
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            assert await db.orders() == []                                     # no ships read -> no trade
+            assert events and events[0]["ready"] is False and events[0]["symbol"] == "USO"
+            assert any("vessels" in b for b in events[0]["blockers"]) and events[0]["implementation"] in ("fallback", "donald")
+            with pytest.raises(OrderRejected) as ei:
+                await tb.submit(order(qty=1))
+            assert "R5" in str(ei.value)
+            # with everything fresh the same signal trades and the briefing is stored on the order
+            await seed_briefing_data(db)
+            b = await bot_mod.build_briefing(db, "USO")
+            assert b["ready"] is True and b["blockers"] == [] and {"ready", "blockers", "sources", "simulated", "summary"} <= set(b)
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            orders = await db.orders()
+            assert len(orders) == 1 and orders[0].status == "filled"
+            stored = json.loads(orders[0].briefing_json)
+            assert stored["ready"] is True and stored["implementation"] in ("fallback", "donald")
+            await tb.stop()
+        finally:
+            unsub()
+            await db.close()
+    asyncio.run(go())
+
+
+def test_r5_fallback_briefing_checks(tmp_path):
+    async def go():
+        db = await Database(tmp_path / "fb.sqlite").connect()
+        b = await briefing_fallback.build(db, "USO")
+        assert b["ready"] is False and b["implementation"] == "fallback"
+        assert {"positions", "price", "signal", "region_stats"} <= set(b["sources"])
+        assert all(src["status"] == "missing" for k, src in b["sources"].items() if k != "positions")
+        await seed_briefing_data(db, vessels=49)
+        b = await briefing_fallback.build(db, "USO")
+        assert not b["ready"] and any("49 live vessels" in x for x in b["blockers"])
+        await seed_briefing_data(db, vessels=60)
+        b = await briefing_fallback.build(db, "USO")
+        assert b["ready"] and b["sources"]["price"]["data"]["close"] == 75.0
+        # thresholds are measured on the (simulated) clock: an hour-old price fails inside market hours only
+        now = utcnow()
+        assert briefing_fallback.max_price_age(now) == (briefing_fallback.PRICE_MAX_AGE_MARKET
+                                                        if briefing_fallback.in_market_hours(now)
+                                                        else briefing_fallback.PRICE_MAX_AGE_CLOSED)
+        b = await briefing_fallback.build(db, "BNO")                          # no BNO price at all
+        assert not b["ready"] and any("price BNO missing" in x for x in b["blockers"])
+        await db.close()
+    asyncio.run(go())
+
+
+def test_r5_fallback_briefing_never_sees_the_future(tmp_path):
+    """Replay/simulation blindness: the briefing's raw SQL reads (positions, region stats) are capped at
+    ``models.read_cap()`` like every db.py read, so rows stamped after the replay clock do not exist for it."""
+    async def go():
+        db = await Database(tmp_path / "cap.sqlite").connect()
+        await seed_briefing_data(db, vessels=60)                       # rows stamped at the wall clock
+        b = await briefing_fallback.build(db, "USO")
+        assert b["ready"] and b["sources"]["positions"]["data"]["live_vessels"] == 60
+        assert b["sources"]["region_stats"]["data"]["regions"] == 1
+        set_clock_offset(-timedelta(hours=3))                          # the clock jumps back: those rows are the future
+        try:
+            b = await briefing_fallback.build(db, "USO")
+            assert b["ready"] is False
+            assert b["sources"]["positions"]["status"] == "missing"
+            assert b["sources"]["positions"]["data"] == {"live_vessels": 0, "newest_ts": None}
+            assert b["sources"]["region_stats"]["status"] == "missing"
+            assert b["sources"]["region_stats"]["data"]["regions"] == 0
+            assert b["sources"]["price"]["status"] == "missing" and b["sources"]["signal"]["status"] == "missing"
+            assert any("AIS positions missing" in x for x in b["blockers"])
+            assert any("only 0 live vessels" in x for x in b["blockers"])
+            assert any("region stats missing" in x for x in b["blockers"])
+            assert b["simulated"] is True                               # a shifted clock marks the briefing simulated
+        finally:
+            set_clock_offset(None)
+        b = await briefing_fallback.build(db, "USO")                   # clock back on the wall: everything visible again
+        assert b["ready"] and b["sources"]["positions"]["data"]["live_vessels"] == 60
+        await db.close()
+    asyncio.run(go())
+
+
+def test_r5_stale_price_is_never_traded_on(tmp_path, ready_briefing):
+    async def go():
+        db = await Database(tmp_path / "stale.sqlite").connect()
+        await db.add_prices([PricePoint(symbol="USO", ts=utcnow() - timedelta(days=2), close=75.0, source="t")])
+        s = mk_settings(tmp_path)
+        tb = bot_mod.TradingBot(db, s)
+        logs: list = []
+        unsub = bus.subscribe("log", lambda t, d: logs.append(d))
+        try:
+            await tb.start()
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            assert await db.orders() == []
+            assert any("R5" in e["text"] and "old" in e["text"] for e in logs)
+            with pytest.raises(OrderRejected):
+                await tb.submit(order(qty=1))
+            # a fresh tick unblocks it
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+            assert len(await db.orders()) == 1
+            # ...and a cached price that aged past the threshold blocks again
+            tb.last_price_ts["USO"] = utcnow() - timedelta(days=3)
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1.0, direction="short", strength=1.0))
+            assert len(await db.orders()) == 1
+            await tb.stop()
+        finally:
+            unsub()
+            await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= R6 / R7
+def test_r6_practice_report_and_r7_live_gate(tmp_path, ready_briefing):
+    async def go():
+        db = await Database(tmp_path / "r6.sqlite").connect()
+        s = mk_settings(tmp_path)
+        rep = await bot_mod.practice_report(db, s)
+        assert rep["started_at"] is None and rep["verdict"] == "health-check" and rep["real_days"] == 0
+        tb = bot_mod.TradingBot(db, s)
+        await tb.start()
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t"))
+        await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                 # clock starts on the first trade
+        rep = await tb.practice()
+        assert rep["verdict"] == "health-check" and rep["days_elapsed"] < 1 and rep["bot_return_pct"] is not None
+        # 100 days in, 90 real days, bot ahead of buy-and-hold USO -> eligible
+        started = utcnow() - timedelta(days=100)
+        await db.set_kv(bot_mod.PRACTICE_STARTED_KEY, started.isoformat())
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "90")
+        await db.add_prices([PricePoint(symbol="USO", ts=started, close=100.0, source="t"),     # USO fell 100 -> 75
+                             PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="t")])
+        rep = await tb.practice()
+        assert rep["buy_and_hold_uso_return_pct"] == pytest.approx(-25.0) and rep["beats_benchmark"] is True
+        assert rep["verdict"] == "eligible"
+        # not enough real days -> running, simulated days never count
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "30")
+        assert (await tb.practice())["verdict"] == "running"
+        # benchmark ahead -> running + the plain warning
+        await db.set_kv(bot_mod.PRACTICE_REAL_DAYS_KEY, "90")
+        await db.add_prices([PricePoint(symbol="USO", ts=started, close=10.0, source="t")])
+        rep = await tb.practice()
+        assert rep["verdict"] == "running" and "do not use real money" in rep["message"]
+        # R7: a live order names the exact missing condition
+        rm = tb.risk
+        pf = await tb.portfolio()
+        live = order(qty=1)
+        live.broker = "alpaca"
+        pf.broker = "alpaca"
+        ok, why = rm.check(live, pf, 75.0)
+        assert not ok and "trading.live_enabled is false" in why
+        s.data["trading"]["live_enabled"] = True
+        ok, why = rm.check(live, pf, 75.0)
+        assert not ok and "trading.live_ack" in why and "I UNDERSTAND" in why
+        s.data["trading"]["live_ack"] = "I UNDERSTAND"
+        rm.practice_verdict = "running"
+        ok, why = rm.check(live, pf, 75.0)
+        assert not ok and "practice verdict is 'running'" in why
+        rm.practice_verdict = "eligible"
+        assert rm.live_allowed()
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
+
+
+# ============================================================================= API
+@pytest.fixture(scope="module")
+def client():
+    import tankerwatch.db as dbmod
+    settings.data.setdefault("app", {})["no_scheduler"] = "1"
+    settings.data["app"]["data_dir"] = str(_TMP / "data-api")
+    settings.data["data_mode"] = "simulation"
+    saved = dict(settings.data["trading"])
+    settings.data["trading"].update({"broker": "paper", "instrument": "USO", "live_enabled": False, "live_ack": "",
+                                     "starting_cash": 100_000.0, "max_gross_pct": 1.0, "max_notional_pct": 1.0})
+    dbmod._db = None
+    bot_mod._bot = None
+    app = api_mod.create_app()
+    with TestClient(app) as c:
+        yield c
+    settings.data["trading"] = saved
+    dbmod._db = None
+    bot_mod._bot = None
+
+
+def test_api_rules_apply_to_every_account(client):
+    db = client.app.state.db
+    client.portal.call(db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    for account in ("bot", "jeffrey", "donald"):
+        r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "account": account})
+        assert r.status_code == 422 and r.json()["detail"] == "futures are not tradable (R1: never borrow)", account
+        r = client.post("/api/trading/order", json={"symbol": "MCL=F", "side": "buy", "qty": 1, "account": account,
+                                                    "origin": "dashboard"})
+        assert r.status_code == 422
+        r = client.post("/api/trading/order", json={"symbol": "XOM", "side": "buy", "qty": 1, "account": account})
+        assert r.status_code == 422 and "R2" in r.json()["detail"]
+    # founders' desks: borrow and short attempts are refused, the account never goes negative
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 5000, "account": "jeffrey"})
+    assert r.status_code == 422 and "R1" in r.text
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "sell", "qty": 1, "account": "donald"})
+    assert r.status_code == 422 and "R2" in r.text
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 100, "account": "donald"})
+    assert r.status_code == 200 and r.json()["status"] == "filled"
+    pf = client.get("/api/trading/portfolio?account=donald").json()
+    assert pf["cash"] == pytest.approx(100_000 - 100 * 75.01) and pf["zero_halted"] is False
+    # the bot's book without a briefing: R5 refuses (ships not read yet)
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
+    assert r.status_code == 422 and "R5" in r.text
+    # orders carry kind / trim / has_briefing
+    rows = client.get("/api/trading/orders?account=donald").json()
+    assert rows and rows[0]["kind"] == "manual" and rows[0]["trim"] is False and "has_briefing" in rows[0]
+
+
+def test_api_briefing_and_practice_endpoints(client):
+    r = client.get("/api/trading/briefing?symbol=USO")
+    assert r.status_code == 200
+    b = r.json()
+    assert b["implementation"] in ("fallback", "donald") and {"ready", "blockers", "sources", "simulated", "summary"} <= set(b)
+    assert b["ready"] is False and b["blockers"]
+    r = client.get("/api/trading/practice")
+    assert r.status_code == 200
+    p = r.json()
+    assert {"started_at", "days_elapsed", "real_days", "bot_return_pct", "buy_and_hold_uso_return_pct", "verdict"} <= set(p)
+    assert p["verdict"] in ("health-check", "running", "eligible")
+
+
+def test_api_zero_halt_and_reset(client):
+    db = client.app.state.db
+    client.portal.call(plant_legacy_short, db, "jeffrey", 2000, 75.0)
+    bot = client.app.state.scheduler.bot
+    client.portal.call(bot.broker.connect)                                   # replay the planted rows
+    assert client.get("/api/trading/portfolio?account=jeffrey").json()["positions"][0]["qty"] == -2000
+    client.portal.call(bus.publish, "price", PricePoint(symbol="USO", ts=utcnow(), close=130.0, source="test"))
+    assert client.portal.call(db.get_kv, ZERO_HALT_KEY) == "zero"
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "donald"})
+    assert r.status_code == 422 and "R4" in r.text
+    assert client.get("/api/trading/portfolio?account=donald").json()["zero_halted"] is True
+    assert client.post("/api/trading/bot/start").json()["running"] is False     # the bot will not start halted
+    # live_enabled on -> reset refused; off -> cleared
+    settings.data["trading"]["live_enabled"] = True
+    assert client.post("/api/trading/reset_halt").status_code == 422
+    settings.data["trading"]["live_enabled"] = False
+    r = client.post("/api/trading/reset_halt")
+    assert r.status_code == 200 and r.json()["halted"] is False
+    client.portal.call(bus.publish, "price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test"))
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "account": "donald"})
+    assert r.status_code == 200, r.text
+
+
+def test_api_live_order_names_missing_condition(client):
+    """R7 via the API: an order bound for a non-paper venue is 422 with the exact missing condition."""
+    bot = client.app.state.scheduler.bot
+    bot.broker.name = "alpaca"                                                 # pretend the bot's venue is live
+    try:
+        r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
+        assert r.status_code == 422, r.text
+        assert "trading.live_enabled is false" in r.text and "R7" in r.text
+        settings.data["trading"]["live_enabled"] = True
+        r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
+        assert r.status_code == 422 and "trading.live_ack" in r.text
+        settings.data["trading"]["live_ack"] = "I UNDERSTAND"
+        r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
+        assert r.status_code == 422 and "practice verdict" in r.text and "eligible" in r.text
+    finally:
+        del bot.broker.name
+        settings.data["trading"]["live_enabled"] = False
+        settings.data["trading"]["live_ack"] = ""
+    assert bot.broker.name == "paper"

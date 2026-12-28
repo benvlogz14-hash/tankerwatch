@@ -174,8 +174,23 @@ def _validate_factor(factor: Any) -> float:
     return clamp_factor(f)
 
 
+def _replay_owns_clock() -> bool:
+    """True while a blind replay (``tankerwatch.replay``) has taken over the process clock."""
+    try:
+        from . import replay
+        return replay.active() is not None
+    except Exception:
+        return False
+
+
 def _require_simulation(sched: Any) -> Any:
-    """409 unless data_mode is simulation; 503 when the simulator connector is missing."""
+    """409 unless data_mode is simulation; 503 when the simulator connector is missing.
+
+    Also 409 while a replay owns the clock: the simulator is frozen then and ignores speed changes
+    until the replay hands the clock back (``replay.stop`` restores the speed it found).
+    """
+    if _replay_owns_clock():
+        raise HTTPException(409, "a replay owns the clock; stop it (POST /api/sim/replay/{id}/stop) first")
     if sched.data_mode != "simulation":
         raise HTTPException(409, f"simulator controls need data_mode=simulation (current: {sched.data_mode})")
     conn = sim_connector(sched)
@@ -208,6 +223,12 @@ async def _store_paused(db: Any, paused: bool) -> None:
 async def _replay_info(db: Any, sim_time_iso: str) -> dict[str, Any]:
     info = dict(EMPTY_REPLAY)
     info["clock"] = sim_time_iso
+    with contextlib.suppress(Exception):  # live session first (tankerwatch.replay), kv as the fallback
+        from . import replay
+        active = replay.active()
+        if active is not None:
+            info.update(active.status_dict())
+            return info
     with contextlib.suppress(Exception):
         raw = await db.get_kv(KV_REPLAY)
         if raw:

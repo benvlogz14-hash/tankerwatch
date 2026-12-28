@@ -70,6 +70,13 @@ def test_status_ok(client):
     assert body["budget"]["cap_usd"] == 150.0
     assert body["counts"]["vessels"] == 0
     assert body["scheduler"]["disabled"] is True
+    # R3: the ceilings reported are the ones in effect (a config value above 1.0 behaves as 1.0)
+    settings.data["trading"]["max_gross_pct"] = 1.5
+    try:
+        bot = client.get("/api/status").json()["bot"]
+        assert bot["max_gross_pct"] == 1.0 and bot["max_notional_pct"] <= 1.0
+    finally:
+        settings.data["trading"]["max_gross_pct"] = 1.0
 
 
 def test_vessels_empty(client):
@@ -153,23 +160,25 @@ def test_manual_order_validation(client):
     r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "hold", "qty": 1})
     assert r.status_code == 422
     r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "type": "market"})
-    assert r.status_code in (200, 422, 503)
+    assert r.status_code == 422 and "R1" in r.text                           # futures are never tradable
 
 
 def test_paper_desk_order_and_accounts(client):
     """Paper Desk card: origin 'dashboard' + a named account always lands on the paper broker."""
-    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "origin": "dashboard",
+    client.portal.call(client.app.state.db.add_prices,
+                       [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "origin": "dashboard",
                                                 "account": "donald", "broker": "paper"})
     assert r.status_code in (200, 503), r.text
     if r.status_code == 200:
         o = r.json()
         assert o["broker"] == "paper" and o["account"] == "donald" and o["paper_only"] is True
-        assert o["status"] in ("filled", "submitted")          # no mark yet on an empty DB -> rests
+        assert o["status"] == "filled"
         assert [x["account"] for x in client.get("/api/trading/orders?account=donald").json()] == ["donald"]
         bot_orders = client.get("/api/trading/orders").json()           # default account = bot
         assert all(x["account"] == "bot" for x in bot_orders) and o["id"] not in {x["id"] for x in bot_orders}
     # a live broker can never be named per order
-    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "broker": "alpaca"})
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1, "broker": "alpaca"})
     assert r.status_code == 422
     r = client.get("/api/trading/accounts")
     assert r.status_code in (200, 503)

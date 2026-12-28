@@ -1,19 +1,23 @@
-"""Internal paper broker: deterministic, realistic fills with slippage and commissions.
+"""Internal paper broker: deterministic, realistic fills with slippage and commissions, under the founders' rules.
 
 Fill model
 ----------
 * Market orders fill immediately at the last marked price moved **one tick against** the trader
-  (buy at mark + tick, sell at mark - tick).  If no mark exists yet the order waits and fills on
-  the first ``mark()`` for that symbol.
+  (buy at mark + tick, sell at mark - tick).  A market order for a symbol that has no mark yet is
+  refused: without a price the cash rule (R1) cannot be verified.
 * Limit orders rest until the mark crosses the limit (buy: mark <= limit, sell: mark >= limit)
-  and then fill at the limit price (never better, never worse).
-* Commission: ``COMMISSION_PER_UNIT`` ($2.50 per futures contract, $0 for ETFs).
+  and then fill at the limit price (never better, never worse).  The cash rule is re-checked at
+  fill time, so a resting buy that cash can no longer cover is rejected instead of filled.
+* Commission: ``COMMISSION_PER_UNIT`` ($0 for the cash oil funds; the futures table is kept for valuation
+  of legacy rows only).
 
-Accounting model (margin style, applied uniformly to futures and ETFs)
------------------------------------------------------------------------
-Cash changes only by realized P&L and commissions; opening a position does not "spend" cash.
-``equity = cash + sum(unrealized)``, where ``unrealized = (mark - avg_price) * qty * multiplier``.
-For ETFs this is numerically identical to the classic ``cash + market_value`` formulation.
+Accounting model (cash account — founders' rules R1/R2, 2026-12-28)
+-------------------------------------------------------------------
+Buying debits ``qty x price x multiplier + commission`` from cash; selling credits it.  There is no margin:
+``equity = cash + sum(qty x mark x multiplier)``, and cash can never be negative because every order is
+checked with :func:`~tankerwatch.trading.risk.check_rules` before it is accepted (R1 never borrow, R2 no
+shorts / cash oil funds only, R3 gross exposure <= ``max_gross_pct`` x equity) and the cash guard runs again
+at fill time.  Realized P&L is still tracked per position for reporting.
 
 Named accounts
 --------------
@@ -21,7 +25,14 @@ The broker keeps one independent book per *account* (founders' decision 2026-12-
 the signal bot's, ``'jeffrey'`` and ``'donald'`` are the founders' practice desks.  Every account
 starts with ``starting_cash``; an unknown account name is created on first use.  Marks are shared
 (one market), cash / positions / pending orders / equity history are not.  ``Order.account``
-selects the book an order trades in.
+selects the book an order trades in.  The rules bind every book alike.
+
+Zero halt (R4)
+--------------
+If any book's equity reaches zero or its cash goes negative for any reason (bug, bad fill, legacy short
+position marked against it), the broker cancels every resting order, sets kv ``trading:halted = 'zero'``,
+publishes bus topic ``halt`` and refuses every new order in every book until a founder clears it
+(``POST /api/trading/reset_halt`` -> :meth:`clear_zero_halt`).
 
 Persistence
 -----------
@@ -38,15 +49,34 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 
 from ..bus import bus
+from ..config import Settings, settings as default_settings
 from ..db import DEFAULT_ACCOUNT, Database
 from ..models import Fill, Order, Portfolio, TradingPosition, utcnow
-from .broker import (MARK_PROXY, OrderRejected, commission_for, multiplier, new_order_id, round_to_tick,
-                     side_sign, tick_size)
+from .broker import (FUTURES_REJECT_MSG, MARK_PROXY, OrderRejected, commission_for, is_future, is_tradable,
+                     multiplier, new_order_id, normalise_tradable, round_to_tick, side_sign, tick_size)
+from .risk import ZERO_HALT_KEY, ZERO_HALT_MSG, ZERO_HALT_VALUE, check_rules, clamp_pct
 
 log = logging.getLogger("tankerwatch.trading.paper")
 
 #: Accounts created up front so ``accounts()`` lists them before their first trade.
 DEFAULT_ACCOUNTS: tuple[str, ...] = ("bot", "jeffrey", "donald")
+
+
+def _utc(dt: datetime) -> datetime:
+    """``dt`` as an aware UTC datetime (naive values are taken as UTC)."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def active_replay_id() -> Optional[str]:
+    """Id of the replay session that owns the clock (``tankerwatch.replay.current_id()``), else ``None``.
+
+    Never raises: the replay module is optional, and an import cycle during start-up must not break a fill.
+    """
+    try:
+        from ..replay import current_id
+        return current_id()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def normalise_account(name: Optional[str]) -> str:
@@ -90,6 +120,13 @@ class _PositionState:
         self.realized_pnl += realized
         return realized
 
+    def market_value(self, mark: Optional[float]) -> float:
+        """Signed market value (qty x mark x multiplier); the entry price stands in while unmarked."""
+        if self.qty == 0:
+            return 0.0
+        px = self.avg_price if mark is None else mark
+        return self.qty * px * multiplier(self.symbol)
+
     def unrealized(self, mark: Optional[float]) -> float:
         if mark is None or self.qty == 0:
             return 0.0
@@ -117,8 +154,19 @@ class _Book:
     def unrealized(self, marks: dict[str, float]) -> float:
         return sum(p.unrealized(marks.get(s)) for s, p in self.positions.items())
 
+    def market_value(self, marks: dict[str, float]) -> float:
+        return sum(p.market_value(marks.get(s)) for s, p in self.positions.items())
+
+    def gross(self, marks: dict[str, float], exclude: Optional[str] = None) -> float:
+        """Gross exposure |qty| x mark x multiplier, optionally without one symbol."""
+        return sum(abs(p.market_value(marks.get(s))) for s, p in self.positions.items() if s != exclude)
+
     def equity(self, marks: dict[str, float]) -> float:
-        return self.cash + self.unrealized(marks)
+        return self.cash + self.market_value(marks)
+
+    def held(self, symbol: str) -> float:
+        p = self.positions.get(symbol)
+        return p.qty if p else 0.0
 
 
 class PaperBroker:
@@ -128,14 +176,16 @@ class PaperBroker:
         db: connected :class:`Database` (orders/fills/equity are persisted through it).
         starting_cash: opening balance of every account when there is no stored history to replay.
         accounts: account names to create up front (``DEFAULT_ACCOUNTS``); others appear on first use.
+        settings: where ``trading.max_gross_pct`` / ``max_notional_pct`` / ``tradable`` are read (process default).
     """
 
     name = "paper"
     EQUITY_THROTTLE = timedelta(minutes=1)
 
     def __init__(self, db: Database, starting_cash: float = 100_000.0,
-                 accounts: Optional[Iterable[str]] = None) -> None:
+                 accounts: Optional[Iterable[str]] = None, settings: Settings | None = None) -> None:
         self.db = db
+        self.settings = settings or default_settings
         self.starting_cash = float(starting_cash)
         names = [normalise_account(a) for a in (accounts if accounts is not None else DEFAULT_ACCOUNTS)]
         if DEFAULT_ACCOUNT not in names:
@@ -144,6 +194,9 @@ class PaperBroker:
         self._books: dict[str, _Book] = {}
         self._marks: dict[str, float] = {}
         self._connected = False
+        #: R4: set when any book hit zero equity / negative cash; every submit is refused until cleared.
+        self.zero_halted = False
+        self.zero_halt_detail = ""
         self._fresh_books()
 
     def _fresh_books(self) -> None:
@@ -158,9 +211,22 @@ class PaperBroker:
             log.info("paper account '%s' opened with %.2f", key, self.starting_cash)
         return book
 
+    # ------------------------------------------------------------------ rule settings
+    @property
+    def max_gross_pct(self) -> float:
+        return clamp_pct(self.settings.get("trading.max_gross_pct", 1.0), "trading.max_gross_pct")
+
+    @property
+    def max_notional_pct(self) -> float:
+        return clamp_pct(self.settings.get("trading.max_notional_pct", 1.0), "trading.max_notional_pct")
+
+    @property
+    def tradable(self) -> tuple[str, ...]:
+        return normalise_tradable(self.settings.get("trading.tradable") or None)
+
     # ------------------------------------------------------------------ lifecycle
     async def connect(self) -> None:
-        """Rebuild every book from persisted paper orders/fills (idempotent)."""
+        """Rebuild every book from persisted paper orders/fills (idempotent); reload the zero-halt flag."""
         self._fresh_books()
         orders = {o.id: o for o in await self.db.orders(limit=100_000, account=None) if o.broker == self.name}
         for f in await self.db.fills(limit=1_000_000, account=None):
@@ -172,6 +238,9 @@ class PaperBroker:
         for o in orders.values():
             if o.status == "submitted":
                 self._book(o.account).pending[o.id] = o
+        self.zero_halted = (await self.db.get_kv(ZERO_HALT_KEY) or "") == ZERO_HALT_VALUE
+        if self.zero_halted:
+            self.zero_halt_detail = ZERO_HALT_MSG
         self._connected = True
         for book in self._books.values():
             log.info("paper account '%s' ready: cash=%.2f positions=%d pending=%d", book.account, book.cash,
@@ -190,29 +259,69 @@ class PaperBroker:
 
     # ------------------------------------------------------------------ Broker API
     async def submit(self, order: Order) -> Order:
-        """Accept ``order`` into its account's book; market orders fill now if a mark exists, limits rest."""
+        """Accept ``order`` into its account's book after the founders' rules pass; market orders fill now.
+
+        Raises :class:`OrderRejected` (never a silent rest) when R1-R4 refuse it: futures, non-tradable
+        symbol, short sale, not enough cash, over the ceiling, no mark for a market order, or the zero halt.
+        """
         if order.qty <= 0:
             raise OrderRejected("quantity must be positive")
         if order.type == "limit" and order.limit_price is None:
             raise OrderRejected("limit order needs limit_price")
+        if await self.is_zero_halted():
+            raise OrderRejected(self.zero_halt_detail or ZERO_HALT_MSG)
+        order.account = normalise_account(order.account)
+        book = self._book(order.account)
+        sym = str(order.symbol).upper()
+        order.symbol = sym
+        if is_future(sym):
+            raise OrderRejected(FUTURES_REJECT_MSG)
+        if not is_tradable(sym, self.tradable):
+            raise OrderRejected(f"{sym} is not a tradable instrument (R2: cash oil funds only: {', '.join(self.tradable)})")
+        mark = self._marks.get(sym)
+        if order.type == "market":
+            if mark is None:
+                raise OrderRejected(f"no price for {sym} yet; a market order needs a current mark (R1 cash check)")
+            fill_price = self._slipped(order, mark)
+        else:
+            fill_price = float(order.limit_price)
+        ok, reason = self._rules(book, sym, order.side, float(order.qty), fill_price)
+        if not ok:
+            raise OrderRejected(reason)
         if not order.id:
             order.id = new_order_id()
-        order.account = normalise_account(order.account)
         order.broker = self.name
         order.status = "submitted"
-        book = self._book(order.account)
+        replay_id = active_replay_id()
+        if replay_id and getattr(order, "replay_id", None) is None:
+            order.replay_id = replay_id
         await self.db.upsert_order(order)
         await bus.publish("order", order)
-        mark = self._marks.get(order.symbol)
-        if order.type == "market" and mark is not None:
-            await self._fill(book, order, self._slipped(order, mark))
-        elif order.type == "limit" and mark is not None and self._crosses(order, mark):
-            await self._fill(book, order, float(order.limit_price))
+        if order.type == "market" and replay_id:
+            # Replay rule (SPEC Addendum 3, agreed with Donald): a decision taken during a replay fills at the
+            # first stored bar strictly AFTER it, never at a price the trader has already seen. The order
+            # rests until :meth:`mark` receives that bar; the cash/short checks run again at fill time.
+            book.pending[order.id] = order
+            order.note = (order.note + " | " if order.note else "") + "awaiting next replay bar"
+            await self.db.upsert_order(order)
+            log.info("paper order %s resting until the next replay bar (%s %g %s, account %s, replay %s)",
+                     order.id, order.side, order.qty, sym, order.account, replay_id)
+        elif order.type == "market":
+            await self._fill(book, order, fill_price)
+        elif mark is not None and self._crosses(order, mark):
+            await self._fill(book, order, fill_price)
         else:
             book.pending[order.id] = order
             log.info("paper order %s resting (%s %s %g %s, account %s)", order.id, order.type, order.side,
-                     order.qty, order.symbol, order.account)
+                     order.qty, sym, order.account)
         return order
+
+    def _rules(self, book: _Book, symbol: str, side: str, qty: float, fill_price: float) -> tuple[bool, str]:
+        """R1-R3 for one prospective fill in ``book``."""
+        return check_rules(symbol, side, qty, fill_price, cash=book.cash, held_qty=book.held(symbol),
+                           gross_other=book.gross(self._marks, exclude=symbol), equity=book.equity(self._marks),
+                           max_gross_pct=self.max_gross_pct, max_notional_pct=self.max_notional_pct,
+                           tradable=self.tradable)
 
     async def cancel(self, order_id: str) -> None:
         for book in self._books.values():
@@ -242,37 +351,99 @@ class PaperBroker:
         return round(self._book(account).cash, 2)
 
     async def equity(self, account: str = DEFAULT_ACCOUNT) -> float:
-        """Cash plus unrealized P&L across all open positions of ``account``."""
+        """Cash plus the market value of every open position of ``account``."""
         return round(self._book(account).equity(self._marks), 2)
 
+    async def gross_exposure(self, account: str = DEFAULT_ACCOUNT) -> float:
+        """Sum of |qty| x mark x multiplier over the open positions of ``account`` (R3 numerator)."""
+        return round(self._book(account).gross(self._marks), 2)
+
     async def exposure(self, symbol: str, account: str = DEFAULT_ACCOUNT) -> float:
-        """Signed quantity currently held in ``symbol`` (contracts or shares) by ``account``."""
+        """Signed quantity currently held in ``symbol`` (shares) by ``account``."""
         p = self._book(account).positions.get(symbol)
         return p.qty if p else 0.0
 
-    async def mark(self, symbol: str, price: float) -> None:
-        """Update the shared mark, fill crossing orders in every book and (throttled) snapshot equity.
+    async def mark(self, symbol: str, price: float, ts: Optional[datetime] = None) -> None:
+        """Update the shared mark, fill crossing orders in every book, run the zero-halt check and (throttled)
+        snapshot equity.
 
-        A mark for a full-size contract also marks the micro priced off it (``MARK_PROXY``: ``CL=F`` -> ``MCL=F``),
-        so a resting ``MCL=F`` market order fills on the next ``CL=F`` tick and is valued with its own multiplier.
+        ``ts`` is the timestamp of the bar the mark comes from (the bot passes ``PricePoint.ts``). A market
+        order resting from a replay fills only at a bar **strictly after** the decision (``order.ts < ts``) and
+        the fill records that bar in ``Fill.bar_ts``; without ``ts`` the mark counts as the next bar.
+        A mark for a full-size contract also marks the micro priced off it (``MARK_PROXY``: ``CL=F`` -> ``MCL=F``)
+        so legacy rows stay valued; nothing can trade them any more (R1).
         """
         if price is None or price <= 0:
             return
         for micro, base in MARK_PROXY.items():
             if base == symbol and micro != symbol:
-                await self.mark(micro, price)
+                await self.mark(micro, price, ts)
         self._marks[symbol] = float(price)
+        bar_ts = _utc(ts) if ts is not None else None
         for book in list(self._books.values()):
             for oid, order in list(book.pending.items()):
                 if order.symbol != symbol:
                     continue
                 if order.type == "market":
+                    if bar_ts is not None and _utc(order.ts) >= bar_ts:
+                        continue        # this bar was already visible when the order was decided
                     book.pending.pop(oid, None)
-                    await self._fill(book, order, self._slipped(order, price))
+                    await self._fill(book, order, self._slipped(order, price), bar_ts=bar_ts)
                 elif self._crosses(order, price):
                     book.pending.pop(oid, None)
-                    await self._fill(book, order, float(order.limit_price))
+                    await self._fill(book, order, float(order.limit_price), bar_ts=bar_ts)
             await self._record_equity(book)
+        await self._check_zero()
+
+    # ------------------------------------------------------------------ R4 zero halt
+    async def is_zero_halted(self) -> bool:
+        """True while kv ``trading:halted == 'zero'`` (shared by every PaperBroker and the bot in the process)."""
+        if self.zero_halted:
+            return True
+        try:
+            flag = (await self.db.get_kv(ZERO_HALT_KEY) or "") == ZERO_HALT_VALUE
+        except Exception as e:  # noqa: BLE001
+            log.debug("zero-halt flag unreadable: %s", e)
+            return False
+        if flag:
+            self.zero_halted = True
+            self.zero_halt_detail = self.zero_halt_detail or ZERO_HALT_MSG
+        return flag
+
+    async def _check_zero(self) -> None:
+        """R4: equity <= 0 or cash < 0 in any book -> cancel resting orders, flag kv, publish ``halt``."""
+        if self.zero_halted:
+            return
+        for book in list(self._books.values()):
+            eq = book.equity(self._marks)
+            has_position = any(p.qty != 0 for p in book.positions.values())
+            if book.cash < -1e-6 or (eq <= 0 and (has_position or book.fills > 0)):
+                await self.trigger_zero_halt(f"account '{book.account}' equity {eq:,.2f}, cash {book.cash:,.2f}")
+                return
+
+    async def trigger_zero_halt(self, detail: str) -> None:
+        """Enter the zero halt: kv flag, every resting order cancelled, ``halt`` published, orders refused."""
+        self.zero_halted = True
+        self.zero_halt_detail = f"{ZERO_HALT_MSG} [{detail}]"
+        log.error("ZERO HALT (R4): %s", detail)
+        try:
+            await self.db.set_kv(ZERO_HALT_KEY, ZERO_HALT_VALUE)
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not persist zero halt: %s", e)
+        for book in list(self._books.values()):
+            for oid in list(book.pending):
+                await self.cancel(oid)
+        await bus.publish("halt", {"reason": ZERO_HALT_VALUE, "detail": detail, "ts": utcnow().isoformat(),
+                                   "accounts": [a for a in self._books]})
+        await bus.publish("log", {"ts": datetime.now(timezone.utc).isoformat(), "level": "error", "source": "paper",
+                                  "text": f"ZERO HALT (R4): {detail}; all trading stopped until reset_halt"})
+
+    async def clear_zero_halt(self) -> None:
+        """Founder action (``POST /api/trading/reset_halt``): clear the flag; books are left as they are."""
+        self.zero_halted = False
+        self.zero_halt_detail = ""
+        await self.db.set_kv(ZERO_HALT_KEY, "")
+        log.warning("zero halt cleared by operator")
 
     # ------------------------------------------------------------------ accounts
     def account_names(self) -> list[str]:
@@ -296,16 +467,26 @@ class PaperBroker:
         key = normalise_account(account)
         positions = await self.positions(key)
         return Portfolio(ts=utcnow(), cash=await self.cash(key), equity=await self.equity(key), positions=positions,
-                         daily_pnl=await self.day_pnl(key), broker=self.name, account=key)
+                         daily_pnl=await self.day_pnl(key), broker=self.name, account=key,
+                         halted=self.zero_halted, halt_reason=self.zero_halt_detail if self.zero_halted else "")
 
     async def accounts(self) -> list[dict[str, Any]]:
-        """``[{account, equity, cash, day_pnl, positions_count}]`` for every known account."""
+        """``[{account, equity, cash, day_pnl, positions_count, gross_exposure, gross_pct, over_cap}]`` per account.
+
+        ``over_cap`` is the R3 warning for manual desks (the bot's book trims itself).
+        """
         out = []
+        cap = self.max_gross_pct
         for key in self.account_names():
             book = self._books[key]
-            out.append({"account": key, "equity": await self.equity(key), "cash": await self.cash(key),
+            equity = await self.equity(key)
+            gross = await self.gross_exposure(key)
+            pct = round(gross / equity, 4) if equity > 0 else (0.0 if gross == 0 else 1.0)
+            out.append({"account": key, "equity": equity, "cash": await self.cash(key),
                         "day_pnl": await self.day_pnl(key),
-                        "positions_count": sum(1 for p in book.positions.values() if p.qty != 0)})
+                        "positions_count": sum(1 for p in book.positions.values() if p.qty != 0),
+                        "gross_exposure": gross, "gross_pct": pct, "over_cap": gross > cap * max(equity, 0.0) + 1e-6,
+                        "zero_halted": self.zero_halted})
         return out
 
     # ------------------------------------------------------------------ extras used by the bot/UI
@@ -344,23 +525,51 @@ class PaperBroker:
 
     @staticmethod
     def _apply_fill(book: _Book, fill: Fill) -> None:
+        """Cash accounting: a buy spends ``qty x price x mult`` (+ commission), a sell receives it (- commission)."""
         pos = book.positions.setdefault(fill.symbol, _PositionState(fill.symbol))
-        realized = pos.apply_fill(fill.side, fill.qty, fill.price)
-        book.cash += realized - fill.commission
+        pos.apply_fill(fill.side, fill.qty, fill.price)
+        book.cash -= side_sign(fill.side) * fill.qty * fill.price * multiplier(fill.symbol) + fill.commission
         book.commissions_paid += fill.commission
         book.fills += 1
 
-    async def _fill(self, book: _Book, order: Order, price: float) -> None:
+    async def _fill(self, book: _Book, order: Order, price: float, bar_ts: Optional[datetime] = None) -> None:
+        fee = commission_for(order.symbol, order.qty)
+        if order.side == "buy":
+            cost = order.qty * price * multiplier(order.symbol) + fee
+            if cost > book.cash + 1e-6:
+                # Belt and braces (R1): a resting limit that cash can no longer cover is rejected, never filled.
+                order.status = "rejected"
+                order.note = (order.note + " | " if order.note else "") + \
+                    f"fill refused: cost ${cost:,.2f} exceeds cash ${book.cash:,.2f} (R1: never borrow)"
+                await self.db.upsert_order(order)
+                await bus.publish("order", order)
+                log.warning("paper fill REFUSED [%s] %s %g %s @ %.4f: cash %.2f < cost %.2f (R1)", book.account,
+                            order.side, order.qty, order.symbol, price, book.cash, cost)
+                return
+        elif order.qty > book.held(order.symbol) + 1e-9:
+            order.status = "rejected"
+            order.note = (order.note + " | " if order.note else "") + \
+                f"fill refused: sell {order.qty:g} exceeds {max(book.held(order.symbol), 0):g} held (R2: no shorts)"
+            await self.db.upsert_order(order)
+            await bus.publish("order", order)
+            log.warning("paper fill REFUSED [%s] %s %g %s: would go short (R2)", book.account, order.side, order.qty,
+                        order.symbol)
+            return
+        extra: dict[str, Any] = {}
+        if bar_ts is not None and "bar_ts" in getattr(Fill, "model_fields", {}):
+            extra["bar_ts"] = bar_ts
+        if getattr(order, "replay_id", None) and "replay_id" in getattr(Fill, "model_fields", {}):
+            extra["replay_id"] = order.replay_id
         fill = Fill(order_id=order.id, ts=utcnow(), symbol=order.symbol, side=order.side, qty=order.qty,
-                    price=price, commission=commission_for(order.symbol, order.qty), account=book.account)
+                    price=price, commission=fee, account=book.account, **extra)
         self._apply_fill(book, fill)
         order.status = "filled"
         await self.db.add_fill(fill)
         await self.db.upsert_order(order)
         await bus.publish("fill", fill)
         await bus.publish("order", order)
-        log.info("paper fill [%s] %s %g %s @ %.4f (comm %.2f)", book.account, order.side, order.qty, order.symbol,
-                 price, fill.commission)
+        log.info("paper fill [%s] %s %g %s @ %.4f (comm %.2f) cash now %.2f", book.account, order.side, order.qty,
+                 order.symbol, price, fill.commission, book.cash)
         await self._record_equity(book, force=True)
 
     async def _record_equity(self, book: _Book, force: bool = False) -> None:

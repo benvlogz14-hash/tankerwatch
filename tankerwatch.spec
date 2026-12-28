@@ -22,6 +22,9 @@ hidden += collect_submodules("websockets")
 hidden += collect_submodules("aiosqlite")
 hidden += collect_submodules("yfinance")
 hidden += ["pydantic", "pydantic_core", "yaml", "httpx", "anyio", "sniffio", "h11", "multipart"]
+# zoneinfo needs the IANA database; Windows has none, so the ``tzdata`` package must travel with the build
+# (Donald's finding 5: pandas/yfinance market-hours code raised ZoneInfoNotFoundError in the frozen app).
+hidden += ["tzdata", "zoneinfo"]
 for optional in ("webview", "ib_insync", "alpaca"):
     try:
         __import__(optional)
@@ -35,9 +38,9 @@ datas = [
 ]
 if os.path.isdir(os.path.join(ROOT, "docs")):
     datas.append((os.path.join(ROOT, "docs"), "docs"))
-for pkg in ("yfinance", "pandas", "numpy"):
+for pkg in ("yfinance", "pandas", "numpy", "tzdata"):
     try:
-        datas += collect_data_files(pkg)
+        datas += collect_data_files(pkg, include_py_files=(pkg == "tzdata"))
     except Exception:
         pass
 

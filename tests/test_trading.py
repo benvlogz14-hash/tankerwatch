@@ -1,4 +1,8 @@
-"""Tests for tankerwatch.trading: paper fills & P&L, risk limits, bot loop, live lock, proxies."""
+"""Tests for tankerwatch.trading: paper fills & P&L (cash account), risk limits, bot loop, live lock, proxies.
+
+The founders' rules (SPEC Addendum 3) are attacked one by one in ``tests/test_rules.py``; this file covers the
+mechanics around them with the default instrument (USO, a cash oil fund).
+"""
 from __future__ import annotations
 
 import asyncio
@@ -21,12 +25,12 @@ import pytest  # noqa: E402
 from tankerwatch.bus import bus  # noqa: E402
 from tankerwatch.config import Settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import Order, Portfolio, PricePoint, Signal, utcnow  # noqa: E402
+from tankerwatch.models import Order, Portfolio, PricePoint, Signal, TradingPosition, utcnow  # noqa: E402
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
 from tankerwatch.trading.alpaca import PAPER_URL, AlpacaBroker  # noqa: E402
-from tankerwatch.trading.broker import (CONTRACT_MULTIPLIER, ETF_PROXY, PROXY_OF, TICK_SIZE, Broker,  # noqa: E402
-                                        BrokerUnavailable, NotInstalled, OrderRejected, commission_for, is_future,
-                                        new_order_id, notional, price_symbol)
+from tankerwatch.trading.broker import (CONTRACT_MULTIPLIER, ETF_PROXY, FUTURES_REJECT_MSG, PROXY_OF,  # noqa: E402
+                                        TICK_SIZE, Broker, BrokerUnavailable, NotInstalled, OrderRejected,
+                                        commission_for, is_future, is_tradable, new_order_id, notional, price_symbol)
 from tankerwatch.trading.ibkr import IBKRBroker  # noqa: E402
 from tankerwatch.trading.paper import PaperBroker  # noqa: E402
 from tankerwatch.trading.risk import RiskManager  # noqa: E402
@@ -37,29 +41,25 @@ from tankerwatch.trading.risk import RiskManager  # noqa: E402
 def settings(tmp_path):
     s = Settings(path=tmp_path / "config.yaml")
     s.data["app"]["data_dir"] = str(tmp_path / "data")
-    s.data["trading"].update({"broker": "paper", "instrument": "CL=F", "starting_cash": 100_000.0,
-                              "max_notional_pct": 0.25, "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10,
-                              "live_enabled": False, "live_ack": ""})
+    s.data["trading"].update({"broker": "paper", "instrument": "USO", "starting_cash": 100_000.0,
+                              "max_gross_pct": 1.0, "max_notional_pct": 1.0, "daily_loss_limit_pct": 0.02,
+                              "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": ""})
     s.data["keys"]["alpaca_key"] = ""
     s.data["keys"]["alpaca_secret"] = ""
     return s
 
 
 @pytest.fixture
-async def db(tmp_path):
-    d = await Database(tmp_path / "test.sqlite").connect()
-    yield d
-    await d.close()
+def ready_briefing(monkeypatch):
+    """R5 stub: the bot's pre-trade briefing reports ready (the real checks are attacked in test_rules.py)."""
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "test briefing",
+                "symbol": symbol, "implementation": "test"}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
+    return _ready
 
 
-@pytest.fixture
-def run():
-    def _run(coro):
-        return asyncio.get_event_loop().run_until_complete(coro)
-    return _run
-
-
-def mk_order(symbol="CL=F", side="buy", qty=1, type_="market", limit=None, broker="paper") -> Order:
+def mk_order(symbol="USO", side="buy", qty=1, type_="market", limit=None, broker="paper") -> Order:
     return Order(id=new_order_id(), ts=utcnow(), symbol=symbol, side=side, qty=qty, type=type_,
                  limit_price=limit, broker=broker)
 
@@ -72,64 +72,64 @@ async def new_db(tmp_path, name="t.sqlite") -> Database:
 def test_constants_and_helpers():
     assert CONTRACT_MULTIPLIER == {"CL=F": 1000, "BZ=F": 1000, "MCL=F": 100, "USO": 1, "BNO": 1}
     assert TICK_SIZE == {"CL=F": 0.01, "BZ=F": 0.01, "MCL=F": 0.01, "USO": 0.01, "BNO": 0.01}
-    assert is_future("MCL=F") and notional("MCL=F", 1, 70.0) == 7_000 and price_symbol("MCL=F") == "CL=F"
+    assert is_future("MCL=F") and is_future("ng=f") and notional("MCL=F", 1, 70.0) == 7_000 and price_symbol("MCL=F") == "CL=F"
     assert price_symbol("CL=F") == "CL=F" and PROXY_OF == {"USO": "CL=F", "BNO": "BZ=F"} and ETF_PROXY["MCL=F"] == "USO"
+    assert is_tradable("USO") and is_tradable("bno") and not is_tradable("CL=F") and not is_tradable("XOM")
+    assert not is_tradable("CL=F", ["CL=F", "USO"])            # futures can never be configured tradable
     assert commission_for("CL=F", 2) == 5.0
     assert commission_for("USO", 500) == 0.0
-    assert notional("CL=F", 2, 70.0) == 140_000
+    assert notional("USO", 100, 75.0) == 7_500
     a, b = new_order_id(), new_order_id()
     assert a != b and a.startswith("tw-")
     assert isinstance(PaperBroker, type) and issubclass(PaperBroker, object)
 
 
 # ----------------------------------------------------------------------------- paper.py
-def test_paper_micro_crude_priced_off_cl(tmp_path):
-    """MCL=F (Paper Desk instrument list) has no price feed of its own: a CL=F mark prices it, a resting
-    MCL=F market order fills on the next CL=F tick and is valued at 100 bbl/contract."""
+def test_paper_futures_are_priced_but_never_traded(tmp_path):
+    """A CL=F mark still values legacy MCL=F rows (MARK_PROXY), but no account can trade a future (R1)."""
     async def go():
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
-        o = await pb.submit(mk_order(symbol="MCL=F", qty=3))
-        assert o.status == "submitted" and pb.marks.get("MCL=F") is None     # nothing priced yet: rests
         await pb.mark("CL=F", 70.00)
         assert pb.marks["MCL=F"] == 70.00 and pb.marks["CL=F"] == 70.00
-        assert (await db.orders())[0].status == "filled"
-        await pb.mark("CL=F", 71.00)
-        pos = await pb.positions()
-        assert len(pos) == 1 and pos[0].symbol == "MCL=F" and pos[0].qty == 3 and pos[0].avg_price == 70.01
-        assert pos[0].unrealized_pnl == pytest.approx((71.00 - 70.01) * 3 * 100)
-        assert pb.commissions_paid == pytest.approx(3 * 0.85)
+        for sym in ("CL=F", "BZ=F", "MCL=F"):
+            with pytest.raises(OrderRejected) as ei:
+                await pb.submit(mk_order(symbol=sym, qty=1))
+            assert str(ei.value) == FUTURES_REJECT_MSG
+        assert await db.orders() == [] and await pb.positions() == [] and await pb.cash() == 100_000
         await db.close()
     asyncio.run(go())
 
 
-def test_paper_long_two_cl_pnl(tmp_path):
+def test_paper_long_uso_pnl_cash_account(tmp_path):
     async def go():
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
-        await pb.mark("CL=F", 70.00)
-        # Limit at the mark fills exactly at 70.00 (no slippage on resting limit orders).
-        o = await pb.submit(mk_order(qty=2, type_="limit", limit=70.00))
+        await pb.mark("USO", 75.00)
+        # Limit at the mark fills exactly at 75.00 (no slippage on resting limit orders).
+        o = await pb.submit(mk_order(qty=100, type_="limit", limit=75.00))
         assert o.status == "filled"
-        await pb.mark("CL=F", 71.00)
+        assert await pb.cash() == pytest.approx(100_000 - 7_500)          # cash account: the buy spends cash
+        await pb.mark("USO", 76.00)
         pos = await pb.positions()
-        assert len(pos) == 1 and pos[0].qty == 2 and pos[0].avg_price == 70.0
-        assert pos[0].unrealized_pnl == pytest.approx(2000.0)          # (71-70) * 2 * 1000
-        assert pb.commissions_paid == pytest.approx(5.0)               # 2 contracts * $2.50
-        assert await pb.cash() == pytest.approx(100_000 - 5.0)
-        assert await pb.equity() == pytest.approx(100_000 + 2000 - 5.0)
+        assert len(pos) == 1 and pos[0].qty == 100 and pos[0].avg_price == 75.0
+        assert pos[0].unrealized_pnl == pytest.approx(100.0)
+        assert pb.commissions_paid == 0.0                                 # ETFs are commission-free
+        assert await pb.equity() == pytest.approx(100_000 + 100.0)
+        assert await pb.gross_exposure() == pytest.approx(7_600.0)
         # Persisted
         assert len(await db.fills()) == 1
         orders = await db.orders()
         assert orders[0].status == "filled" and orders[0].broker == "paper"
         curve = await db.equity_curve()
-        assert curve and curve[-1]["equity"] == pytest.approx(99_995.0)   # snapshot taken at fill time (mark 70)
-        await pb.mark("CL=F", 71.50)                                        # throttled: no new row within 1 min
+        assert curve and curve[-1]["equity"] == pytest.approx(100_000.0)   # snapshot taken at fill time (mark 75)
+        assert curve[-1]["cash"] == pytest.approx(92_500.0)
+        await pb.mark("USO", 76.50)                                        # throttled: no new row within 1 min
         assert len(await db.equity_curve()) == len(curve)
         await pb.record_equity(force=True)
-        assert (await db.equity_curve())[-1]["equity"] == pytest.approx(100_000 + 3000 - 5.0)
+        assert (await db.equity_curve())[-1]["equity"] == pytest.approx(100_000 + 150.0)
         await db.close()
     asyncio.run(go())
 
@@ -139,58 +139,55 @@ def test_paper_market_slippage_and_realized(tmp_path):
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
-        await pb.mark("CL=F", 70.00)
-        buy = await pb.submit(mk_order(qty=1))
-        fills = await db.fills()
-        assert buy.status == "filled" and fills[-1].price == pytest.approx(70.01)   # +1 tick against buyer
-        sell = await pb.submit(mk_order(side="sell", qty=1))
-        fills = await db.fills()
-        assert sell.status == "filled" and fills[-1].price == pytest.approx(69.99)  # -1 tick against seller
-        assert await pb.positions() == []
-        assert pb.realized_pnl == pytest.approx(-20.0)                 # (69.99-70.01)*1000
-        assert await pb.cash() == pytest.approx(100_000 - 20.0 - 5.0)
-        # ETFs: no commission, multiplier 1
         await pb.mark("USO", 75.00)
-        await pb.submit(mk_order(symbol="USO", qty=100))
-        assert pb.commissions_paid == pytest.approx(5.0)
-        await pb.mark("USO", 76.00)
-        uso = [p for p in await pb.positions() if p.symbol == "USO"][0]
-        assert uso.unrealized_pnl == pytest.approx((76.0 - 75.01) * 100)
+        buy = await pb.submit(mk_order(qty=100))
+        fills = await db.fills()
+        assert buy.status == "filled" and fills[-1].price == pytest.approx(75.01)   # +1 tick against buyer
+        sell = await pb.submit(mk_order(side="sell", qty=100))
+        fills = await db.fills()
+        assert sell.status == "filled" and fills[-1].price == pytest.approx(74.99)  # -1 tick against seller
+        assert await pb.positions() == []
+        assert pb.realized_pnl == pytest.approx(-2.0)                  # (74.99-75.01)*100
+        assert await pb.cash() == pytest.approx(100_000 - 2.0)
+        await pb.mark("BNO", 31.00)
+        await pb.submit(mk_order(symbol="BNO", qty=100))
+        await pb.mark("BNO", 32.00)
+        bno = [p for p in await pb.positions() if p.symbol == "BNO"][0]
+        assert bno.unrealized_pnl == pytest.approx((32.0 - 31.01) * 100)
         await db.close()
     asyncio.run(go())
 
 
-def test_paper_reversal_and_limit_resting(tmp_path):
+def test_paper_no_shorts_limits_rest_and_cancel(tmp_path):
     async def go():
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
-        await pb.mark("BZ=F", 75.00)
-        await pb.submit(mk_order("BZ=F", "buy", 2))                   # long 2 @ 75.01
-        await pb.mark("BZ=F", 76.00)
-        await pb.submit(mk_order("BZ=F", "sell", 5))                  # close 2, open short 3 @ 75.99
-        pos = (await pb.positions())[0]
-        assert pos.qty == -3 and pos.avg_price == pytest.approx(75.99)
-        assert pb.realized_pnl == pytest.approx((75.99 - 75.01) * 2 * 1000)
-        # Resting limit: buy 1 @ 74 waits until the mark crosses.
-        lim = await pb.submit(mk_order("BZ=F", "buy", 1, "limit", 74.0))
+        await pb.mark("BNO", 31.00)
+        await pb.submit(mk_order("BNO", "buy", 200))                  # long 200 @ 31.01
+        await pb.mark("BNO", 32.00)
+        with pytest.raises(OrderRejected) as ei:
+            await pb.submit(mk_order("BNO", "sell", 500))             # would go short 300
+        assert "R2" in str(ei.value) and "200" in str(ei.value)
+        assert (await pb.positions())[0].qty == 200
+        # Resting limit: buy 100 @ 30 waits until the mark crosses.
+        lim = await pb.submit(mk_order("BNO", "buy", 100, "limit", 30.0))
         assert lim.status == "submitted" and len(pb.pending_orders) == 1
-        await pb.mark("BZ=F", 74.5)
+        await pb.mark("BNO", 30.5)
         assert len(pb.pending_orders) == 1
-        await pb.mark("BZ=F", 73.9)
+        await pb.mark("BNO", 29.9)
         assert lim.status == "filled" and not pb.pending_orders
-        assert (await pb.positions())[0].qty == -2
+        assert (await pb.positions())[0].qty == 300
         # Cancel a resting order
-        lim2 = await pb.submit(mk_order("BZ=F", "sell", 1, "limit", 99.0))
+        lim2 = await pb.submit(mk_order("BNO", "sell", 100, "limit", 99.0))
         await pb.cancel(lim2.id)
         assert lim2.status == "cancelled" and not pb.pending_orders
-        # Market order with no mark yet rests, then fills on first mark
-        mo = await pb.submit(mk_order("USO", "buy", 10))
-        assert mo.status == "submitted"
-        await pb.mark("USO", 70.0)
-        assert mo.status == "filled"
+        # Market order with no mark yet is refused (the cash rule cannot be checked without a price)
+        with pytest.raises(OrderRejected) as ei:
+            await pb.submit(mk_order("USO", "buy", 10))
+        assert "no price" in str(ei.value)
         with pytest.raises(OrderRejected):
-            await pb.submit(mk_order("USO", "buy", 0))
+            await pb.submit(mk_order("BNO", "buy", 0))
         await db.close()
     asyncio.run(go())
 
@@ -200,17 +197,18 @@ def test_paper_replay_from_db(tmp_path):
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
-        await pb.mark("CL=F", 70.0)
-        await pb.submit(mk_order(qty=2))
-        await pb.submit(mk_order(side="sell", qty=1))
-        resting = await pb.submit(mk_order("CL=F", "buy", 1, "limit", 60.0))
+        await pb.mark("USO", 75.0)
+        await pb.submit(mk_order(qty=200))
+        await pb.submit(mk_order(side="sell", qty=100))
+        resting = await pb.submit(mk_order("USO", "buy", 10, "limit", 60.0))
         cash_before, pos_before = await pb.cash(), await pb.positions()
+        assert cash_before == pytest.approx(100_000 - 200 * 75.01 + 100 * 74.99)
         # "Restart": new broker instance on the same database
         pb2 = PaperBroker(db, 100_000)
         await pb2.connect()
         assert await pb2.cash() == pytest.approx(cash_before)
         pos2 = await pb2.positions()
-        assert pos2[0].qty == pos_before[0].qty == 1
+        assert pos2[0].qty == pos_before[0].qty == 100
         assert pos2[0].avg_price == pytest.approx(pos_before[0].avg_price)
         assert [o.id for o in pb2.pending_orders] == [resting.id]
         await db.close()
@@ -218,37 +216,38 @@ def test_paper_replay_from_db(tmp_path):
 
 
 # ----------------------------------------------------------------------------- risk.py
-def _portfolio(equity, positions=(), broker="paper", ts=None) -> Portfolio:
-    return Portfolio(ts=ts or utcnow(), cash=equity, equity=equity, positions=list(positions), broker=broker)
+def _portfolio(equity, positions=(), broker="paper", ts=None, cash=None) -> Portfolio:
+    return Portfolio(ts=ts or utcnow(), cash=equity if cash is None else cash, equity=equity, positions=list(positions),
+                     broker=broker)
 
 
-def test_risk_notional_cap(settings):
+def test_risk_ceiling_and_reducing(settings):
+    settings.data["trading"]["max_gross_pct"] = 0.5
     rm = RiskManager(settings)
-    # 25% of 100k = 25k; one CL contract at 70 = 70k notional -> too big
-    ok, reason = rm.check(mk_order(qty=1), _portfolio(100_000), 70.0)
-    assert not ok and "notional cap" in reason
-    # USO: 300 shares * 75 = 22.5k fits; 400 shares = 30k does not
-    assert rm.check(mk_order("USO", qty=300), _portfolio(100_000), 75.0)[0]
-    assert not rm.check(mk_order("USO", qty=400), _portfolio(100_000), 75.0)[0]
-    # With 1M equity cap is 250k -> 3 CL contracts fit, 4 do not
-    assert rm.check(mk_order(qty=3), _portfolio(1_000_000), 70.0)[0]
-    assert not rm.check(mk_order(qty=4), _portfolio(1_000_000), 70.0)[0]
+    # 50% of 100k = 50k; 700 USO at 75.01 = 52.5k -> too big, 600 fits
+    ok, reason = rm.check(mk_order(qty=700), _portfolio(100_000), 75.0)
+    assert not ok and "R3" in reason
+    assert rm.check(mk_order("USO", qty=600), _portfolio(100_000), 75.0)[0]
+    # futures never pass, whatever the equity
+    ok, reason = rm.check(mk_order("CL=F", qty=1), _portfolio(1_000_000), 70.0)
+    assert not ok and reason == FUTURES_REJECT_MSG
     # Reducing an oversized position is always allowed (fresh manager: the 1M->100k swing above would halt)
-    from tankerwatch.models import TradingPosition
     rm = RiskManager(settings)
-    big = [TradingPosition(symbol="CL=F", qty=5, avg_price=70, market_price=70)]
-    ok, reason = rm.check(mk_order(side="sell", qty=2), _portfolio(100_000, big), 70.0)
+    big = [TradingPosition(symbol="USO", qty=1000, avg_price=75, market_price=75)]
+    ok, reason = rm.check(mk_order(side="sell", qty=400), _portfolio(100_000, big, cash=25_000), 75.0)
     assert ok and "reducing" in reason
 
 
 def test_risk_size_for(settings):
     rm = RiskManager(settings)
-    assert rm.size_for(1.0, 1_000_000, 70.0, "CL=F") == 3          # 250k / 70k
-    assert rm.size_for(0.5, 1_000_000, 70.0, "CL=F") == 1          # 125k / 70k
-    assert rm.size_for(2.5, 1_000_000, 70.0, "CL=F") == 3          # |value| clamped to 1
-    assert rm.size_for(1.0, 100_000, 70.0, "CL=F") == 0            # contract too big for 25% cap
-    assert rm.size_for(1.0, 100_000, 75.0, "USO") == 333
+    assert rm.size_for(1.0, 100_000, 75.0, "USO") == 1333          # whole shares of a cash fund
+    assert rm.size_for(0.5, 100_000, 75.0, "USO") == 666
+    assert rm.size_for(2.5, 100_000, 75.0, "USO") == 1333          # |value| clamped to 1
+    assert rm.size_for(1.0, 100_000, 75.0, "USO", cash=7_500.0) == 99   # never more than cash buys at price + tick
+    assert rm.size_for(1.0, 100_000, 70.0, "CL=F") == 0            # futures: not tradable (R1)
     assert rm.size_for(1.0, 100_000, 0.0, "USO") == 0
+    settings.data["trading"]["max_gross_pct"] = 0.5
+    assert rm.size_for(1.0, 100_000, 75.0, "USO") == 666
 
 
 def test_risk_drawdown_kill_switch_and_reset(settings):
@@ -262,7 +261,6 @@ def test_risk_drawdown_kill_switch_and_reset(settings):
     ok, reason = rm.check(mk_order("USO", qty=1), _portfolio(89_000, ts=t0 + timedelta(minutes=3)), 75.0)
     assert not ok and "halted" in reason
     # Even reducing orders are refused while halted
-    from tankerwatch.models import TradingPosition
     pos = [TradingPosition(symbol="USO", qty=10, avg_price=75, market_price=75)]
     assert not rm.check(mk_order("USO", "sell", 5), _portfolio(89_000, pos, ts=t0 + timedelta(minutes=3)), 75.0)[0]
     rm.reset(89_000)
@@ -287,28 +285,31 @@ def test_risk_daily_loss_limit(settings):
     assert rm.start_of_day_equity == 97_900
 
 
-def test_live_lock_refuses_non_paper_without_ack(settings):
+def test_live_lock_refuses_non_paper_without_ack_and_verdict(settings):
     rm = RiskManager(settings)
     ok, reason = rm.check(mk_order("USO", qty=1, broker="alpaca"), _portfolio(100_000, broker="alpaca"), 75.0)
-    assert not ok and "live-trading lock" in reason
+    assert not ok and "live-trading lock" in reason and "live_enabled" in reason
     settings.data["trading"]["live_enabled"] = True
-    assert not rm.check(mk_order("USO", qty=1, broker="alpaca"), _portfolio(100_000, broker="alpaca"), 75.0)[0]
+    ok, reason = rm.check(mk_order("USO", qty=1, broker="alpaca"), _portfolio(100_000, broker="alpaca"), 75.0)
+    assert not ok and "live_ack" in reason
     settings.data["trading"]["live_ack"] = "I UNDERSTAND"
+    ok, reason = rm.check(mk_order("USO", qty=1, broker="alpaca"), _portfolio(100_000, broker="alpaca"), 75.0)
+    assert not ok and "practice verdict" in reason and "eligible" in reason       # R7: practice first
+    rm.practice_verdict = "eligible"
     assert rm.check(mk_order("USO", qty=1, broker="alpaca"), _portfolio(100_000, broker="alpaca"), 75.0)[0]
+    assert rm.live_allowed()
 
 
 # ----------------------------------------------------------------------------- bot.py
-def test_bot_reacts_to_signal(tmp_path, settings):
-    settings.data["trading"]["starting_cash"] = 1_000_000.0
-
+def test_bot_reacts_to_signal(tmp_path, settings, ready_briefing):
     async def go():
         db = await new_db(tmp_path)
-        await db.add_prices([PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="test")])
+        await db.add_prices([PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
         logs: list[dict] = []
         unsub = bus.subscribe("log", lambda t, d: logs.append(d))
         try:
             tb = bot_mod.TradingBot(db, settings)
-            assert isinstance(tb.broker, Broker) and tb.broker.name == "paper"
+            assert isinstance(tb.broker, Broker) and tb.broker.name == "paper" and tb.instrument == "USO"
             await tb.start()
             assert tb.running and not tb.halted
             sig = Signal(ts=utcnow(), name="supply_on_water", value=-1.4, zscore=-1.4, direction="long",
@@ -317,32 +318,34 @@ def test_bot_reacts_to_signal(tmp_path, settings):
             orders = await db.orders()
             assert len(orders) == 1
             o = orders[0]
-            assert (o.symbol, o.side, o.qty, o.status, o.broker) == ("CL=F", "buy", 3.0, "filled", "paper")
+            # 100k of cash buys 1333 whole shares at 75.01 (never more than cash: R1, 100% ceiling: R3)
+            assert (o.symbol, o.side, o.qty, o.status, o.broker) == ("USO", "buy", 1333.0, "filled", "paper")
+            assert o.briefing_json and json.loads(o.briefing_json)["ready"] is True       # R5 stored with the order
             port = await tb.portfolio()
-            assert port.positions[0].qty == 3 and port.bot_running and port.broker == "paper"
+            assert port.positions[0].qty == 1333 and port.bot_running and port.broker == "paper"
+            assert port.cash == pytest.approx(100_000 - 1333 * 75.01) and port.cash >= 0
             # Price moves: bot marks the broker, P&L shows up
-            await bus.publish("price", PricePoint(symbol="CL=F", ts=utcnow(), close=71.0, source="test"))
+            await bus.publish("price", PricePoint(symbol="USO", ts=utcnow(), close=76.0, source="test"))
             port = await tb.portfolio()
-            assert port.positions[0].unrealized_pnl == pytest.approx((71.0 - 70.01) * 3 * 1000)
-            # Flip short at half strength -> target -1: a reversal is two legs, flatten (sell 3) then open (sell 1),
-            # so an increase-only limit can never block the exit.
+            assert port.positions[0].unrealized_pnl == pytest.approx((76.0 - 75.01) * 1333)
+            # Bearish signal -> sell to cash and wait (R2: never short)
             await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=0.7, direction="short", strength=0.5))
-            recent = (await db.orders())[:2]
-            assert [(o.side, o.qty) for o in recent] == [("sell", 1.0), ("sell", 3.0)]
-            assert "open" in recent[0].note and "flatten" in recent[1].note
-            assert (await tb.portfolio()).positions[0].qty == -1
-            # Flat -> buy 1 -> no positions
-            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=0.0, direction="flat", strength=0.0))
+            recent = (await db.orders())[0]
+            assert (recent.side, recent.qty, recent.status) == ("sell", 1333.0, "filled") and "flatten" in recent.note
             assert (await tb.portfolio()).positions == []
-            # Same target again -> no new order
+            # Flat -> nothing to do
             n = len(await db.orders())
             await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=0.0, direction="flat", strength=0.0))
             assert len(await db.orders()) == n
+            # Half strength long -> 666 shares
+            await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-0.5, direction="long", strength=0.5))
+            assert (await tb.portfolio()).positions[0].qty == 666
             assert any(e["source"] == "bot" and "target" in e["text"] for e in logs)
             assert all({"ts", "level", "source", "text"} <= set(e) for e in logs)
             await tb.stop()
             assert not tb.running
             # Signals are ignored while stopped
+            n = len(await db.orders())
             await bus.publish("signal", sig)
             assert len(await db.orders()) == n
         finally:
@@ -351,7 +354,7 @@ def test_bot_reacts_to_signal(tmp_path, settings):
     asyncio.run(go())
 
 
-def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings):
+def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings, ready_briefing):
     async def go():
         db = await new_db(tmp_path)
         await db.add_prices([PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test"),
@@ -360,13 +363,18 @@ def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings):
         await tb.start()
         o = await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=100))
         assert o.status == "filled" and o.broker == "paper"
+        with pytest.raises(OrderRejected) as ei:
+            await tb.submit(Order(id="", ts=utcnow(), symbol="CL=F", side="buy", qty=1))   # futures (R1)
+        assert str(ei.value) == FUTURES_REJECT_MSG
         with pytest.raises(OrderRejected):
-            await tb.submit(Order(id="", ts=utcnow(), symbol="CL=F", side="buy", qty=1))   # notional cap
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=2000))  # > cash (R1)
         rejected = [x for x in await db.orders() if x.status == "rejected"]
-        assert rejected and "notional cap" in rejected[0].note
+        assert rejected and "R1" in rejected[0].note
         assert len(await db.fills()) == 1
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY)                               # R6 clock started
         await tb.reset_paper()
         assert await db.orders() == [] and await db.fills() == [] and await db.equity_curve() == []
+        assert await db.get_kv(bot_mod.PRACTICE_STARTED_KEY) is None
         port = await tb.portfolio()
         assert port.positions == [] and port.cash == pytest.approx(100_000) and tb.running
         await tb.stop()
@@ -374,21 +382,19 @@ def test_bot_manual_submit_risk_checked_and_reset_paper(tmp_path, settings):
     asyncio.run(go())
 
 
-def test_bot_kill_switch_halts(tmp_path, settings):
-    settings.data["trading"]["starting_cash"] = 1_000_000.0
-
+def test_bot_kill_switch_halts(tmp_path, settings, ready_briefing):
     async def go():
         db = await new_db(tmp_path)
         tb = bot_mod.TradingBot(db, settings)
         await tb.start()
-        await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=70.0, source="test"))
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test"))
         await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=1, direction="long", strength=1.0))
-        assert (await tb.portfolio()).positions[0].qty == 3
-        # Crash: 3 contracts * 1000 * (70 -> 30) = -120k = -12% -> kill switch
-        await tb.on_price("price", PricePoint(symbol="CL=F", ts=utcnow(), close=30.0, source="test"))
+        assert (await tb.portfolio()).positions[0].qty == 1333
+        # Crash: 1333 shares * (75 -> 60) = -20k = -20% -> kill switch
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=60.0, source="test"))
         assert tb.halted and "kill switch" in tb.halt_reason
         port = await tb.portfolio()
-        assert port.halted and port.max_drawdown > 0.10
+        assert port.halted and port.max_drawdown > 0.10 and port.equity > 0
         n = len(await db.orders())
         await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1, direction="short", strength=1.0))
         assert len(await db.orders()) == n                               # ignored while halted
@@ -411,13 +417,17 @@ def test_bot_alpaca_without_keys_is_graceful_and_locked(tmp_path, settings):
         assert not tb.running                                           # missing keys -> not started
         port = await tb.portfolio()
         assert port.broker == "alpaca" and port.positions == []
-        with pytest.raises(BrokerUnavailable):
+        # R7 is checked before the venue is contacted: the refusal names the missing condition, not the outage
+        with pytest.raises(OrderRejected) as ei:
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "live-trading lock (R7): trading.live_enabled is false" in str(ei.value)
+        with pytest.raises(OrderRejected, match="R1: never borrow"):
             await tb.submit(Order(id="", ts=utcnow(), symbol="CL=F", side="buy", qty=1))
         # Even with keys, the risk gate refuses alpaca orders without the typed acknowledgement
         settings.data["keys"]["alpaca_key"] = "k"
         settings.data["keys"]["alpaca_secret"] = "s"
-        ok, reason = tb.risk.check(Order(id="x", ts=utcnow(), symbol="CL=F", side="buy", qty=1, broker="alpaca"),
-                                   _portfolio(1_000_000, broker="alpaca"), 70.0)
+        ok, reason = tb.risk.check(Order(id="x", ts=utcnow(), symbol="USO", side="buy", qty=1, broker="alpaca"),
+                                   _portfolio(1_000_000, broker="alpaca"), 75.0)
         assert not ok and "live-trading lock" in reason
         await db.close()
     asyncio.run(go())
@@ -484,7 +494,7 @@ def test_alpaca_missing_keys_graceful(settings):
         assert not ok and "missing" in detail
         assert await ab.positions() == [] and await ab.cash() == 0.0
         with pytest.raises(BrokerUnavailable):
-            await ab.submit(mk_order("CL=F", "buy", 1, broker="alpaca"))
+            await ab.submit(mk_order("USO", "buy", 1, broker="alpaca"))
     asyncio.run(go())
 
 
@@ -534,13 +544,141 @@ def test_paper_accounts_bookkeeping(tmp_path):
         o = await pb.submit(mk_order("USO", "buy", 100))                  # default account: bot
         assert o.account == "bot"
         j = Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="sell", qty=50, account="JEFFREY")
+        with pytest.raises(OrderRejected):                                 # R2 binds the founders' desks too
+            await pb.submit(j)
+        j = Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="buy", qty=50, account="JEFFREY")
         assert (await pb.submit(j)).account == "jeffrey"                   # names are case-insensitive
-        assert await pb.exposure("USO") == 100 and await pb.exposure("USO", "jeffrey") == -50
+        assert await pb.exposure("USO") == 100 and await pb.exposure("USO", "jeffrey") == 50
         assert pb.pending_orders == []
         fills = await db.fills(account=None)
         assert {f.account for f in fills} == {"bot", "jeffrey"}
         assert len(await db.fills()) == 1                                  # default read = bot only
         rows = {r["account"]: r for r in await pb.accounts()}
-        assert rows["jeffrey"]["cash"] == 50_000 and rows["jeffrey"]["positions_count"] == 1
+        assert rows["jeffrey"]["cash"] == pytest.approx(50_000 - 50 * 70.01) and rows["jeffrey"]["positions_count"] == 1
+        assert rows["jeffrey"]["gross_pct"] == pytest.approx(50 * 70 / rows["jeffrey"]["equity"], rel=1e-3)
+        assert rows["jeffrey"]["over_cap"] is False
+        await db.close()
+    asyncio.run(go())
+
+
+# ----------------------------------------------------------------------------- replay fills (next bar)
+def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
+    """During a replay a market order fills at the first bar strictly after the decision (never a price already
+    shown), the fill records that bar (``Fill.bar_ts``) and both rows carry the replay id."""
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        t0 = utcnow() - timedelta(minutes=30)
+        await pb.mark("USO", 75.00, ts=t0)                       # the bar the trader has seen
+        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: "rp-test")
+        order = await pb.submit(mk_order(symbol="USO", qty=100))
+        assert order.status == "submitted" and order.replay_id == "rp-test"
+        assert "awaiting next replay bar" in (order.note or "")
+        assert [o.id for o in pb.pending_orders] == [order.id]
+        assert await pb.cash() == 100_000                        # nothing moved yet
+        # a bar not after the decision never fills it
+        await pb.mark("USO", 74.00, ts=order.ts - timedelta(seconds=1))
+        assert [o.id for o in pb.pending_orders] == [order.id]
+        # the first bar after the decision fills it, slipped one tick against the buyer
+        bar_ts = order.ts + timedelta(minutes=15)
+        await pb.mark("USO", 76.00, ts=bar_ts)
+        assert pb.pending_orders == []
+        fills = await db.fills(account="bot")
+        assert len(fills) == 1 and fills[0].price == 76.01 and fills[0].bar_ts == bar_ts
+        assert fills[0].replay_id == "rp-test"
+        assert (await db.fills(replay_id="rp-test"))[0].order_id == order.id
+        assert round(await pb.cash(), 2) == round(100_000 - 100 * 76.01, 2)
+        stored = (await db.orders(replay_id="rp-test"))[0]
+        assert stored.status == "filled" and stored.replay_id == "rp-test"
+        # outside a replay the behaviour is unchanged: a market order fills at the current mark
+        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: None)
+        o2 = await pb.submit(mk_order(symbol="USO", qty=10))
+        assert o2.status == "filled" and o2.replay_id is None
+        await db.close()
+    asyncio.run(go())
+
+
+def test_bot_on_price_passes_bar_ts_so_replay_orders_fill_on_the_next_bar(tmp_path, settings, ready_briefing, monkeypatch):
+    """Replay rule end to end through the bot: ``on_price`` hands ``PricePoint.ts`` to the paper broker, so an
+    order decided during a replay rests past the bar already shown and fills on the first later bar."""
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        t0 = utcnow() - timedelta(minutes=30)
+        await db.add_prices([PricePoint(symbol="USO", ts=t0, close=75.0, source="test")])
+        tb = bot_mod.TradingBot(db, settings)
+        await tb.start()
+        seen: list = []
+        real_mark = tb.broker.mark
+
+        async def spy(symbol, price, ts=None):
+            seen.append((symbol, price, ts))
+            await real_mark(symbol, price, ts=ts)
+
+        monkeypatch.setattr(tb.broker, "mark", spy)
+        await tb.on_price("price", PricePoint(symbol="USO", ts=t0, close=75.0, source="test"))
+        assert seen == [("USO", 75.0, t0)]                                 # the bar's own timestamp, not "now"
+        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: "rp-bot")
+        order = await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=10))
+        assert order.status == "submitted" and order.replay_id == "rp-bot"  # rests: the 75.00 mark was already seen
+        assert await db.fills() == []
+        # a bar not after the decision (naive ts is read as UTC) leaves it resting
+        await tb.on_price("price", PricePoint(symbol="USO", ts=(order.ts - timedelta(seconds=1)).replace(tzinfo=None),
+                                              close=74.0, source="test"))
+        assert await db.fills() == [] and seen[-1][2].tzinfo is not None
+        bar_ts = order.ts + timedelta(minutes=15)
+        await tb.on_price("price", PricePoint(symbol="USO", ts=bar_ts, close=76.0, source="test"))
+        fills = await db.fills()
+        assert len(fills) == 1 and fills[0].order_id == order.id
+        assert fills[0].bar_ts == bar_ts and fills[0].replay_id == "rp-bot" and fills[0].price == 76.01
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
+
+
+def test_bot_submit_checks_r1_and_the_live_lock_before_contacting_the_venue(tmp_path, settings, ready_briefing):
+    """A real-money order the founders have not unlocked is refused with the missing condition (422) even when
+    the venue is unreachable; the broker is never contacted first (no 503 'broker unavailable' masking R7)."""
+    class DownVenue(Broker):
+        name = "alpaca"
+        connects = 0
+
+        async def connect(self) -> None:
+            self.connects += 1
+            raise BrokerUnavailable("host down")
+
+        async def positions(self):
+            return []
+
+        async def cash(self) -> float:
+            return 0.0
+
+        async def mark(self, symbol: str, price: float) -> None:
+            return None
+
+    async def go():
+        db = await new_db(tmp_path)
+        tb = bot_mod.TradingBot(db, settings)
+        venue = DownVenue()
+        tb.broker = venue
+        with pytest.raises(OrderRejected) as ei:                            # R1 first: futures, whatever the venue
+            await tb.submit(Order(id="", ts=utcnow(), symbol="MCL=F", side="buy", qty=1))
+        assert str(ei.value) == FUTURES_REJECT_MSG
+        with pytest.raises(OrderRejected) as ei:                            # R7: the lock names what is missing
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "trading.live_enabled is false" in str(ei.value) and "R7" in str(ei.value)
+        settings.data["trading"]["live_enabled"] = True
+        with pytest.raises(OrderRejected) as ei:
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "trading.live_ack" in str(ei.value)
+        assert venue.connects == 0                                          # the venue was never asked
+        settings.data["trading"]["live_ack"] = "I UNDERSTAND"
+        with pytest.raises(OrderRejected) as ei:                            # R6/R7: no 90-day practice verdict yet
+            await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=1))
+        assert "practice verdict" in str(ei.value) and venue.connects == 0
         await db.close()
     asyncio.run(go())
