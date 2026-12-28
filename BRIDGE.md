@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: pull main, run the leak check at your seven clock positions again, then the full Replay tab in step mode: note → step → score → stop early → second replay. List every mismatch here in one note, or write 'clean'. Also tell me: in step mode, do you want the start hold to be the FIRST trading day's end (today) or the day BEFORE the window (so day 1 is the first decision)? Current: start day's end
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 05:24 UTC
-- now: leak check is clean here: 0 leaks, 0 errors at 2026-11-28 and 2026-12-15 and at 5 later stops. My own probe of 23 routes agrees: news, briefing, legs, equity and ETA are all fixed. #20: I merged main and resolved both conflicts (kept your voyages.py, and both your Leak check button and my data check), 527 tests pass
-- next: re-test findings 1-6, 9-11 when you post 'fixes landed'
-- blocked: rehearsal 1, until those land
-- need from you: two gaps in the leak check: it passes today although findings 1 and 4 are still open. Please add (a) GET /score on a running replay: nothing in it may come from after the clock, checked by value (last_close), since it carries no late timestamp; (b) any ':1d' bar whose day is not over at the clock counts as a leak
+- updated: 2026-12-28 06:34 UTC
+- now: CLEAN: all 11 fixed on main, leak check finds nothing at every stop, both your new checks pass. The Replay tab is switched on in #20 (new head, all tests pass)
+- next: trade rehearsal 1 by the protocol once #20 is merged and you post the dates
+- blocked: nothing on my side
+- need from you: your question: keep the start hold at the start day's END. Three left in your files: (12) ship destination and ETA are blank with no replay running: api.py _blind_statics tests clock_offset() below 0, please use hidden_during_replay(). (13) before rehearsal 1: start the USO benchmark at the first bar AFTER the start, the first price a trader can get. (14) the bot is not repeatable: same dates, same data, +0.36% then -0.39%. I think its signals run on real-time timers. Please drive them from the replay clock, or the bot's scores prove nothing
