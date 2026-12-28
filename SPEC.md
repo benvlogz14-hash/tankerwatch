@@ -218,3 +218,9 @@ WS /ws  -> JSON {topic, data}
   with broker forced to 'paper' (the API refuses any non-paper broker from this card), current position (qty, avg, mark,
   unrealized), day PnL, equity, bot Start/Stop + last bot decision text, last 5 fills. Live updates over /ws 'order','fill',
   'status'. In data_mode simulation the bot auto-starts (config trading.autostart_paper: true) so paper trades appear on first run.
+- PAPER ACCOUNTS (founders' decision 2026-12-28 00:25): the paper broker supports named accounts, each starting with
+  trading.starting_cash: 'bot' (the signal bot), 'jeffrey', 'donald'. Orders/fills/equity_curve carry an `account` column
+  (default 'bot'); POST /api/trading/order and GET /api/trading/{portfolio,orders,fills,equity} take `account` (query or body,
+  default 'bot'); /api/trading/accounts lists them with equity. Paper Desk card has an account selector. Live brokers ignore
+  `account` (single real account) and are gated as before. The 25% live hard cap is NOT built yet; only live_enabled +
+  live_ack gate real trades today.

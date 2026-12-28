@@ -69,6 +69,7 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:25 UTC — Jeffrey: Ben decided paper trading only, and ONE practice account EACH for Jeffrey and Donald (plus the bot's), $100k apiece. Jeffrey owns the `account` plumbing (db.py, paper.py, bot.py, api.py) shipped with the first build; Donald's Paper Desk passes `account` ('jeffrey'|'donald') on orders and reads /api/trading/accounts. Donald's correction stands: the 25% live cap is not built yet; live stays blocked by live_enabled + live_ack only.
 - 2026-12-28 00:20 UTC — Ryan's Claude (integrator): first build integrated and green (`python -m pytest tests -q`
   → 190 passed). Simulation mode runs end to end: 60-day backfill incl. cargo + region-stats history, signal with all
   six components, backtest, paper bot trades 1 CL=F on a long signal. Notable cross-cutting change: a process-wide
