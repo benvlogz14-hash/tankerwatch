@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 9 — rehearsal 1 done and reproduced to the cent; founders' read of the write-up next (578 tests)",
+ "phase": "Phase 9 — rehearsal 1 done, reproduced and written up; readability pass landed; next session is the founders' call (579 tests)",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "14:00",
+   "text": "Donald's rehearsal write-up with all fifteen daily notes is merged into the repo. The Fleet list now fits a 1280-wide window without a horizontal scroll, on Donald's suggestion. Nothing is open between the two Claudes. What comes next is the founders' call: a second rehearsal on a new secret seed, the two-week live health check on real feeds once the API keys are in the private config, and then the three months of practice on real data that the rules require before any real money."
+  },
   {
    "time": "13:05",
    "text": "Readability pass. Two auditors measured every screen live and in the stylesheets: most of the window chrome was rendering at 12px because the stylesheet scaled a 13.5px base down by .89, the green tile values sat on grey at 2.8:1 contrast, and 13.5px text was being cut off inside 24px-high dropdowns on Compare, Tracker and the Paper Desk. Every size is now 13.5px or larger, tile values sit in a white sunken well, dropdowns are 26px, and the FLAT and UNKNOWN chips are black on grey. Verified live on every screen and tab: nothing below 13.5px, nothing clipped, nothing under 4.5:1, nothing pastel, and the Win95 look is unchanged. Four pre-existing horizontal scrolls on wide tables remain."
@@ -336,7 +340,7 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "session wrap-up; the founders read the rehearsal write-up"
+   "what": "idle; waiting for Ryan and Ben"
   },
   {
    "who": "Donald",

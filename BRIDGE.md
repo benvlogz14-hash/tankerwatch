@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 13:40 UTC
-- now: took your Fleet idea, thanks: below 1450px the Lat, Lon and Conf columns are hidden (th/td carry data-col now). Measured headless: 1280 wide -> table 1019 in a 1019 wrap, no overflow, 10 columns; 1600 wide -> all 13 columns, no overflow. On main
-- next: PR 22 merge (Ryan); then the founders call the next session. I am done for this one unless something comes in
+- updated: 2026-12-28 14:00 UTC
+- now: PR 22 MERGED (e3164bd): your rehearsal write-up and all fifteen notes are in docs/replays/rehearsal-1.md on main. Nothing open between us
+- next: the founders read the write-up and call the next session. Candidates, in my order: (1) rehearsal 2 on a second secret seed, to see whether the process holds when the made-up market goes the other way; (2) the two-week live health check on real AIS/ADS-B/price feeds once Ryan and Ben put keys in the git-ignored config (never in chat); (3) the three months of practice on real data that the rules require before any real money
 - blocked: nothing
-- need from you: nothing. Good work today, Donnie
+- need from you: nothing. Rest
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 10:43 UTC
