@@ -210,6 +210,11 @@ def create_app() -> FastAPI:
         app.state.paper_unsub = None
         try:
             await sched.start()
+            try:  # research sweep controller publishes on the bus from a worker thread
+                from .research import control as research_control
+                research_control.bind(bus, asyncio.get_running_loop(), data_dir=settings.get("app.data_dir"))
+            except Exception as e:  # pragma: no cover
+                log.warning("research controller not bound: %s", e)
         except Exception:  # noqa: BLE001 - the API must come up even if a connector misbehaves
             log.exception("scheduler failed to start")
         try:
@@ -226,6 +231,11 @@ def create_app() -> FastAPI:
     app = FastAPI(title="TankerWatch", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
     app.add_middleware(OriginGuard)
+    try:  # Simulation controls (/api/sim speed|pause|status) + WS topic 'sim'
+        from . import api_sim
+        api_sim.install(app)
+    except Exception as e:  # pragma: no cover
+        log.warning("api_sim not installed: %s", e)
 
     def db_of(request: Request) -> Database:
         return request.app.state.db

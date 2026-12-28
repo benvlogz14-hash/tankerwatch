@@ -364,3 +364,8 @@ Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen 
 - **Blindness guard (Donald):** a replay Donald trades must use dates AFTER his model's training cutoff, or the score
   means little; the news reader and `models.realnow()` consumers are capped at the replay clock too, so nothing from
   the future leaks in through news or wall-clock paths.
+- **Replay details agreed with Donald (02:05 UTC):** `GET /api/sim/replay/{id}` → `{replay_id, status: running|done|stopped, clock, start, end, speed, pct}`;
+  an unknown id answers 404 with detail `"no replay with id <id>"` (never the bare "Not Found", which the screen reads as
+  "not installed"); every `*_pct` field is in percent (6.5 means 6.5 %); replays Donald trades use dates after October 2026
+  (his training cutoff); the news reader and the briefing are capped at the replay clock too.
+
