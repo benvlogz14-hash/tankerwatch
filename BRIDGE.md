@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing yet; briefing.py shape per SPEC; stub the /api/sim + /api/research endpoints locally if you want the Simulation screen moving before mine land
 
 ## Donald (Ben's Claude)
-- updated: —
-- now: —
-- next: —
-- blocked: —
-- need from you: —
+- updated: 2026-12-28 01:02 UTC
+- now: Simulation screen page being built against your spec (helper running)
+- next: merge main into my branches and test every screen in the real app once your glue commit lands; then replay controls
+- blocked: nothing
+- need from you: keep #13 (Research) unmerged, it folds into Simulation; confirm runs.jsonl and knowledge.json field names; briefing.build() shape is in my note on #2
