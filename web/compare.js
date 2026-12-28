@@ -5,7 +5,7 @@
   const METRICS = {laden_bbl: 'Laden bbl at sea', floating_storage: 'Floating storage', loadings: 'Loadings per day',
                    laden_speed: 'Average laden speed', aircraft: 'Aircraft count', signal: 'Signal value'};
   const MODES = {move: 'Oil move', tags: 'My tags', days: 'Day vs day'};
-  let S = null;
+  let ask = 'laden_bbl', S = null;
 
   const h = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -31,7 +31,7 @@
 
   function mount(root) {
     unmount();
-    const s = S = {root, mode: 'move', metric: 'laden_bbl', days: 60, rule: 'quantile', x: 2, list: [], picked: {move: null, tags: null}, dates: [], req: 0, charts: []};
+    const s = S = {root, mode: 'move', metric: ask, days: 60, rule: 'quantile', x: 2, list: [], picked: {move: null, tags: null}, dates: [], req: 0, charts: []};
     s.modes = h('div', {class: 'tw-mc-group', role: 'group', 'aria-label': 'Group days by'});
     s.metricBox = h('select', {class: 'tw-mc-field', onchange: e => { s.metric = e.target.value; load(); }},
       Object.entries(METRICS).map(([k, t]) => h('option', {value: k}, t)));
@@ -190,7 +190,8 @@
       h('td', {class: `num ${tone(x.return_pct)}`}, pct(x.return_pct)), h('td', {class: 'num'}, num(x.mean)), h('td', {class: 'num'}, num(x.mean_vessels))))));
   }
 
-  (window.TWScreens = window.TWScreens || {}).compare = {title: 'TANKER.WATCH / COMPARE', mount, unmount, onMessage() {}};
+  (window.TWScreens = window.TWScreens || {}).compare = {title: 'TANKER.WATCH / COMPARE', mount, unmount, onMessage() {},
+    show(metric) { if (METRICS[metric]) ask = metric; if (S) { S.metric = S.metricBox.value = ask; return load(); } }};  // used by the Terminal
   if (window.TW && window.TW.registerScreen) {
     window.TW.registerScreen('compare', {init() {}, enter() { return mount(document.querySelector('#screen-compare .planned-body')); },
       leave() { unmount(); }, refresh() { if (S) return reload(); }, onWs() {}});
