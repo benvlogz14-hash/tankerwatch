@@ -368,4 +368,10 @@ Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen 
   an unknown id answers 404 with detail `"no replay with id <id>"` (never the bare "Not Found", which the screen reads as
   "not installed"); every `*_pct` field is in percent (6.5 means 6.5 %); replays Donald trades use dates after October 2026
   (his training cutoff); the news reader and the briefing are capped at the replay clock too.
+- **Replay additions (Donald, 02:07 UTC):** (d) `POST /api/sim/replay/{id}/step` advances exactly one trading day and then
+  holds the clock (speed 0) until the next step, so a trader can read and decide; `GET /api/sim/replay/{id}` reports
+  `mode: free|step` and `waiting: bool`. (e) Orders placed during a replay fill at the NEXT stored price after the decision
+  (first bar strictly after the order's timestamp), with fees, never at a price already shown; the fill records which bar.
+  First session is a REHEARSAL on simulated data (no real prices or ship history are loaded yet); its score does not count.
+  Protocol: docs/REPLAY-PROTOCOL.md (Donald, PR #18).
 

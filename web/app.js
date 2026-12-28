@@ -648,6 +648,7 @@
       return '<li role="none"><a class="tree-node" role="treeitem" tabindex="-1" href="#' + s.id + '" data-screen="' + s.id + '">' + icon(s.icon, 16) + '<span class="label">' + esc(s.label) + '</span><span class="badge" id="tree-badge-' + s.id + '"></span></a></li>';
     }
     const grp = $('#tree-modules'); const grpNode = $('[data-group]', grp);
+    if (!SCREENS.some((x) => x.planned)) grp.style.display = 'none';
     const toggleGrp = () => { grp.classList.toggle('collapsed'); const open = !grp.classList.contains('collapsed'); grp.setAttribute('aria-expanded', open); $('.expander', grpNode).textContent = open ? '▾' : '▸'; };
     $('.expander', grpNode).addEventListener('click', toggleGrp);
     grpNode.addEventListener('dblclick', toggleGrp);
@@ -656,7 +657,7 @@
     const toggle = () => { root.classList.toggle('collapsed'); const open = !root.classList.contains('collapsed'); root.setAttribute('aria-expanded', open); $('.expander', rootNode).textContent = open ? '▾' : '▸'; };
     $('.expander', rootNode).addEventListener('click', toggle);
     rootNode.addEventListener('dblclick', toggle);
-    tree.addEventListener('keydown', (e) => {
+    tree.onkeydown = (e) => {  // one handler: the tree is rebuilt for each added screen, and a second one would move two rows per key
       const nodes = $$('.tree-node', tree).filter((n) => n.offsetParent !== null);
       const i = nodes.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); (nodes[i + 1] || nodes[nodes.length - 1]).focus(); }
@@ -668,7 +669,7 @@
       else if (e.key === 'Enter' || e.key === ' ') {
         const a = document.activeElement; if (a && a.dataset.screen) { e.preventDefault(); navigate(a.dataset.screen); } else if (a === rootNode) { e.preventDefault(); toggle(); }
       }
-    });
+    };
   }
 
   function updateTreeSelection(id) {
