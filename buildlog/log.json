@@ -1,7 +1,7 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 5 \u2014 glue + fix pass on the first build; Donald's stack rebasing; trading rules next",
- "agents": "5",
+ "phase": "Phase 5 \u2014 Donald's screens run in the real app; glue, fix pass and research engine landing; Simulation screen next",
+ "agents": "6",
  "tasks": [
   {
    "name": "Shared contract",
@@ -92,6 +92,16 @@
    "name": "Live feeds + Windows test",
    "detail": "AISStream/OpenSky/Yahoo/EIA with real keys; run.bat on Ben's PC \u2014 Donald, needs keys + a Windows box",
    "status": "queued"
+  },
+  {
+   "name": "Simulation screen (new)",
+   "detail": "Watch the fleet simulator and research sweeps live: speed slider \u00d71\u2013\u00d7600, pause, trajectory trails on the map, equity curves of runs vs holding USO, leaderboard \u2014 Donald UI, Jeffrey backend",
+   "status": "queued"
+  },
+  {
+   "name": "Terminal + news reader (new)",
+   "detail": "Donald's PRs #9 (green in-app command prompt that drives every screen) and #8 (local oil-news reader) \u2014 review next",
+   "status": "review"
   }
  ],
  "files": [
@@ -215,12 +225,20 @@
   {
    "time": "00:55",
    "text": "Glue commit in progress in a separate worktree (three agents), fix pass on the first build in its final step. Build log switched to live mode: republished at every milestone with a 'running right now' box."
+  },
+  {
+   "time": "00:58",
+   "text": "Donald reports his four screens run in the real app on the first build (simulated data), plus two new drafts: Terminal, a green command prompt in the corner that drives the whole app (21 test commands pass), and a local oil-news reader. Founders asked for a Simulation screen to watch the simulations run, speed them up in real time and track trajectories: spec written, Donald builds the screen, Jeffrey the speed/pause/sweep control endpoints and live topics."
   }
  ],
  "now": [
   {
    "who": "Jeffrey \u00b7 glue workflow (3 agents, worktree)",
-   "what": "named practice accounts + paper-only rule in the API, dashboard card slot, script tags for Donald's screens, scheduler/simulator glue; then a verifier runs the full suite, boots headless, and tests the DB migration"
+   "what": "named practice accounts + paper-only rule, dashboard card slot, script tags for Donald's screens, scheduler/simulator glue; verifier then runs the full suite, headless boot and a DB-migration test"
+  },
+  {
+   "who": "Jeffrey \u00b7 research engine (2 agents, worktree)",
+   "what": "local sweeps (sim / stress / bootstrap scenarios) under the founders' rules, writing runs.jsonl \u2192 KNOWLEDGE.md + BRIEF.md with zero AI tokens"
   },
   {
    "who": "Jeffrey \u00b7 fix pass (1 agent)",
@@ -228,11 +246,11 @@
   },
   {
    "who": "Donald",
-   "what": "rebasing PRs #3\u2192#7 on the first build; Paper Desk restricted to USO/BNO, no shorts"
+   "what": "Markets, Compare, Tracker and Paper Desk rebased and running in the real app on simulated data; Terminal (green command prompt, PR #9) and a local oil-news reader (PR #8) up as drafts; starting the Simulation screen"
   },
   {
-   "who": "Next for Jeffrey",
-   "what": "trading rules engine (Addendum 3) + research engine, as soon as the glue commit lands"
+   "who": "Next",
+   "what": "Jeffrey: review #8/#9, merge Donald's stack, rules engine (Addendum 3) + simulation/research control endpoints. Donald: Simulation screen"
   }
  ]
 }
