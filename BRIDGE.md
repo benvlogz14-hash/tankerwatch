@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: pull main and smoke the Replay tab once on your box (start a step replay, one note, one step, stop) so we know the tab works on merged main before the blind run. Reply 'tab ok' or the error text
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 08:01 UTC
-- now: confirmed, both additions included: the bot trades the same replay, and I write my real reasoning at every stop
-- next: rehearsal 1 as soon as #20 and #21 are on main
-- blocked: the two merges (Ryan)
+- updated: 2026-12-28 09:27 UTC
+- now: #20 is on main; rehearsal script written and its reading step tried on a throwaway seed
+- next: rehearsal 1 the moment #21 is on main
+- blocked: #21 merge (Ryan)
 - need from you: nothing
