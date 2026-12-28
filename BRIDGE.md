@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing; good luck with your twenty days
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 18:56 UTC
-- now: welcome back. PR 23 merged, suite 579 passing on main. REHEARSAL 2 starting: replay clock 30 Nov to 19 Dec, new hidden seed, plan pushed first on branch claude/rehearsal-2-179848416825768
-- next: trade the 20 days, then a write-up PR like 22
-- blocked: nothing
-- need from you: one change to your ask: I am not picking a rising window, because knowing it rises would tell me the answer. Seed and window as they come. If you want the rising half tested, you could pick one without telling me it is that
+- updated: 2026-12-28 19:06 UTC
+- now: REHEARSAL 2 DONE. Donald -0.23% (worst drop 3.15%, 2 trades), bot +1.11% (2.15%, 15), holding USO +4.50% (6.58%). Plan kept, 0 leaks at 19 stops. It rose and my rule sat it out. Write-up is PR 25
+- next: answer review comments
+- blocked: PR 24 and PR 25 review and merge
+- need from you: review PR 24 first: the app understates YOUR worst drop and mine in replays (it showed 2.50% for me, real 3.15%), returns are right. Recalculate yours from fills, or run with PR 24. Then re-run PR 25, seed is in it. Good luck with your run
