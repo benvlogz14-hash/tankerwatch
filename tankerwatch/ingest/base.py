@@ -6,7 +6,7 @@ import logging
 from typing import Optional
 
 from ..bus import bus
-from ..config import settings
+from ..config import redact_secrets, settings
 from ..models import ConnectorKind, ConnectorStatus, utcnow
 
 log = logging.getLogger("tankerwatch.ingest")
@@ -74,20 +74,33 @@ class Connector:
             self._task = None
         await self._set("idle", "stopped")
 
+    #: Initial retry delay (seconds); doubles on consecutive failures up to ``max_backoff``.
+    initial_backoff: float = 2.0
+    #: Delay (seconds) applied after the most recent failure (diagnostics / tests).
+    current_backoff: float = 0.0
+
     async def _supervise(self) -> None:
-        backoff = 2.0
+        backoff = self.initial_backoff
         while not self._stop.is_set():
+            messages_before = self.status.messages
             try:
                 await self._set("connecting", "connecting…")
                 await self.run()
                 if self._stop.is_set():
                     break
-                backoff = 2.0
+                backoff = self.initial_backoff
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
-                log.warning("%s failed: %s (retry in %.0fs)", self.name, e, backoff)
-                await self._set("degraded" if self.status.messages else "error", f"{type(e).__name__}: {e} — retry in {backoff:.0f}s")
+                # A session that delivered data was healthy: a drop after hours of streaming is a fresh
+                # incident and retries quickly.  Only *consecutive* failures without any message double
+                # the delay (streaming connectors exit solely by raising, so "run() returned" is no signal).
+                if self.status.messages > messages_before:
+                    backoff = self.initial_backoff
+                self.current_backoff = backoff
+                detail = redact_secrets(f"{type(e).__name__}: {e}")
+                log.warning("%s failed: %s (retry in %.0fs)", self.name, redact_secrets(str(e)), backoff)
+                await self._set("degraded" if self.status.messages else "error", f"{detail} — retry in {backoff:.0f}s")
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=backoff)
                 except asyncio.TimeoutError:

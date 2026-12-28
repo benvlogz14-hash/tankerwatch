@@ -40,9 +40,16 @@ FLOATING_SOG_KN = 1.0
 UNDERWAY_SOG_KN = 3.0
 MIN_DRAUGHT_DELTA_M = 0.3         # smaller changes are trim/typo noise
 MAX_TRACK_SCANS = 40              # cap per run on db.track() calls for new floating candidates
+TRACK_SCAN_ROWS = 4000            # newest rows of the 10-day window to inspect per candidate
 POSITION_MAX_AGE_HOURS = 48.0
 EVENT_WINDOW_HOURS = 24.0
 FLOATING_KV_PREFIX = "floating:"
+#: A run of moving samples only breaks a stationary spell when it is sustained: at least this many
+#: consecutive samples with SOG >= FLOATING_SOG_KN, or spanning at least MOVING_MIN_MINUTES.  A single
+#: GPS/yaw blip of 1-1.5 kn while swinging at anchor does not reset the floating-storage clock.
+MOVING_MIN_SAMPLES = 3
+MOVING_MIN_MINUTES = 30.0
+SUMMARY_WINDOW_HOURS = 25.0       # GLOBAL history fetched for the 24 h deltas (by time, not by row count)
 
 
 def _iso(dt: datetime) -> str:
@@ -90,14 +97,28 @@ class _Acc:
 # --------------------------------------------------------------------------------------
 # Floating storage
 # --------------------------------------------------------------------------------------
-def stationary_since(track: list[Position], sog_limit: float = FLOATING_SOG_KN) -> datetime | None:
-    """Timestamp where the trailing run of SOG < ``sog_limit`` positions begins (None if moving)."""
+def stationary_since(track: list[Position], sog_limit: float = FLOATING_SOG_KN,
+                     min_moving_samples: int = MOVING_MIN_SAMPLES,
+                     min_moving_minutes: float = MOVING_MIN_MINUTES) -> datetime | None:
+    """Timestamp where the trailing stationary spell (SOG < ``sog_limit``) begins, or None if the vessel
+    is moving.
+
+    Walking back from the newest sample, a *sustained* run of moving samples (>= ``min_moving_samples``
+    consecutive, or spanning >= ``min_moving_minutes``) ends the spell; shorter runs are treated as
+    noise and skipped.  If the newest samples themselves form a sustained moving run → None.
+    """
     since: datetime | None = None
+    moving_run: list[Position] = []     # consecutive moving samples, newest first
     for p in reversed(track):           # track is oldest → newest
-        if p.sog_kn is not None and p.sog_kn < sog_limit:
-            since = p.ts
-        else:
-            break
+        moving = p.sog_kn is None or p.sog_kn >= sog_limit
+        if moving:
+            moving_run.append(p)
+            span_min = (moving_run[0].ts - p.ts).total_seconds() / 60.0
+            if len(moving_run) >= min_moving_samples or span_min >= min_moving_minutes:
+                break
+            continue
+        moving_run = []
+        since = p.ts
     return since
 
 
@@ -146,6 +167,16 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
             await _forget_floating(db, mmsi)
             del known[mmsi]
 
+    async def _scan(p: Position) -> datetime | None:
+        try:
+            # newest=True: a vessel that steamed within the window can have >> 4000 fixes; the tail
+            # (where the stationary spell lives) must never be cut off by the row cap.
+            track = await db.track(p.mmsi, hours=24 * (FLOATING_MIN_DAYS + 3), limit=TRACK_SCAN_ROWS, newest=True)
+        except Exception:  # noqa: BLE001
+            log.debug("track scan failed for %s", p.mmsi, exc_info=True)
+            return None
+        return stationary_since(track) if track else p.ts
+
     scans = 0
     for p in candidates:
         if p.mmsi in known:
@@ -153,18 +184,28 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
         if scans >= max_scans:
             break                       # pick up the rest on the next run
         scans += 1
-        try:
-            track = await db.track(p.mmsi, hours=24 * (FLOATING_MIN_DAYS + 3), limit=4000)
-        except Exception:  # noqa: BLE001
-            log.debug("track scan failed for %s", p.mmsi, exc_info=True)
-            continue
-        since = stationary_since(track) if track else p.ts
+        since = await _scan(p)
         if since is None:
             continue
         known[p.mmsi] = since
         await db.set_kv(f"{FLOATING_KV_PREFIX}{p.mmsi}", _iso(since))
 
     min_age = timedelta(days=FLOATING_MIN_DAYS)
+    # Spare budget: re-check memoised vessels that do not qualify yet (closest to 7 days first). A memo
+    # written off a movement blip can only move *earlier* here, never later.
+    pending = sorted((m for m, ts in known.items() if (now - ts) < min_age), key=lambda m: known[m])
+    by_mmsi = {p.mmsi: p for p in candidates}
+    for mmsi in pending:
+        if scans >= max_scans:
+            break
+        p = by_mmsi.get(mmsi)
+        if p is None:
+            continue
+        scans += 1
+        since = await _scan(p)
+        if since is not None and since < known[mmsi]:
+            known[mmsi] = since
+            await db.set_kv(f"{FLOATING_KV_PREFIX}{mmsi}", _iso(since))
     return {m: ts for m, ts in known.items() if (now - ts) >= min_age}
 
 
@@ -284,8 +325,13 @@ def _latest_per_region(rows: list[RegionStats]) -> dict[str, RegionStats]:
 
 
 async def fleet_summary(db: Any) -> dict[str, Any]:
-    """Dashboard tiles: the latest GLOBAL row plus a per-region table and 24 h change figures."""
-    rows = await db.region_stats(limit=len(REGIONS) * 60 + 60)
+    """Dashboard tiles: the latest GLOBAL row plus a per-region table and 24 h change figures.
+
+    The latest per-region rows come from the two most recent runs; the 24 h deltas use the GLOBAL
+    history fetched *by time* (``SUMMARY_WINDOW_HOURS``), so they work at any scheduler cadence
+    (10 min live, 6 simulated hours in simulation) instead of depending on a row count.
+    """
+    rows = await db.region_stats(limit=(len(REGIONS) + 1) * 2)
     if not rows:
         rows = await compute_region_stats(db)
     latest = _latest_per_region(rows)
@@ -293,9 +339,15 @@ async def fleet_summary(db: Any) -> dict[str, Any]:
 
     # 24 h-ago GLOBAL row for deltas (closest row at or before now-24h).
     cutoff = g.ts - timedelta(hours=24)
+    try:
+        history: list[RegionStats] = await db.region_stats(region=GLOBAL, limit=100_000,
+                                                           since=g.ts - timedelta(hours=SUMMARY_WINDOW_HOURS))
+    except TypeError:  # older Database without the ``since`` parameter
+        history = [r for r in await db.region_stats(region=GLOBAL, limit=5000)
+                   if r.ts >= g.ts - timedelta(hours=SUMMARY_WINDOW_HOURS)]
     prev: RegionStats | None = None
-    for r in rows:
-        if r.region == GLOBAL and r.ts <= cutoff:
+    for r in history:
+        if r.ts <= cutoff:
             prev = r
     regions_out = []
     for name in list(REGIONS) + [GLOBAL]:
@@ -322,9 +374,9 @@ async def fleet_summary(db: Any) -> dict[str, Any]:
         "avg_laden_speed_kn": g.avg_laden_speed_kn,
         "busiest_region": busiest.region if busiest else None,
         "regions": regions_out,
-        "history_points": sum(1 for r in rows if r.region == GLOBAL),
+        "history_points": len(history),
     }
 
 
 __all__ = ["compute_region_stats", "fleet_summary", "floating_storage", "cargo_deltas", "classify_event",
-           "stationary_since", "GLOBAL", "FLOATING_MIN_DAYS"]
+           "stationary_since", "GLOBAL", "FLOATING_MIN_DAYS", "MOVING_MIN_SAMPLES", "MOVING_MIN_MINUTES"]
