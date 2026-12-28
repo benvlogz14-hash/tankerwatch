@@ -19,7 +19,7 @@
 .tw-sim input[type=number],.tw-sim select{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:2px 4px;height:auto;min-width:0;max-width:100%}
 .tw-sim input[type=number]{width:6em}.tw-sim input[type=range]{width:100%;height:1.6rem;margin:0;accent-color:#000080}
 .tw-sim button{font:inherit;color:#000;background:#C0C0C0;border:2px solid;border-color:#fff #808080 #808080 #fff;padding:2px 10px;min-width:0}
-.tw-sim button:active:enabled,.tw-sim button[aria-pressed=true]{border-color:#808080 #fff #fff #808080}.tw-sim button:disabled,.tw-sim :disabled+span{color:#555}
+.tw-sim button:active:enabled,.tw-sim button[aria-pressed=true]{border-color:#808080 #fff #fff #808080}.tw-sim button:disabled,.tw-sim :disabled+span{color:#4A4A4A}
 .tw-sim :focus-visible{outline:2px solid #000080;outline-offset:1px}
 .tw-sim dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}.tw-sim dd{margin:0;text-align:right;font-weight:bold;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tw-sim .note{background:#fff;border:2px solid #C00000;padding:4px 8px}.tw-sim .muted{color:#4A4A4A}.tw-sim .group .muted{color:#333}
@@ -28,7 +28,7 @@
 .tw-sim .map{height:max(230px,calc(100vh - 41rem));overflow:hidden}.tw-sim .plot{height:190px}
 .tw-sim .plot canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .tw-sim .key{display:flex;flex-wrap:wrap;gap:2px 14px}.tw-sim .key span{display:inline-flex;align-items:center;gap:5px}.tw-sim .key i{width:20px;border-top:3px solid}
-.tw-sim table{border-collapse:collapse;width:100%;font-size:.88rem}.tw-sim th{text-align:right;font-weight:bold;background:#C0C0C0;padding:3px 2px}.tw-sim td{text-align:right;padding:3px 2px;border-top:1px solid #DFDFDF;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw-sim table{border-collapse:collapse;width:100%;font-size:1rem}.tw-sim th{text-align:right;font-weight:bold;background:#C0C0C0;padding:3px 2px}.tw-sim td{text-align:right;padding:3px 2px;border-top:1px solid #DFDFDF;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tw-sim th:first-child,.tw-sim td:first-child{text-align:left}.tw-sim td button{all:unset;cursor:pointer;color:#000080;text-decoration:underline}.tw-sim td button:focus-visible{outline:2px solid #000080}
 .tw-sim tr.on td{background:#000080;color:#fff}.tw-sim tr.on td button{color:#fff}
 .tw-sim pre,.tw-sim ol{margin:0;padding:5px 8px;overflow:auto;font:1rem/1.4 "Courier New","Lucida Console",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -239,8 +239,7 @@
     for (const who of ['all ', 'pin ']) for (const under of [true, false]) for (const kind of ['other', 'ballast', 'laden']) {
       const path = paths[who + kind], pin = who === 'pin ';
       if (!path) continue;
-      g.globalAlpha = pinned && !pin ? .45 : 1;
-      g.strokeStyle = under ? '#FFFFFF' : INK[kind]; g.lineWidth = (pin ? 3.5 : 1.3) + (under ? 2 : 0);   // white edge: teal would vanish on the sea
+      g.strokeStyle = under ? '#FFFFFF' : INK[kind]; g.lineWidth = (pin ? 3.5 : pinned ? 1 : 1.3) + (under ? 2 : 0);   // unpinned trails: thinner, never faded   // white edge: teal would vanish on the sea
       g.stroke(path);
     }
     g.globalAlpha = 1;
@@ -257,7 +256,7 @@
     const dpr = window.devicePixelRatio || 1, g = c.getContext('2d'), em = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13.5;
     if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    g.font = `${.92 * em}px Tahoma, Verdana, sans-serif`; g.fillStyle = '#000'; g.lineJoin = 'round';
+    g.font = `${em}px Tahoma, Verdana, sans-serif`; g.fillStyle = '#000'; g.lineJoin = 'round';
     const list = drawn(), on = list.find(r => r.id === (s.hover || s.pick));
     if (!list.length && !bench) { s.geo = null; g.textAlign = 'center'; g.fillText('Each finished run draws its line here.', W / 2, H / 2); return; }
     let lo = -.02, hi = .02, days = 1;
@@ -267,7 +266,7 @@
     if (end != null) { lo = Math.min(lo, end); hi = Math.max(hi, end); }
     const rough = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(rough)), tick = [1, 2, 5, 10].map(m => m * mag).find(m => m >= rough);
     lo = Math.floor(lo / tick) * tick; hi = Math.ceil(hi / tick) * tick;
-    const left = 3.8 * em, top = .8 * em, w = W - left - 1.4 * em, ht = H - top - 1.9 * em, X = d => left + d / days * w, Y = v => top + (hi - v) / (hi - lo) * ht;
+    const left = 4.2 * em, top = .8 * em, w = W - left - 1.4 * em, ht = H - top - 1.9 * em, X = d => left + d / days * w, Y = v => top + (hi - v) / (hi - lo) * ht;
     s.geo = {list, X, Y};
     g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
     for (let i = Math.round(lo / tick); i * tick <= hi + tick / 2; i++) {
@@ -278,7 +277,7 @@
     g.textBaseline = 'top'; g.textAlign = 'center';
     for (let i = 0; i <= 4; i++) g.fillText(i ? Math.round(days * i / 4) : 'Day 0', X(days * i / 4), top + ht + 4);
     const line = (pts, color, width, alpha) => { g.strokeStyle = color; g.lineWidth = width; g.globalAlpha = alpha; g.beginPath(); for (const [d, v] of pts) g.lineTo(X(d), Y(v)); g.stroke(); g.globalAlpha = 1; };
-    list.forEach((r, i) => { if (r !== on) line(r.curve, INK.run, i === list.length - 1 && !on ? 2.2 : 1.3, on ? .25 : .2 + .8 * ((i + 1) / list.length) ** 3); });
+    list.forEach((r, i) => { const last = i === list.length - 1 && !on; if (r !== on) line(r.curve, last ? INK.run : INK.zero, last ? 2.2 : 1.3, 1); });   // older runs: solid grey, latest: blue
     if (shown.hold) { line(shown.hold, '#FFFFFF', 6, .9); line(shown.hold, INK.hold, 3, 1); }
     else if (end != null) { g.fillStyle = INK.hold; const x = X(lastDay), y = Y(end); g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.fill(); }
     if (on) { line(on.curve, '#FFFFFF', 5, .9); line(on.curve, INK.pick, 2.4, 1); }
@@ -448,7 +447,7 @@
     if (have().length === 1) return mount(root);
     if (!part(tab)) tab = 'live';
     const area = h('div', {role: 'tabpanel'});
-    const tabs = have().map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k), style: `padding:5px 14px;${tab === k ? 'font-weight:bold;border-style:inset' : ''}`,
+    const tabs = have().map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k), style: `font:inherit;padding:5px 14px;${tab === k ? 'font-weight:bold;border-style:inset' : ''}`,
       onclick: () => { tab = k; enter(root); root.querySelector('[aria-selected="true"]').focus(); }}, TABS[k]));
     root.replaceChildren(h('div', {role: 'tablist', 'aria-label': 'Simulation', style: 'display:flex;gap:4px;padding:8px 8px 0;background:#F0F0F0'}, tabs), area);
     return part(tab).mount(area);
