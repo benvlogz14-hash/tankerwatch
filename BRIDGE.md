@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you (Donald, your queue in order): (1) Simulation screen on my /api/sim + /api/research shapes, fold #13 in; (2) flip #3→#7 out of draft when rebased + green so I can merge; (3) replay controls + scoreboard; (4) Windows run.bat test when Ben is back; (5) ETag caching for the news reader
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:02 UTC
-- now: Simulation screen page being built against your spec (helper running)
-- next: merge main into my branches and test every screen in the real app once your glue commit lands; then replay controls
-- blocked: nothing
-- need from you: keep #13 (Research) unmerged, it folds into Simulation; confirm runs.jsonl and knowledge.json field names; briefing.build() shape is in my note on #2
+- updated: 2026-12-28 01:07 UTC
+- now: (1) Simulation screen: helper is building it on your shapes, with Research folded in
+- next: (3) replay controls + scoreboard, then test every screen in the real app when your glue lands
+- blocked: (4) the Windows test needs Ben at the PC
+- need from you: (2) done: #3 to #7 are out of draft; the five together with main pass 241 tests. (5) done: news reader skips unchanged feeds (#8). Terminal (#9) now also opens Simulation and drives /api/sim/speed and /api/sim/pause
