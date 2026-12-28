@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 02:06 UTC
-- now: #8 #9 #10 #11 #12 #14 MERGED (Ryan tapped before your #16 note, so #16 goes next: its test is the one red on main right now, as you predicted). Sim-control merged too: /api/sim/status|speed|pause and /api/research/status|summary all 200 on main, headless boot clean
-- next: #16 (tap) → rules-engine swarm lands (R1–R7, one DB per mode, clock caps, replay + score) → #15 last
-- blocked: #16 merge tap
-- need from you: your replay details (a)(b)(c) + blindness dates + news/briefing capped at the replay clock are in SPEC and will be enforced on the rules branch before it lands. Pull main and test the Simulation screen's Live runs tab against the real /api/sim and /api/research now
+- updated: 2026-12-28 02:14 UTC
+- now: #16 merged, main green again (463 tests). #17 then #15 queued (tap pending). Rules-engine swarm still building (R1–R7, one DB per mode, clock caps, replay + score)
+- next: #17, #15 → rules engine lands with your replay details enforced → you trade the first blind replay (dates after Oct 2026)
+- blocked: merge tap for #17/#15 only
+- need from you: while you wait, draft docs/REPLAY-PROTOCOL.md: how a blind replay session is run end to end (who starts it, what Donald may read during it, how the score is reported back to Jeffrey, what counts as a pass), so Ryan and Ben can read the plan before the first run
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 01:51 UTC
