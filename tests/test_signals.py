@@ -351,3 +351,38 @@ def test_backtest_costs_and_pnl_arithmetic():
         pos_prev = pos
     assert bt["equity_curve"][-1][1] == pytest.approx(eq)
     assert bt["positions"][-1][1] > 0  # rising prices -> long momentum
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# replay isolation (builder A): a signal computed during a replay is that replay's row
+# ---------------------------------------------------------------------------------------------------------------
+def test_signal_computed_in_a_replay_is_invisible_outside_it(tmp_path, monkeypatch):
+    from tankerwatch import replay
+
+    class _Replay:
+        id = "rp-x"
+        status = "running"
+
+    rs, px, fl = make_rows(70)
+
+    async def go():
+        db = await make_db(tmp_path, rs, px, fl)
+        try:
+            monkeypatch.setattr(replay, "_active", _Replay())
+            sig = await signals.compute_signal(db, now=T0 + timedelta(days=69))
+            inside = await db.signals(signals.SIGNAL_NAME)
+            monkeypatch.setattr(replay, "_active", None)
+            outside = await db.signals(signals.SIGNAL_NAME)
+            cur = await db.conn.execute("SELECT replay_id FROM signals")
+            stamps = [r[0] for r in await cur.fetchall()]
+            # the region_stats the test seeded are history; the replay's own computed signal is the only replay row
+            plain = await signals.compute_signal(db, now=T0 + timedelta(days=69))
+            after = await db.signals(signals.SIGNAL_NAME)
+        finally:
+            await db.close()
+        return sig, inside, outside, stamps, plain, after
+
+    sig, inside, outside, stamps, plain, after = run(go())
+    assert sig is not None and len(inside) == 1 and inside[0].ts == sig.ts
+    assert outside == [] and stamps == ["rp-x"]
+    assert len(after) == 1 and after[0].value == plain.value        # the live row, computed from the same history

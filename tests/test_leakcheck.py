@@ -23,6 +23,7 @@ os.environ.setdefault("TW_APP__NO_SCHEDULER", "1")
 import pytest  # noqa: E402
 
 from tankerwatch import leakcheck, replay, replay_cli  # noqa: E402
+import sqlite3  # noqa: E402
 from tankerwatch.analytics import compare  # noqa: E402
 from tankerwatch.analytics.signals import GLOBAL_REGION, SIGNAL_NAME  # noqa: E402
 from tankerwatch.config import settings  # noqa: E402
@@ -38,6 +39,16 @@ START = CLOCK - timedelta(days=6)          # history from here ...
 STOP = CLOCK + timedelta(days=4)           # ... to here: rows after CLOCK must stay hidden
 SYMBOLS = ("USO", "BNO", "CL=F", "BZ=F")
 TABLES = ("positions", "cargo", "prices", "signals", "region_stats", "news", "aircraft")
+REPLAY_TABLES = ("signals", "region_stats", "cargo")
+OLD_REPLAY = "rp-old"   # an earlier replay whose rows sit in the history tables (Donald's PR #20 thread)
+
+
+class _Replay:
+    """Stands in for a running ReplaySession so ``replay.current_id()`` answers ``id`` while rows are written."""
+    status = "running"
+
+    def __init__(self, rid: str) -> None:
+        self.id = rid
 #: The process clock moves on while the check runs (the offset is set once); a stamp made by the app itself
 #: (the briefing's capped "news:checked") may be a few ms past CLOCK and is still legitimately visible.
 DRIFT = timedelta(seconds=5)
@@ -95,6 +106,19 @@ async def seed(db: Database) -> None:
                               (f"https://example.test/{i}", ts.isoformat(timespec="seconds"), f"Oil story {i}", "feed", "supply", 1))
     await db.conn.commit()
     await db.set_kv("news:checked", realnow().isoformat(timespec="seconds"))
+    # what an earlier replay left behind, on both sides of CLOCK: stamped with its id, so invisible to everyone else
+    prior = replay._active
+    replay._active = _Replay(OLD_REPLAY)
+    try:
+        for ts in hours(12):
+            t = ts + timedelta(minutes=7)
+            await db.add_signal(Signal(ts=t, name=SIGNAL_NAME, value=-0.9, direction="short", strength=0.9,
+                                       components={"supply": {"status": "ok", "contribution": -0.9}}))
+            await db.add_region_stats([RegionStats(region=GLOBAL_REGION, ts=t, vessels=99, laden_vessels=99, laden_bbl=9e6,
+                                                   floating_storage_bbl=9e5, loadings_bbl_per_day=9e5, avg_laden_speed_kn=9.0)])
+            await db.add_cargo([CargoEstimate(mmsi=m, ts=t, cargo_bbl=9e6, confidence=0.9, state="laden") for m in (100, 200)])
+    finally:
+        replay._active = prior
 
 
 def write_runs(data_dir: Path, *window_ends: datetime) -> Path:
@@ -152,6 +176,16 @@ def test_capped_reads_hold_nothing_after_the_clock(seeded: Database, tmp_path: P
     for t in TABLES:
         assert checks[f"cap.{t}"]["hidden_by_cap"] > 0, t
         assert checks[f"cap.{t}"]["ok"] is True
+    # the earlier replay's rows are counted per table and none came back from the capped reads
+    hidden = checks["history.replay_rows_hidden"]
+    assert hidden["kind"] == "read" and hidden["ok"] is True and hidden["count_after_clock"] == 0
+    assert hidden["current_replay"] is None and set(hidden["hidden_replay_rows"]) == set(REPLAY_TABLES)
+    assert all(hidden["hidden_replay_rows"][t] > 0 for t in REPLAY_TABLES), hidden
+    assert all(hidden["leaked_replay_rows"][t] == 0 for t in REPLAY_TABLES), hidden
+    # ... and the readers behind the screens saw the history's values, never the old replay's
+    sig = run(seeded.signals(limit=1))[0]
+    assert sig.value == 0.3 and (run(seeded.region_stats(limit=1)))[0].vessels == 2
+    assert all(c.cargo_bbl == 1e6 for c in (run(seeded.latest_cargo())).values())
 
     # every screen read went through and found something at or before the clock, nothing after it
     expected = {"ships.latest_positions", "ships.track", "ships.cargo", "markets.latest_price", "markets.daily_closes",
@@ -193,6 +227,77 @@ def test_bypassed_cap_is_caught(seeded: Database, tmp_path: Path, monkeypatch):
     assert datetime.fromisoformat(c["newest_ts"]) == STOP and c["after_clock"]
     assert report["ok"] is False and "markets.latest_price" in leaking(report)
     assert report["leaks"] == len(leaking(clean)) + 1       # one more than before, nothing else changed
+
+
+def test_another_replays_rows_coming_back_is_a_leak(seeded: Database, tmp_path: Path, monkeypatch):
+    """The time cap cannot catch this one: the old replay's rows before the clock are in the past. Only the partition
+    does, and the check must notice when a read forgets it."""
+    set_clock_offset(CLOCK - realnow())
+    clean = run(leakcheck.run(seeded, CLOCK, data_dir=tmp_path))
+    assert by_name(clean)["history.replay_rows_hidden"]["ok"] is True
+
+    async def unpartitioned_signals(self, name=None, limit=500):     # capped by time, blind to replay_id
+        cur = await self.conn.execute("SELECT * FROM signals WHERE ts<=? ORDER BY ts DESC LIMIT ?", (CLOCK.isoformat(), limit))
+        out = []
+        for r in await cur.fetchall():
+            d = dict(r); d.pop("id"); d.pop("replay_id"); d["ts"] = datetime.fromisoformat(d["ts"]); d["components"] = json.loads(d["components"])
+            out.append(Signal(**d))
+        out.reverse()
+        return out
+    monkeypatch.setattr(Database, "signals", unpartitioned_signals)
+
+    report = run(leakcheck.run(seeded, CLOCK, data_dir=tmp_path))
+    c = by_name(report)["history.replay_rows_hidden"]
+    assert c["status"] == "leak" and c["ok"] is False
+    assert c["leaked_replay_rows"]["signals"] == c["hidden_replay_rows"]["signals"] > 0
+    assert c["leaked_replay_rows"]["region_stats"] == 0 and c["leaked_replay_rows"]["cargo"] == 0
+    assert c["count_after_clock"] == c["leaked_replay_rows"]["signals"] and c["after_clock"]
+    assert by_name(report)["signals.latest"]["ok"] is True          # by time alone the same rows look fine
+    assert report["ok"] is False and report["leaks"] == len(leaking(clean)) + 1
+
+    # inside the old replay its rows are legitimately visible: nothing to hide, nothing leaked
+    monkeypatch.undo()
+    monkeypatch.setattr(replay, "_active", _Replay(OLD_REPLAY))
+    inside = by_name(run(leakcheck.run(seeded, CLOCK, data_dir=tmp_path)))["history.replay_rows_hidden"]
+    assert inside["ok"] is True and inside["current_replay"] == OLD_REPLAY
+    assert all(v == 0 for v in inside["hidden_replay_rows"].values()), inside
+
+
+def test_old_database_without_replay_columns_is_read_without_a_partition(tmp_path: Path):
+    """The CLI opens the configured file read-only and never migrates: a file from an older build has no replay_id
+    on the three tables, so the reads use no partition and the check says so instead of failing."""
+    path = tmp_path / "old.sqlite"
+    con = sqlite3.connect(path)
+    con.executescript("""
+        CREATE TABLE cargo (id INTEGER PRIMARY KEY AUTOINCREMENT, mmsi INTEGER, ts TEXT, draught_m REAL, sog_kn REAL,
+          laden_fraction REAL, cargo_tonnes REAL, cargo_bbl REAL, method TEXT, confidence REAL, state TEXT);
+        CREATE TABLE signals (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, name TEXT, value REAL, zscore REAL, direction TEXT,
+          strength REAL, components TEXT, explanation TEXT);
+        CREATE TABLE region_stats (region TEXT, ts TEXT, vessels INTEGER, laden_vessels INTEGER, laden_tonnes REAL, laden_bbl REAL,
+          floating_storage_bbl REAL, loadings_bbl_per_day REAL, discharges_bbl_per_day REAL, avg_laden_speed_kn REAL,
+          PRIMARY KEY(region, ts));
+        INSERT INTO signals (ts, name, value, direction, strength, components, explanation)
+          VALUES (?, 'composite', 0.5, 'long', 0.5, '{}', '');
+        INSERT INTO region_stats VALUES ('GLOBAL', ?, 1, 1, 1, 1, 0, 0, 0, 12.0);
+        INSERT INTO cargo (mmsi, ts, laden_fraction, cargo_tonnes, cargo_bbl, method, confidence, state)
+          VALUES (100, ?, 0.5, 1, 2, 'draught', 0.5, 'laden');
+    """.replace("?", f"'{(CLOCK - timedelta(hours=1)).isoformat()}'"))
+    con.commit(); con.close()
+
+    async def go():
+        db = await leakcheck.ReadOnlyDatabase(path).connect()
+        try:
+            assert db._replay_tables == frozenset() and db.replay_filter(table="signals") == ("(1=1)", [])
+            assert len(await db.signals()) == 1 and len(await db.region_stats()) == 1 and set(await db.latest_cargo()) == {100}
+            assert len(await db.cargo_history(100)) == 1
+            report = await leakcheck.run(db, CLOCK, data_dir=tmp_path, set_clock=True)
+        finally:
+            await db.close()
+        return report
+    report = run(go())
+    c = by_name(report)["history.replay_rows_hidden"]
+    assert c["ok"] is True and c["hidden_replay_rows"] == {} and "No replay_id column" in c["detail"]
+    assert c["status"] != "error"
 
 
 def test_research_window_after_the_clock_is_a_leak_but_run_time_is_not(seeded: Database, tmp_path: Path):

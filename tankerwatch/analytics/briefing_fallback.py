@@ -23,7 +23,7 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any, Optional
 
 from ..config import settings
-from ..db import Database
+from ..db import Database, replay_filter_for
 from ..models import clock_offset, read_cap, utcnow
 
 log = logging.getLogger("tankerwatch.analytics.briefing_fallback")
@@ -151,9 +151,10 @@ async def build(db: Database, symbol: str = "USO", now: Optional[datetime] = Non
     # Region statistics -----------------------------------------------------------------------------------------
     try:
         cap = read_cap().isoformat()
-        rs_ts = _parse(await _scalar(db, "SELECT MAX(ts) FROM region_stats WHERE ts<=?", (cap,)))
-        regions = int(await _scalar(db, "SELECT COUNT(DISTINCT region) FROM region_stats WHERE ts=?",
-                                    (rs_ts.isoformat(),)) or 0) if rs_ts else 0
+        part, pparams = replay_filter_for(db, "replay_id", "region_stats")   # never another replay's rows
+        rs_ts = _parse(await _scalar(db, f"SELECT MAX(ts) FROM region_stats WHERE ts<=? AND {part}", (cap, *pparams)))
+        regions = int(await _scalar(db, f"SELECT COUNT(DISTINCT region) FROM region_stats WHERE ts=? AND {part}",
+                                    (rs_ts.isoformat(), *pparams)) or 0) if rs_ts else 0
     except Exception as e:  # noqa: BLE001
         log.debug("region stats check failed: %s", e)
         rs_ts, regions = None, 0

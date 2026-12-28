@@ -29,6 +29,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from ..db import replay_filter_for
 from ..models import CargoEstimate, Position, RegionStats, utcnow
 from .regions import (EXPORT_REGIONS, IMPORT_REGIONS, REGIONS, port_of, port_role, region_of)
 
@@ -214,15 +215,18 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
 # --------------------------------------------------------------------------------------
 async def cargo_deltas(db: Any, since: datetime) -> dict[int, tuple[float, float, float]]:
     """{mmsi: (draught_delta_m, cargo_bbl_delta, cargo_tonnes_delta)} between the first and last
-    draught-based estimate stored since ``since``.  One aggregate query, no per-vessel work."""
+    draught-based estimate stored since ``since``.  One aggregate query, no per-vessel work. Reads the stored
+    history plus, inside a replay, that replay's own estimates (``db.replay_filter``), never another replay's."""
+    part, pp = replay_filter_for(db, "replay_id", "cargo")
     cur = await db.conn.execute(
-        """SELECT c.mmsi, c.id, c.draught_m, c.cargo_bbl, c.cargo_tonnes
+        f"""SELECT c.mmsi, c.id, c.draught_m, c.cargo_bbl, c.cargo_tonnes
              FROM cargo c
-             JOIN (SELECT mmsi, MIN(id) AS lo, MAX(id) AS hi FROM cargo WHERE ts>=? AND draught_m IS NOT NULL GROUP BY mmsi) m
+             JOIN (SELECT mmsi, MIN(id) AS lo, MAX(id) AS hi FROM cargo WHERE ts>=? AND draught_m IS NOT NULL AND {part}
+                   GROUP BY mmsi) m
                ON c.mmsi=m.mmsi AND (c.id=m.lo OR c.id=m.hi)
             WHERE m.lo <> m.hi
             ORDER BY c.mmsi, c.id""",
-        (_iso(since),))
+        (_iso(since), *pp))
     rows = await cur.fetchall()
     out: dict[int, tuple[float, float, float]] = {}
     first: dict[int, tuple[float, float, float]] = {}
