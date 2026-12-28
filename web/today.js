@@ -64,13 +64,30 @@
   const STATE_WORDS = { live: 'working', connecting: 'connecting', degraded: 'working, with hiccups', error: 'broken', disabled: 'off', stale: 'gone quiet' };
 
   /* ---------------- panels ---------------- */
+  const PANEL_ICONS = { 'The ships': 'ship', 'The oil': 'barrel', 'What the ships say (the signal)': 'signal', 'What the ships say': 'signal', 'Prices': 'chart', 'The bot and its money': 'dollar', 'Jeffrey and Donald': 'terminal', 'Is any of this real yet?': 'plug', 'The clock, the simulator and the news': 'globe' };
   function panel(title, go, label, ...kids) {
-    const head = el('div', { class: 'tw-tp-head' }, el('span', {}, title), go ? el('button', { type: 'button', onclick: () => navigate(go) }, label || 'Open') : null);
+    const head = el('div', { class: 'tw-tp-head' }, el('span', { class: 'tw-tp-title' }, icon(PANEL_ICONS[title] || 'folder'), title), go ? el('button', { type: 'button', onclick: () => navigate(go) }, label || 'Open') : null);
     return el('section', { class: 'tw-tp' }, head, el('div', { class: 'tw-tp-body' }, ...kids));
   }
   const P = (...k) => el('p', {}, ...k);
   const why = (t) => el('p', { class: 'tw-tp-why' }, 'Why it matters: ', t);
   const fact = (label, value, meaning) => el('div', { class: 'tw-tp-fact' }, el('b', {}, label), el('span', { class: 'v' }, value), meaning ? el('span', { class: 'm' }, meaning) : null);
+
+  /* ---------------- pictures ---------------- */
+  const CH = window.TWCharts;
+  const COLORS = { laden: '#C00000', ballast: '#008080', partial: '#FFB000', unknown: '#808080', navy: '#000080', green: '#008000', red: '#C00000', grey: '#808080' };
+  const pending = [];
+  /** A chart well with a one-line caption under it. draw(el) runs once the well is in the page (the canvas needs a size). */
+  function picture(caption, draw, cls) {
+    const well = el('div', { class: 'tw-pic-well' + (cls ? ' ' + cls : '') });
+    const box = el('div', { class: 'tw-pic' }, well, el('div', { class: 'tw-pic-cap' }, caption));
+    if (CH) pending.push(() => { try { draw(well); } catch (e) { well.textContent = 'picture failed: ' + e.message; } });
+    else well.textContent = 'charts not loaded';
+    return box;
+  }
+  function drawPending() { while (pending.length) pending.shift()(); }
+  const icon = (name) => { const sp = el('span', { class: 'tw-tp-icon', 'aria-hidden': 'true' }); if (window.TWIcons && TWIcons.has(name)) sp.innerHTML = TWIcons.svg(name, 24); return sp; };
+  function daySeries(days, key, scale) { return (Array.isArray(days) ? days : []).filter((d) => d && d.metrics && d.metrics[key] != null).map((d) => [Date.parse(d.date + 'T12:00:00Z'), Number(d.metrics[key]) * (scale || 1)]).sort((a, b) => a[0] - b[0]); }
 
   /* The measurement that pushed hardest in the signal's own direction: [higher than usual, lower than usual]. */
   const REASONS = {
@@ -144,17 +161,23 @@
       fact('Full ships are moving at', f.avg_laden_speed_kn != null ? fmt.fixed(f.avg_laden_speed_kn, 1) + ' knots' : '—', 'about ' + (f.avg_laden_speed_kn ? Math.round(f.avg_laden_speed_kn * 1.15) : '?') + ' mph; a full tanker that slows right down is usually parking or waiting'),
       fact('Busiest area', f.busiest_region || '—', 'where the most oil is on the water right now'),
       top.length ? P('Most oil at sea by area: ' + top.map((r) => `${r.region} (${bbl(r.laden_bbl)} barrels on ${fmt.int(r.laden_vessels)} full ships)`).join(', ') + '.') : null,
+      picture('Full ships in red, empty in teal, part full in amber: the same colours as the map. Longer bar = more ships.', (w) => CH.bars(w, [
+        { label: 'Full (laden)', value: Number(by.laden) || 0, color: COLORS.laden }, { label: 'Empty (ballast)', value: Number(by.ballast) || 0, color: COLORS.ballast },
+        { label: 'Part full', value: Number(by.partial) || 0, color: COLORS.partial }, { label: 'Not sure', value: Number(by.unknown) || 0, color: COLORS.unknown }].filter((x) => x.value > 0 || x.label === 'Full (laden)' || x.label === 'Empty (ballast)')), 'short'),
       fact('How sure we are', c.avg_confidence != null ? Math.round(c.avg_confidence * 100) + '%' : '—', 'we guess each ship\'s load from how deep it sits in the water and how fast it goes; this is the average confidence of those guesses'),
       why('the ships are the whole idea. Count the oil on the water and you know about supply before the price does.'));
   }
   function oilPanel(d) {
     const f = (d.cargo && d.cargo.fleet) || {};
+    const oil = daySeries(d.days, 'laden_bbl', 1e-6), parked = daySeries(d.days, 'floating_storage', 1e-6);
     const chg = (v, unit) => v == null ? '' : (Math.abs(v) < 1 ? 'unchanged' : (v > 0 ? 'up ' : 'down ') + bbl(Math.abs(v)) + (unit || '') + ' since yesterday');
     return panel('The oil', 'cargo', 'Cargo',
       fact('Oil on the water', bbl(f.laden_bbl) + ' barrels', chg(f.laden_bbl_change_24h) + '. One barrel is 42 US gallons; a big tanker carries about 2 million barrels.'),
       fact('Parked full ships', bbl(f.floating_storage_bbl) + ' barrels', chg(f.floating_storage_change_24h) + '. Called "floating storage": full tankers sitting still, usually waiting for a better price.'),
       fact('Going onto ships', f.loadings_bbl_per_day != null ? bbl(f.loadings_bbl_per_day) + ' barrels a day' : '—', 'being loaded at export ports. More loading means more supply is on its way.'),
       fact('Coming off ships', f.discharges_bbl_per_day != null ? bbl(f.discharges_bbl_per_day) + ' barrels a day' : '—', 'being unloaded where oil is used. More unloading means buyers are hungry.'),
+      oil.length > 4 ? picture('Oil on the water, last 60 days, in millions of barrels. Line going up = more oil at sea = more supply coming.', (w) => CH.line(w, [{ name: 'Oil on the water (M bbl)', points: oil, color: COLORS.navy }], { yLabel: 'M bbl' })) : null,
+      parked.length > 4 ? picture('Oil on parked ships, last 60 days, in millions of barrels. A rising line means sellers are waiting.', (w) => CH.line(w, [{ name: 'Parked ships (M bbl)', points: parked, color: COLORS.ballast }], { yLabel: 'M bbl' }), 'short') : null,
       fact('Net', f.net_flow_bbl_per_day != null ? (f.net_flow_bbl_per_day >= 0 ? 'more oil going on than coming off' : 'more oil coming off than going on') : '—', f.net_flow_bbl_per_day != null ? `by ${bbl(Math.abs(f.net_flow_bbl_per_day))} barrels a day` : ''),
       why('when more oil is being loaded than unloaded, supply is building and prices tend to fall later. The other way round, prices tend to rise.'));
   }
@@ -165,17 +188,24 @@
       const push = con === null || Math.abs(con) < 0.02 ? 'barely moves the score' : `pushes the score ${con > 0 ? 'up' : 'down'} by ${Math.abs(con).toFixed(2)}`;
       return el('div', { class: 'tw-tp-fact' }, el('b', {}, w[0]), el('span', { class: 'v' }, zWords(z)), el('span', { class: 'm' }, `${w[1]}. Right now it ${push}. Rule of thumb: ${w[2]}.`)); });
     const lean = v === null ? '' : v < -0.05 ? 'bearish: prices more likely to fall' : v > 0.05 ? 'bullish: prices more likely to rise' : 'neutral: no clear push';
+    const hist = daySeries(d.days, 'signal'); const strength = n2(sig.strength);
+    const gv = v === null ? 0 : (v < -0.05 ? -1 : v > 0.05 ? 1 : 0) * (strength !== null ? Math.max(0.05, Math.min(1, strength)) : Math.min(1, Math.abs(v) / 2));
+    const barItems = Object.keys(COMPONENT_WORDS).filter((k) => comps[k] && n2(comps[k].contribution) !== null).map((k) => ({ label: COMPONENT_WORDS[k][0], value: Number(Number(comps[k].contribution).toFixed(2)), color: Number(comps[k].contribution) >= 0 ? COLORS.green : COLORS.red }));
     return panel('What the ships say (the signal)', 'signals', 'Signals',
+      picture('The needle. Lit to the left = prices more likely to fall (SHORT). Lit to the right = more likely to rise (LONG). Nothing lit = no clear view.', (w) => CH.gauge(w, gv, v === null ? 'no signal' : 'score ' + fmt.signed(v, 2)), 'short'),
       P(`The signal is one number from about -2 to +2. Below zero means too much oil is around and prices are more likely to fall. Above zero means the opposite. Right now it is `, el('b', {}, v === null ? '—' : fmt.signed(v, 2)), `, which is ${lean}.`),
       sig.explanation ? P(el('i', {}, String(sig.explanation))) : null,
       P('It is built from six measurements. Each one is compared with its own last 60 days, so "normal" means normal for that measurement:'),
+      barItems.length ? picture('What pushed the score where. Green bars push it up (prices more likely to rise), red bars push it down. Longer = pushed harder.', (w) => CH.bars(w, barItems)) : null,
       ...rows,
+      hist.length > 4 ? picture('The signal over the last 60 days. Above the middle = bullish, below = bearish. The bot buys when it is clearly above, sells back to cash when it is not.', (w) => CH.line(w, [{ name: 'Signal', points: hist, color: COLORS.navy }, { name: 'Zero', points: [[hist[0][0], 0], [hist[hist.length - 1][0], 0]], color: COLORS.grey }], { yLabel: 'score', yMin: -1, yMax: 1 })) : null,
       why('this is the only thing the bot trades on. If the signal is wrong, the bot is wrong. News never touches it, by rule.'));
   }
   function pricesPanel(d) {
     const wl = Array.isArray(d.watch) ? d.watch : (d.watch && d.watch.items) || []; const by = {}; wl.forEach((x) => { by[x.symbol] = x; });
-    const row = (sym, name, note) => { const x = by[sym]; if (!x) return null; const c = n2(x.change_pct);
-      return fact(name, '$' + fmt.fixed(x.last, 2), (c === null ? '' : `${c >= 0 ? 'Up' : 'Down'} ${Math.abs(c).toFixed(1)}% since yesterday. `) + note[0].toUpperCase() + note.slice(1)); };
+    const row = (sym, name, note) => { const x = by[sym]; if (!x) return null; const c = n2(x.change_pct); const sp = Array.isArray(x.spark) ? x.spark.map(Number).filter(isFinite) : [];
+      const f = fact(name, '$' + fmt.fixed(x.last, 2), (c === null ? '' : `${c >= 0 ? 'Up' : 'Down'} ${Math.abs(c).toFixed(1)}% since yesterday. `) + note[0].toUpperCase() + note.slice(1));
+      if (sp.length > 3) f.append(picture(`${name}, last ${sp.length} days. Green line ended higher than it started, red lower.`, (w) => CH.spark(w, sp), 'spark')); return f; };
     const sim = d.status && d.status.data_mode === 'simulation';
     return panel('Prices', 'markets', 'Markets',
       row('CL=F', 'WTI oil', 'the US oil price, per barrel. The bot watches it but may never trade it (futures are borrowed money by nature).'),
@@ -190,10 +220,12 @@
     const eq = n2(acc.equity != null ? acc.equity : pf.equity); const cash = n2(pf.cash != null ? pf.cash : acc.cash); const pnl = eq === null ? null : eq - START_CASH;
     const pos = (pf.positions || []).filter((p) => Number(p.qty) !== 0);
     const orders = (Array.isArray(d.orders) ? d.orders : []).slice(0, 3);
+    const eqPts = (Array.isArray(d.equity) ? d.equity : []).filter((r) => r && r.ts && r.equity != null).map((r) => [Date.parse(r.ts), Number(r.equity)]).filter((q) => isFinite(q[0]) && isFinite(q[1])).sort((a, b) => a[0] - b[0]);
     const state = pf.zero_halted || acc.zero_halted ? 'stopped by the zero rule (a founder must reset it)' : pf.halted || acc.halted ? `stopped itself: ${pf.halt_reason || 'risk limit'}` : (pf.bot_running === false || acc.bot_running === false) ? 'switched off' : 'running';
     return panel('The bot and its money', 'trading', 'Trading',
       fact('Status', state, 'the bot checks the signal every few minutes and only trades after a fresh data check (the "briefing")'),
       fact('Worth right now', eq === null ? '—' : money0(eq), `started with ${money0(START_CASH)} of practice money, so it is ${pnl === null ? '—' : Math.abs(pnl) < 1 ? 'exactly even' : (pnl >= 0 ? 'up ' : 'down ') + money0(Math.abs(pnl))} overall` + (acc.day_pnl != null ? ` and ${Math.abs(acc.day_pnl) < 1 ? 'flat' : (acc.day_pnl >= 0 ? 'up ' : 'down ') + money0(Math.abs(acc.day_pnl))} today` : '') + '.'),
+      eqPts.length > 4 ? picture('What the bot\'s account has been worth. The grey line is the $100,000 it started with: above it the bot is winning, below it losing.', (w) => CH.line(w, [{ name: 'Account value ($)', points: eqPts, color: COLORS.navy }, { name: 'Started with', points: [[eqPts[0][0], START_CASH], [eqPts[eqPts.length - 1][0], START_CASH]], color: COLORS.grey }], { yLabel: '$' })) : null,
       fact('Cash', cash === null ? '—' : money0(cash), pos.length ? 'the rest is in shares' : 'all of it; the bot owns no shares right now'),
       ...pos.map((p) => fact('Owns', `${fmt.int(p.qty)} shares of ${p.symbol}`, `bought at about $${fmt.fixed(p.avg_price, 2)} each, now $${fmt.fixed(p.market_price, 2)}, so ${n2(p.unrealized_pnl) >= 0 ? 'up' : 'down'} ${money0(Math.abs(p.unrealized_pnl || 0))} on this position`)),
       fact('Worst dip so far', pf.max_drawdown != null ? (pf.max_drawdown * 100).toFixed(1) + '%' : '—', 'the biggest fall from a high point. The bot stops itself at ' + (cfg.max_drawdown_pct != null ? (cfg.max_drawdown_pct * 100).toFixed(0) + '%' : '10%') + ', and after losing ' + (cfg.daily_loss_limit_pct != null ? (cfg.daily_loss_limit_pct * 100).toFixed(0) + '%' : '2%') + ' in one day.'),
@@ -233,11 +265,12 @@
   let body = null, timer = null;
   async function render() {
     if (!body) return;
-    const [sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions] = await Promise.all([
+    const [sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity] = await Promise.all([
       tryGet('/api/signals?limit=1'), tryGet('/api/cargo/summary'), tryGet('/api/trading/accounts'), tryGet('/api/trading/portfolio'), tryGet('/api/status'),
       tryGet('/api/trading/briefing'), tryGet('/api/markets/watchlist'), tryGet('/api/trading/orders?account=bot'), tryGet('/api/config'), tryGet('/api/trading/practice'),
-      tryGet('/api/sim/status'), tryGet('/api/news?hours=48&q='), tryGet('/api/fleet/regions')]);
-    const d = { sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions };
+      tryGet('/api/sim/status'), tryGet('/api/news?hours=48&q='), tryGet('/api/fleet/regions'), tryGet('/api/compare/days?days=60&rule=quantile&x=2'), tryGet('/api/trading/equity?account=bot')]);
+    const d = { sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity };
+    pending.length = 0;   // pictures queue up while the panels are built, then draw once they are in the page
     const lines = shortVersion(d);
     const frag = document.createDocumentFragment();
     frag.append(el('p', { class: 'tw-today-lede' }, 'Everything on one page, in plain words. The short version first; then every number, with what it means. Each button opens the screen that proves it.'));
@@ -254,6 +287,7 @@
     frag.append(el('div', { class: 'tw-tp' }, el('div', { class: 'tw-tp-body' }, ...WORDS.map(([w, m]) => fact(w, '', m)))));
     frag.append(el('p', { class: 'tw-today-foot' }, `This page only reads. It cannot place, suggest or change a trade. Updated ${when(new Date().toISOString())}; it refreshes itself every 30 seconds.`));
     body.innerHTML = ''; body.append(frag);
+    drawPending();
   }
   function askTerminal() { const b = document.getElementById('tw-term-btn'); if (b) b.click(); else TW.alert('Terminal', 'The Terminal is not loaded on this page.'); }
   function showWords() { TW.alert('Words', WORDS.map(([w, m]) => w + ': ' + m).join('\n'), 'info'); }
@@ -297,6 +331,15 @@
 .tw-tp-fact .v{font-weight:bold}
 .tw-tp-fact .m{grid-column:2;color:#333;font-size:1rem}
 .tw-tp-why{color:#4A4A4A;font-style:italic;margin-top:8px !important}
+.tw-tp-title{display:inline-flex;align-items:center;gap:8px}
+.tw-tp-icon svg{display:block;width:24px;height:24px;background:#fff;padding:1px}
+.tw-pic{margin:8px 0}
+.tw-pic-well{position:relative;height:200px;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080}
+.tw-pic-well.short{height:120px}
+.tw-pic-well.spark{height:64px;max-width:360px}
+.tw-pic-well canvas{display:block;width:100%;height:100%}
+.tw-pic-cap{color:#4A4A4A;font-size:1rem;margin-top:3px}
+.tw-tp-fact .tw-pic{grid-column:2}
 @media (max-width:700px){.tw-today-line{flex-wrap:wrap}.tw-today-line button{width:100%}.tw-tp-fact{grid-template-columns:1fr}.tw-tp-fact .m{grid-column:1}}`;
 
   function start() {
