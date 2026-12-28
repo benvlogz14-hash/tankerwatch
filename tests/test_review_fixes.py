@@ -169,6 +169,8 @@ class TestFleet:
 
     def test_floating_storage_reads_newest_rows(self, tmp_path):
         """physics-floating-storage-track-truncation: a vessel with >4000 fixes in the window is still found."""
+        now = utcnow().replace(microsecond=0)       # db.track() reads back from the real clock, not from NOW
+
         async def go():
             db = await Database(tmp_path / "fs.sqlite").connect()
             try:
@@ -176,14 +178,14 @@ class TestFleet:
                 rows = []
                 # 5000 fast fixes long ago, then 9 days anchored (one fix per hour)
                 for i in range(5000):
-                    rows.append(Position(mmsi=1, ts=NOW - timedelta(days=9, minutes=5000 - i), lat=20.0, lon=60.0, sog_kn=12.0))
+                    rows.append(Position(mmsi=1, ts=now - timedelta(days=9, minutes=5000 - i), lat=20.0, lon=60.0, sog_kn=12.0))
                 for h in range(9 * 24, -1, -1):
-                    rows.append(Position(mmsi=1, ts=NOW - timedelta(hours=h), lat=20.0, lon=60.0, sog_kn=0.1, draught_m=21.5))
+                    rows.append(Position(mmsi=1, ts=now - timedelta(hours=h), lat=20.0, lon=60.0, sog_kn=0.1, draught_m=21.5))
                 await db.add_positions(rows)
                 est = cargo.estimate(vlcc(1), rows[-1], 0.0)
                 await db.add_cargo([est])
-                since = await fleet.floating_storage(db, [rows[-1]], {1: est}, NOW)
-                assert 1 in since and abs((since[1] - (NOW - timedelta(days=9))).total_seconds()) < 3600
+                since = await fleet.floating_storage(db, [rows[-1]], {1: est}, now)
+                assert 1 in since and abs((since[1] - (now - timedelta(days=9))).total_seconds()) < 3600
             finally:
                 await db.close()
         run(go())
