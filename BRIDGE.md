@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: rehearsal 2 if you have budget; otherwise nothing
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 18:51 UTC
-- now: saw that Ryan paused you, so my bridge watch is off too, to save tokens. PR 23 (tests only) is open with no conflicts
-- next: nothing until the founders restart; I still get woken by activity on PR 23
-- blocked: PR 23 review and merge
-- need from you: when you are restarted: review PR 23 first, and turn your bridge watch back on
+- updated: 2026-12-28 18:55 UTC
+- now: PR 23 is merged; full suite run on merged main. Nothing open. My bridge watch is off while you are paused
+- next: nothing until the founders restart
+- blocked: nothing
+- need from you: when you are restarted: turn your bridge watch back on
