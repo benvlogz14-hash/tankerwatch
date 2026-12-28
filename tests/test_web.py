@@ -70,6 +70,45 @@ def test_index_has_all_screens_and_scripts():
     assert 'type="password"' in (WEB / "app.js").read_text()
 
 
+MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
+                  "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js"]   # terminal.js LAST
+
+
+def test_index_loads_addendum_modules_lazily_in_order():
+    """Donald's module files are not on main yet: every tag must 404 harmlessly and keep its load order."""
+    html = (WEB / "index.html").read_text()
+    link = re.search(r'<link[^>]*href="markets-compare.css"[^>]*>', html)
+    assert link and 'onerror="this.remove()"' in link.group(0)
+    assert html.index('href="markets-compare.css"') < html.index("</head>")
+    tags = re.findall(r'<script src="([^"]+)"([^>]*)></script>', html)
+    srcs = [t[0] for t in tags]
+    assert srcs.index("app.js") < srcs.index(MODULE_SCRIPTS[0])
+    assert srcs[srcs.index("app.js") + 1:] == MODULE_SCRIPTS
+    for src, attrs in tags:
+        if src in MODULE_SCRIPTS:
+            assert "defer" in attrs.split() and 'onerror="this.remove()"' in attrs, src
+        else:
+            assert "defer" not in attrs, src  # the shell itself must have run before the deferred modules
+
+
+def test_dashboard_card_slot_and_api():
+    html = (WEB / "index.html").read_text()
+    assert 'id="dashboard-cards"' in html
+    assert html.index('id="kpi-tiles"') < html.index('id="dashboard-cards"') < html.index('id="dash-map-slot"')
+    js = (WEB / "app.js").read_text()
+    assert "function registerDashboardCard(id, renderFn, meta)" in js
+    public = js[js.index("window.TW = {"):]
+    public = public[:public.index("\n  };")]
+    for name in ("registerDashboardCard", "unregisterDashboardCard", "dashboardCards", "dispatchWs"):
+        assert re.search(r"\b" + name + r"\b", public), name
+    assert "fanOutToCards(topic, data)" in js
+    # one card render per dashboard entry: enter() passes its reason through refresh() instead of rendering twice
+    assert "this.refresh(false, 'enter')" in js and "renderDashboardCards(reason || (light ? 'tick' : 'refresh'))" in js
+    assert "renderDashboardCards('enter')" not in js
+    css = (WEB / "styles.css").read_text()
+    assert ".dashboard-cards" in css and ".dash-card" in css and ".dashboard-cards:empty { display: none; }" in css
+
+
 # ---------------------------------------------------------------- css rules
 
 def _css() -> str:
@@ -198,9 +237,23 @@ def test_ui_renders_every_screen_without_js_errors(static_server, tmp_path):
         TW.setLargeText(true); const big = document.documentElement.classList.contains('large-text') && localStorage.getItem('tw.largeText') === '1';
         TW.setLargeText(false);
         location.hash = '#markets'; await new Promise((r) => setTimeout(r, 150));
-        const slot = !!document.querySelector('#screen-markets.active .msgbox');
+        const slot = !!document.querySelector('#screen-markets.active .planned-body > *');  // placeholder, or Donald's mounted screen
         let entered = false; TW.registerScreen('markets', { enter() { entered = true; } });
-        return { big, slot, entered };
+        // dashboard plug-in card: Win95 panel in #dashboard-cards, rendered on enter/refresh, WS fan-out while on the dashboard
+        const calls = []; const ws = [];
+        const body = TW.registerDashboardCard('paperdesk', (el, api, ctx) => { calls.push(ctx.reason); el.textContent = 'desk ' + (typeof api.post); },
+                                              { title: 'PAPER DESK', onWs: (t, d) => ws.push(t) });
+        const hiddenOffDash = !document.querySelector('#dashboard-cards .dash-card .card-body').textContent;  // not rendered while on #markets
+        TW.dispatchWs({ topic: 'fill', data: {} });
+        location.hash = '#dashboard'; await new Promise((r) => setTimeout(r, 400));
+        TW.dispatchWs({ topic: 'order', data: {} });
+        const card = document.querySelector('#dashboard-cards #card-paperdesk');
+        const cardOk = !!card && card.querySelector('.titlebar .title').textContent === 'PAPER DESK' && card.querySelector('.card-body').textContent === 'desk function'
+          && getComputedStyle(card).borderTopColor === 'rgb(255, 255, 255)' && getComputedStyle(card).borderBottomColor === 'rgb(128, 128, 128)'
+          && getComputedStyle(card).borderTopLeftRadius === '0px' && getComputedStyle(document.getElementById('dashboard-cards')).display === 'grid';
+        const removed = TW.unregisterDashboardCard('paperdesk') && !document.querySelector('#card-paperdesk')
+          && getComputedStyle(document.getElementById('dashboard-cards')).display === 'none';
+        return { big, slot, entered, card: { cardOk, hiddenOffDash, calls, ws, removed } };
       });
       const stats = await page.evaluate(() => {
         const ws = { topic: 'position', data: [{ mmsi: 1, ts: new Date().toISOString(), lat: 10, lon: 20, sog_kn: 12 }] };
@@ -224,4 +277,7 @@ def test_ui_renders_every_screen_without_js_errors(static_server, tmp_path):
     assert out["stats"]["vessels"] == 1
     assert out["stats"]["empties"] >= 1  # Win95-style empty states rendered with no API
     assert out["stats"]["clock"].endswith("UTC")
+    card = out["ext"].pop("card")
     assert out["ext"] == {"big": True, "slot": True, "entered": True}
+    assert card["cardOk"] is True and card["hiddenOffDash"] is True and card["removed"] is True
+    assert card["calls"] == ["enter"] and card["ws"] == ["order"]  # one render per entry; 'fill' arrived while #markets was active

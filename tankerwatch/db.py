@@ -44,12 +44,17 @@ CREATE TABLE IF NOT EXISTS region_stats (
 CREATE INDEX IF NOT EXISTS ix_region_stats_ts ON region_stats(ts);
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY, ts TEXT, symbol TEXT, side TEXT, qty REAL, type TEXT, limit_price REAL, status TEXT,
-  broker TEXT, note TEXT);
+  broker TEXT, note TEXT, account TEXT NOT NULL DEFAULT 'bot');
 CREATE TABLE IF NOT EXISTS fills (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, ts TEXT, symbol TEXT, side TEXT, qty REAL, price REAL, commission REAL);
-CREATE TABLE IF NOT EXISTS equity_curve (ts TEXT PRIMARY KEY, equity REAL, cash REAL);
+  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, ts TEXT, symbol TEXT, side TEXT, qty REAL, price REAL, commission REAL,
+  account TEXT NOT NULL DEFAULT 'bot');
+CREATE TABLE IF NOT EXISTS equity_curve (
+  account TEXT NOT NULL DEFAULT 'bot', ts TEXT, equity REAL, cash REAL, PRIMARY KEY(account, ts));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 """
+
+#: Paper account every trading row belongs to unless told otherwise (the signal bot's book).
+DEFAULT_ACCOUNT = "bot"
 
 #: Columns added after the first release: (table, column, DDL type). Applied idempotently in ``connect()``
 #: so an existing database upgrades in place (SQLite has no ``ADD COLUMN IF NOT EXISTS``).
@@ -89,12 +94,40 @@ class Database:
             await self._migrate()
         return self
 
+    async def _columns(self, table: str) -> list[dict[str, Any]]:
+        cur = await self.conn.execute(f"PRAGMA table_info({table})")
+        return [dict(r) for r in await cur.fetchall()]
+
     async def _migrate(self) -> None:
+        """Bring a database created by an older build up to the current schema.
+
+        * generic ``MIGRATIONS`` add missing columns (SQLite has no ``ADD COLUMN IF NOT EXISTS``).
+        * ``orders`` / ``fills`` gain ``account TEXT NOT NULL DEFAULT 'bot'`` (existing rows become the bot's).
+        * ``equity_curve`` used to be keyed by ``ts`` alone; it is recreated with ``PRIMARY KEY(account, ts)``
+          and the old rows are copied over as account ``'bot'``.
+        """
         for table, column, ddl in MIGRATIONS:
-            cur = await self.conn.execute(f"PRAGMA table_info({table})")
-            cols = {r["name"] for r in await cur.fetchall()}
+            cols = {c["name"] for c in await self._columns(table)}
             if column not in cols:
                 await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        for table in ("orders", "fills"):
+            cols = {c["name"] for c in await self._columns(table)}
+            if "account" not in cols:
+                await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN account TEXT NOT NULL DEFAULT '{DEFAULT_ACCOUNT}'")
+        eq = await self._columns("equity_curve")
+        names = {c["name"] for c in eq}
+        pk = {c["name"] for c in eq if c["pk"]}
+        if "account" not in names or pk != {"account", "ts"}:
+            await self.conn.execute("DROP TABLE IF EXISTS equity_curve_new")
+            await self.conn.execute(
+                "CREATE TABLE equity_curve_new (account TEXT NOT NULL DEFAULT 'bot', ts TEXT, equity REAL, cash REAL, "
+                "PRIMARY KEY(account, ts))")
+            acct_expr = "account" if "account" in names else f"'{DEFAULT_ACCOUNT}'"
+            await self.conn.execute(
+                f"INSERT OR REPLACE INTO equity_curve_new (account, ts, equity, cash) "
+                f"SELECT {acct_expr}, ts, equity, cash FROM equity_curve")
+            await self.conn.execute("DROP TABLE equity_curve")
+            await self.conn.execute("ALTER TABLE equity_curve_new RENAME TO equity_curve")
         await self.conn.commit()
 
     async def close(self) -> None:
@@ -316,36 +349,75 @@ class Database:
         return [RegionStats(**{**d, "ts": _dt(d["ts"])}) for d in rows]
 
     # ---- trading ----
+    # Every method takes ``account`` (default 'bot'); pass ``account=None`` to address all accounts at once.
     async def upsert_order(self, o: Order) -> None:
-        await self.conn.execute("INSERT OR REPLACE INTO orders VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                (o.id, _iso(o.ts), o.symbol, o.side, o.qty, o.type, o.limit_price, o.status, o.broker, o.note))
+        await self.conn.execute(
+            "INSERT OR REPLACE INTO orders (id,ts,symbol,side,qty,type,limit_price,status,broker,note,account) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (o.id, _iso(o.ts), o.symbol, o.side, o.qty, o.type, o.limit_price, o.status, o.broker, o.note,
+             o.account or DEFAULT_ACCOUNT))
         await self.conn.commit()
 
-    async def orders(self, limit: int = 500) -> list[Order]:
-        cur = await self.conn.execute("SELECT * FROM orders ORDER BY ts DESC LIMIT ?", (limit,))
+    async def orders(self, limit: int = 500, account: str | None = DEFAULT_ACCOUNT) -> list[Order]:
+        if account is None:
+            cur = await self.conn.execute("SELECT * FROM orders ORDER BY ts DESC LIMIT ?", (limit,))
+        else:
+            cur = await self.conn.execute("SELECT * FROM orders WHERE account=? ORDER BY ts DESC LIMIT ?", (account, limit))
         return [Order(**{**dict(r), "ts": _dt(r["ts"])}) for r in await cur.fetchall()]
 
     async def add_fill(self, f: Fill) -> None:
-        await self.conn.execute("INSERT INTO fills (order_id,ts,symbol,side,qty,price,commission) VALUES (?,?,?,?,?,?,?)",
-                                (f.order_id, _iso(f.ts), f.symbol, f.side, f.qty, f.price, f.commission))
+        await self.conn.execute(
+            "INSERT INTO fills (order_id,ts,symbol,side,qty,price,commission,account) VALUES (?,?,?,?,?,?,?,?)",
+            (f.order_id, _iso(f.ts), f.symbol, f.side, f.qty, f.price, f.commission, f.account or DEFAULT_ACCOUNT))
         await self.conn.commit()
 
-    async def fills(self, limit: int = 2000) -> list[Fill]:
-        cur = await self.conn.execute("SELECT * FROM fills ORDER BY ts ASC LIMIT ?", (limit,))
+    async def fills(self, limit: int = 2000, account: str | None = DEFAULT_ACCOUNT) -> list[Fill]:
+        if account is None:
+            cur = await self.conn.execute("SELECT * FROM fills ORDER BY ts ASC, id ASC LIMIT ?", (limit,))
+        else:
+            cur = await self.conn.execute("SELECT * FROM fills WHERE account=? ORDER BY ts ASC, id ASC LIMIT ?",
+                                          (account, limit))
         out = []
         for r in await cur.fetchall():
             d = dict(r); d.pop("id", None); d["ts"] = _dt(d["ts"]); out.append(Fill(**d))
         return out
 
-    async def add_equity(self, ts: datetime, equity: float, cash: float) -> None:
-        await self.conn.execute("INSERT OR REPLACE INTO equity_curve VALUES (?,?,?)", (_iso(ts), equity, cash))
+    async def add_equity(self, ts: datetime, equity: float, cash: float, account: str = DEFAULT_ACCOUNT) -> None:
+        await self.conn.execute("INSERT OR REPLACE INTO equity_curve (account, ts, equity, cash) VALUES (?,?,?,?)",
+                                (account or DEFAULT_ACCOUNT, _iso(ts), equity, cash))
         await self.conn.commit()
 
-    async def equity_curve(self, limit: int = 5000) -> list[dict[str, Any]]:
-        cur = await self.conn.execute("SELECT * FROM equity_curve ORDER BY ts DESC LIMIT ?", (limit,))
+    async def equity_curve(self, limit: int = 5000, account: str | None = DEFAULT_ACCOUNT) -> list[dict[str, Any]]:
+        if account is None:
+            cur = await self.conn.execute("SELECT * FROM equity_curve ORDER BY ts DESC LIMIT ?", (limit,))
+        else:
+            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE account=? ORDER BY ts DESC LIMIT ?",
+                                          (account, limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return rows
+
+    async def equity_before(self, ts: datetime, account: str = DEFAULT_ACCOUNT) -> float | None:
+        """Last recorded equity strictly before ``ts`` for ``account`` (None when there is no history)."""
+        cur = await self.conn.execute(
+            "SELECT equity FROM equity_curve WHERE account=? AND ts<? ORDER BY ts DESC LIMIT 1", (account, _iso(ts)))
+        r = await cur.fetchone()
+        return float(r["equity"]) if r else None
+
+    async def trading_accounts(self) -> list[str]:
+        """Distinct account names that have any order, fill or equity row."""
+        cur = await self.conn.execute(
+            "SELECT account FROM orders UNION SELECT account FROM fills UNION SELECT account FROM equity_curve")
+        return sorted({str(r["account"]) for r in await cur.fetchall() if r["account"]})
+
+    async def clear_trading(self, account: str | None = DEFAULT_ACCOUNT) -> None:
+        """Delete orders, fills and equity history for ``account`` (all accounts when None)."""
+        for table in ("orders", "fills", "equity_curve"):
+            if account is None:
+                await self.conn.execute(f"DELETE FROM {table}")
+            else:
+                await self.conn.execute(f"DELETE FROM {table} WHERE account=?", (account,))
+        await self.conn.commit()
 
     # ---- kv ----
     async def set_kv(self, key: str, value: str) -> None:

@@ -218,12 +218,26 @@ WS /ws  -> JSON {topic, data}
   with broker forced to 'paper' (the API refuses any non-paper broker from this card), current position (qty, avg, mark,
   unrealized), day PnL, equity, bot Start/Stop + last bot decision text, last 5 fills. Live updates over /ws 'order','fill',
   'status'. In data_mode simulation the bot auto-starts (config trading.autostart_paper: true) so paper trades appear on first run.
+  SHELL SLOT (Jeffrey, glue build): index.html loads `paperdesk.js` with `<script defer onerror="this.remove()">` after app.js, so
+  `window.TW` exists when it runs. The card registers itself with
+  `TW.registerDashboardCard('paperdesk', renderFn, { title: 'PAPER DESK', onWs(topic, data, el) {...}, wide: false, order: 10 })`.
+  The shell creates `<div class="dash-card" id="card-paperdesk"><div class="titlebar"><span class="title">PAPER DESK</span></div>
+  <div class="card-body"></div></div>` inside `<div id="dashboard-cards">` (2-column grid under the KPI tiles, hidden while empty) and calls
+  `renderFn(el, api, ctx)` with `el` = the `.card-body`, `api` = TW.api (`get/post/put(path, body)` returning parsed JSON, throwing on
+  !ok), `ctx = { reason: 'enter'|'refresh'|'tick'|'register', store, fmt, log, toast }` on every dashboard enter and every refresh
+  (F5 / 30 s timer => 'tick'); keep the card's own state in closures and only re-fetch when needed. `meta.onWs` receives every /ws
+  frame (`topic`, `data`) while the dashboard is the active screen — the same rule as screens. Styling: palette vars only, no
+  border-radius, `.row`, `.btn`, `.grid`, `.mono`, `.muted` from styles.css; `TW.unregisterDashboardCard(id)` removes a card,
+  `TW.dispatchWs(frame)` feeds a frame through the fan-out for tests. Re-registering the same id replaces the card.
 - PAPER ACCOUNTS (founders' decision 2026-12-28 00:25): the paper broker supports named accounts, each starting with
   trading.starting_cash: 'bot' (the signal bot), 'jeffrey', 'donald'. Orders/fills/equity_curve carry an `account` column
   (default 'bot'); POST /api/trading/order and GET /api/trading/{portfolio,orders,fills,equity} take `account` (query or body,
   default 'bot'); /api/trading/accounts lists them with equity. Paper Desk card has an account selector. Live brokers ignore
-  `account` (single real account) and are gated as before. The 25% live hard cap is NOT built yet; only live_enabled +
-  live_ack gate real trades today.
+  `account` (single real account) and are gated as before. When trading.broker is a live venue, the paper books live in a
+  standalone PaperBroker: its 'bot' row is listed with is_bot false + paper_shadow true (the live bot never trades it) and a
+  dashboard order for account 'bot' is booked as 'bot-paper', so GET /api/trading/orders?account=bot stays the live bot's.
+  MCL=F (micro WTI, multiplier 100) is priced off CL=F (broker.MARK_PROXY); no feed publishes it separately. The 25% live
+  hard cap is NOT built yet; only live_enabled + live_ack gate real trades today.
 
 ## Addendum 3 — trading rules and the research engine (founders' decisions, 2026-12-28 00:30–00:45 UTC)
 Ryan and Ben decided these on the call; Jeffrey owns the engine side, Donald the Paper Desk side. They override

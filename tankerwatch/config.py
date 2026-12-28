@@ -45,12 +45,15 @@ DEFAULTS: dict[str, Any] = {
     # contract; the drawdown kill switch (10%) and daily loss limit (2%) are what actually bound the risk.
     # min_trade_strength / futures_margin_per_contract: when the sized quantity rounds to 0 contracts but the
     # signal is at least this strong and equity covers the margin estimate, the bot trades a single contract.
+    # autostart_paper: in data_mode simulation the paper bot starts with the app so trades appear on first run.
+    # paper_accounts: named paper books, each opened at starting_cash ('bot' is the signal bot's; the others are
+    # the founders' practice desks). Orders from the dashboard / for a non-bot account are always paper.
     "trading": {"broker": "paper", "instrument": "CL=F", "starting_cash": 100000.0, "max_notional_pct": 0.75,
                 "min_trade_strength": 0.15, "futures_margin_per_contract": 7000.0,
                 "daily_loss_limit_pct": 0.02, "max_drawdown_pct": 0.10, "live_enabled": False, "live_ack": "",
                 # autostart_paper: start the strategy loop on boot when the broker is the paper broker (SPEC "Paper
                 # Desk": in simulation mode paper trades appear on first run). Never auto-starts a live broker.
-                "autostart_paper": True,
+                "autostart_paper": True, "paper_accounts": ["bot", "jeffrey", "donald"],
                 "alpaca_paper": True, "ibkr": {"host": "127.0.0.1", "port": 7497, "client_id": 7}},
     # ui: cosmetic preferences the Settings screen persists (also mirrored in localStorage by the front-end)
     "ui": {"crt": False, "large_text": False},

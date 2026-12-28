@@ -21,21 +21,28 @@ from typing import Optional, Protocol, runtime_checkable
 
 from ..models import Order, TradingPosition
 
-#: Dollar value of a one-point move for one unit of the instrument.
-CONTRACT_MULTIPLIER: dict[str, float] = {"CL=F": 1000, "BZ=F": 1000, "USO": 1, "BNO": 1}
+#: Dollar value of a one-point move for one unit of the instrument.  ``MCL=F`` is NYMEX micro WTI
+#: (100 bbl, one tenth of ``CL=F``; the live preset in the founders' risk agreement).
+CONTRACT_MULTIPLIER: dict[str, float] = {"CL=F": 1000, "BZ=F": 1000, "MCL=F": 100, "USO": 1, "BNO": 1}
 
 #: Minimum price increment.  Paper fills slip by exactly one tick against the trader.
-TICK_SIZE: dict[str, float] = {"CL=F": 0.01, "BZ=F": 0.01, "USO": 0.01, "BNO": 0.01}
+TICK_SIZE: dict[str, float] = {"CL=F": 0.01, "BZ=F": 0.01, "MCL=F": 0.01, "USO": 0.01, "BNO": 0.01}
 
-#: Round-trip-per-side commission in USD per unit.  Futures $2.50/contract, ETFs commission-free.
-COMMISSION_PER_UNIT: dict[str, float] = {"CL=F": 2.50, "BZ=F": 2.50, "USO": 0.0, "BNO": 0.0}
+#: Round-trip-per-side commission in USD per unit.  Futures $2.50/contract ($0.85 micro), ETFs commission-free.
+COMMISSION_PER_UNIT: dict[str, float] = {"CL=F": 2.50, "BZ=F": 2.50, "MCL=F": 0.85, "USO": 0.0, "BNO": 0.0}
 
 #: Futures symbol -> commission-free ETF that tracks it (used by brokers without futures access).
-ETF_PROXY: dict[str, str] = {"CL=F": "USO", "BZ=F": "BNO"}
-PROXY_OF: dict[str, str] = {v: k for k, v in ETF_PROXY.items()}
+ETF_PROXY: dict[str, str] = {"CL=F": "USO", "BZ=F": "BNO", "MCL=F": "USO"}
+#: ETF -> the full-size contract it stands in for (the micro maps to the same ETF, so this is explicit).
+PROXY_OF: dict[str, str] = {"USO": "CL=F", "BNO": "BZ=F"}
+
+#: Symbols priced off another symbol's mark: the micro contract trades at the full-size price, and no
+#: price feed (simulator, Yahoo) publishes it separately.  ``PaperBroker.mark('CL=F', px)`` also marks
+#: ``MCL=F``; the bot treats a ``CL=F`` price as its own when its instrument is ``MCL=F``.
+MARK_PROXY: dict[str, str] = {"MCL=F": "CL=F"}
 
 #: Symbols treated as futures contracts (margin-settled, commission per contract).
-FUTURES: frozenset[str] = frozenset({"CL=F", "BZ=F"})
+FUTURES: frozenset[str] = frozenset({"CL=F", "BZ=F", "MCL=F"})
 
 #: Valid broker names accepted in ``trading.broker``.
 BROKER_NAMES: tuple[str, ...] = ("paper", "alpaca", "ibkr")
@@ -67,8 +74,13 @@ def new_order_id(prefix: str = "tw") -> str:
 
 
 def is_future(symbol: str) -> bool:
-    """True for exchange-traded futures contracts (CL=F, BZ=F)."""
+    """True for exchange-traded futures contracts (CL=F, BZ=F, MCL=F)."""
     return symbol in FUTURES
+
+
+def price_symbol(symbol: str) -> str:
+    """The symbol whose price feed marks ``symbol`` (``CL=F`` for ``MCL=F``; itself otherwise)."""
+    return MARK_PROXY.get(symbol, symbol)
 
 
 def multiplier(symbol: str) -> float:
@@ -138,7 +150,7 @@ class Broker(Protocol):
 
 __all__ = [
     "Broker", "BrokerError", "BrokerUnavailable", "NotInstalled", "OrderRejected",
-    "CONTRACT_MULTIPLIER", "TICK_SIZE", "COMMISSION_PER_UNIT", "ETF_PROXY", "PROXY_OF", "FUTURES",
-    "BROKER_NAMES", "LIVE_ACK_PHRASE", "new_order_id", "is_future", "multiplier", "tick_size",
+    "CONTRACT_MULTIPLIER", "TICK_SIZE", "COMMISSION_PER_UNIT", "ETF_PROXY", "PROXY_OF", "MARK_PROXY", "FUTURES",
+    "BROKER_NAMES", "LIVE_ACK_PHRASE", "new_order_id", "is_future", "price_symbol", "multiplier", "tick_size",
     "commission_for", "round_to_tick", "notional", "side_sign",
 ]

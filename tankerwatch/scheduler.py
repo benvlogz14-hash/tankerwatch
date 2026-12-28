@@ -7,7 +7,10 @@ The scheduler is the only component that *starts* things. It
 * decides which connectors run for the configured ``data_mode``
   (``simulation`` | ``live`` | ``hybrid``),
 * wires the analytics ``CargoEngine`` to the ``position`` topic and instantiates the
-  ``TradingBot`` singleton (both optional imports),
+  ``TradingBot`` singleton (both optional imports); in simulation it also runs the Markets
+  module's ``SimEquityFeed`` (optional import) and auto-starts the paper bot at boot
+  (``trading.autostart_paper``, default true, paper broker only; the bot applies the latest
+  stored signal itself when it starts),
 * runs periodic jobs as asyncio tasks: region statistics, signal recompute, equity
   snapshots and a daily prune,
 * keeps a bounded ring buffer of the last 500 ``log`` bus messages (plus log lines
@@ -125,6 +128,8 @@ class Scheduler:
         self.skipped: dict[str, str] = {}          # module -> reason it could not be loaded
         self.cargo_engine: Any = None
         self.bot: Any = None
+        self.sim_feed: Any = None                  # analytics.markets.SimEquityFeed (simulation mode, optional module)
+        self._sim_feed_task: Optional[asyncio.Task] = None
         self.started_at: Optional[datetime] = None
         self.logs: deque[dict[str, Any]] = deque(maxlen=LOG_RING_SIZE)
         self.last_region_stats_at: Optional[datetime] = None
@@ -317,6 +322,96 @@ class Scheduler:
             log.info("trading bot ready (broker=%s)", settings.get("trading.broker", "paper"))
         except Exception as e:  # noqa: BLE001
             log.warning("trading bot unavailable: %s: %s", type(e).__name__, e)
+
+    # ------------------------------------------------------- simulated equities
+    SIM_FEED_MODULE = "tankerwatch.analytics.markets"
+
+    def _load_sim_feed_class(self) -> Any:
+        """``SimEquityFeed`` from the Markets module, or ``None`` when that module is not installed (it ships separately)."""
+        try:
+            mod = importlib.import_module(self.SIM_FEED_MODULE)
+        except ImportError as e:
+            log.debug("simulated equity feed unavailable: %s", e)
+            return None
+        cls = getattr(mod, "SimEquityFeed", None)
+        if cls is None:
+            log.debug("%s has no SimEquityFeed; equities stay static", self.SIM_FEED_MODULE)
+        return cls
+
+    async def _start_sim_feed(self) -> None:
+        """In simulation mode, keep the Markets watchlist moving off the simulator's WTI ticks (no-op elsewhere)."""
+        if self.data_mode != "simulation" or self.db is None or self.sim_feed is not None:
+            return
+        cls = self._load_sim_feed_class()
+        if cls is None:
+            return
+        try:
+            feed = cls(self.db)
+            await feed.start()
+        except Exception as e:  # noqa: BLE001 - optional component must never block the scheduler
+            log.warning("simulated equity feed failed to start: %s: %s", type(e).__name__, e)
+            return
+        self.sim_feed = feed
+        log.info("simulated equity feed started")
+
+    async def _stop_sim_feed(self) -> None:
+        task, self._sim_feed_task = self._sim_feed_task, None
+        if task is not None and not task.done():
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+        feed, self.sim_feed = self.sim_feed, None
+        if feed is not None:
+            try:
+                await feed.stop()
+            except Exception:  # noqa: BLE001
+                log.exception("simulated equity feed stop failed")
+
+    def _spawn_sim_feed(self) -> None:
+        """Start the feed in the background: its first start back-fills a year of bars for 20 tickers."""
+        if self.data_mode != "simulation" or self.db is None:
+            return
+
+        async def runner() -> None:
+            try:
+                await self._start_sim_feed()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("simulated equity feed crashed on start")
+        self._sim_feed_task = asyncio.create_task(runner(), name="job:sim_feed")
+
+    # ------------------------------------------------------------ paper bot
+    def paper_autostart_wanted(self) -> bool:
+        """SPEC Paper Desk: in simulation the paper bot starts itself (``trading.autostart_paper``, default true)."""
+        return (self.data_mode == "simulation"
+                and str(settings.get("trading.broker", "paper")).lower() == "paper"
+                and _is_truthy(settings.get("trading.autostart_paper", True)))
+
+    async def _autostart_bot(self) -> bool:
+        """Boot-time bot start, the ONE implementation (api.py never starts the bot itself).
+
+        ``trading.autostart`` (any broker, default false) or, in simulation with the paper broker,
+        ``trading.autostart_paper`` (default true) so paper trades appear on first run. Called from
+        :meth:`start` only, so a later manual Stop sticks for the rest of the process.
+        """
+        if self.bot is None or getattr(self.bot, "running", False):
+            return False
+        legacy = _is_truthy(settings.get("trading.autostart", False))
+        if not (legacy or self.paper_autostart_wanted()):
+            return False
+        try:
+            await self.bot.start()
+        except Exception as e:  # noqa: BLE001
+            log.warning("bot autostart failed: %s", e)
+            return False
+        if not getattr(self.bot, "running", False):      # bot.start() returns quietly when its broker is unavailable
+            return False
+        why = "trading.autostart" if legacy else "trading.autostart_paper"
+        self._push(make_log_entry(f"bot auto-started ({why})", "info", "scheduler"))
+        return True
 
     async def compute_region_stats(self) -> list[Any]:
         """Run ``analytics.fleet.compute_region_stats`` once; returns stored rows (or [])."""
@@ -522,29 +617,13 @@ class Scheduler:
         self._ensure_cargo_engine()
         self._ensure_bot()
         self._broker_name = str(settings.get("trading.broker", "paper"))
-        if self.bot is not None and self.should_autostart():
-            try:
-                await self.bot.start()
-                log.info("paper bot auto-started (trading.autostart_paper)")
-            except Exception as e:  # noqa: BLE001
-                log.warning("bot autostart failed: %s", e)
+        await self._autostart_bot()
         await self._start_connectors()
+        self._spawn_sim_feed()
         self._start_jobs()
         self._running = True
         log.info("scheduler started (mode=%s, connectors=%d, skipped=%d)",
                  self.data_mode, len(self.connectors), len(self.skipped))
-
-    @staticmethod
-    def should_autostart() -> bool:
-        """The paper bot auto-starts (``trading.autostart_paper``, default on) **only** while the configured
-        broker is the paper venue; a live venue is never started without an explicit click. The legacy
-        ``trading.autostart`` key still works for the paper broker."""
-        broker = str(settings.get("trading.broker", "paper")).lower()
-        if broker != "paper":
-            return False
-        if settings.get("trading.autostart_paper") is not None:
-            return _is_truthy(settings.get("trading.autostart_paper"))
-        return _is_truthy(settings.get("trading.autostart", True))
 
     async def apply_broker_change(self) -> bool:
         """Rebuild the bot's broker if ``trading.broker`` changed since the bot was created. Returns True if swapped."""
@@ -570,6 +649,7 @@ class Scheduler:
         changed ``trading.broker`` to the bot (the bot is otherwise left alone)."""
         self._push(make_log_entry("configuration changed; restarting connectors", "info", "scheduler"))
         await self._stop_jobs()
+        await self._stop_sim_feed()
         await self._stop_connectors()
         self.build_connectors()
         with contextlib.suppress(Exception):
@@ -577,11 +657,13 @@ class Scheduler:
         if self.disabled:
             return
         await self._start_connectors()
+        self._spawn_sim_feed()
         self._start_jobs()
 
     async def stop(self) -> None:
-        """Stop jobs, connectors and the bot; detach bus/logging hooks."""
+        """Stop jobs, the simulated equity feed, connectors and the bot; detach bus/logging hooks."""
         await self._stop_jobs()
+        await self._stop_sim_feed()
         await self._stop_connectors()
         if self.bot is not None and getattr(self.bot, "running", False):
             try:
@@ -665,6 +747,8 @@ class Scheduler:
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "last_region_stats_at": self.last_region_stats_at.isoformat() if self.last_region_stats_at else None,
             "last_signal_at": self.last_signal_at.isoformat() if self.last_signal_at else None,
+            "sim_feed": self.sim_feed is not None,
+            "paper_autostart": self.paper_autostart_wanted(),
             "intervals_s": {j: self.interval(j) for j in ("region_stats", "signal", "equity", "prune")},
         }
 

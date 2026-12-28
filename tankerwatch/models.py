@@ -156,6 +156,8 @@ class Order(BaseModel):
     status: OrderStatus = "new"
     broker: str = "paper"
     note: str = ""
+    #: Named paper account ('bot' = the signal bot; 'jeffrey'/'donald' = the founders' practice desks).
+    account: str = "bot"
 
 
 class Fill(BaseModel):
@@ -166,6 +168,7 @@ class Fill(BaseModel):
     qty: float
     price: float
     commission: float = 0.0
+    account: str = "bot"
 
 
 class TradingPosition(BaseModel):
@@ -188,6 +191,7 @@ class Portfolio(BaseModel):
     bot_running: bool = False
     halted: bool = False
     halt_reason: str = ""
+    account: str = "bot"
     #: True when the broker could not be read (transport error); equity/cash are placeholders and must
     #: not be fed to risk limits or written to the equity curve.
     stale: bool = False

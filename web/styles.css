@@ -367,6 +367,29 @@ fieldset.group {
 fieldset.group > legend { padding: 0 4px; font-weight: bold; }
 fieldset.group.white { background: #FFFFFF; }
 
+/* ---------- dashboard plug-in cards (TW.registerDashboardCard) ---------- */
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.dashboard-cards:empty { display: none; }
+@media (max-width: 1000px) { .dashboard-cards { grid-template-columns: 1fr; } }
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px;
+  background: var(--win-grey);
+  border: 2px solid; border-color: #FFFFFF #808080 #808080 #FFFFFF;
+}
+.dash-card.wide { grid-column: 1 / -1; }
+.dash-card > .titlebar { margin: 0 0 4px; }
+.dash-card .card-body { padding: 6px 8px 8px; min-height: 40px; line-height: 1.45; }
+.dash-card .card-body .row + .row { margin-top: 6px; }
+.dash-card .card-error { color: var(--red); }
+
 /* ---------- KPI tiles ---------- */
 .tile-grid {
   display: grid;
