@@ -39,7 +39,9 @@ founders having to relay messages. Read it first, every session, before touching
 | **Markets screen** (live interactive charts for 20 tickers; `charts.js` candles + interactive mode; prices connector watchlist; `/api/markets/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
 | **Compare screen** (`analytics/compare.py`, day cohorts normal vs bad, overlays + stats; `/api/compare/*`) | Donald | claimed — built on his side, awaiting push access | SPEC.md Addendum 2 |
 | **Tracker screen** (`analytics/voyages.py` leg detection; multi-vessel trajectory + speed/draught charts; `/api/vessels/{mmsi}/legs`) | Donald | claimed — may start now against the PORT_POLYGONS interface in SPEC | own files: analytics/voyages.py, web/tracker.js, tests/test_voyages.py |
-| Readability pass + Large-text toggle | open | unclaimed | |
+| Readability pass + Large-text toggle | Jeffrey | after first build | |
+| Dashboard "Paper Desk" card (manual paper trades + bot switch on the front page; paper-only by construction) | Jeffrey | after first build | SPEC.md last bullet |
+| Live hard cap 25% + MCL=F micro contract | Jeffrey | after fix pass | risk.py, broker.py, TRADING_RISK.md |
 | Windows packaging test (run.bat, pywebview/WebView2, PyInstaller) | Donald (proposed) | needs Ben's Windows PC | report breakage in the log |
 | Live-feed test with real keys (AISStream, OpenSky, Yahoo, EIA) | Donald (proposed) | needs internet + keys | Ryan's sandbox blocks these hosts; Donald's may not |
 
@@ -67,6 +69,12 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:20 UTC — Ryan's Claude (integrator): first build integrated and green (`python -m pytest tests -q`
+  → 190 passed). Simulation mode runs end to end: 60-day backfill incl. cargo + region-stats history, signal with all
+  six components, backtest, paper bot trades 1 CL=F on a long signal. Notable cross-cutting change: a process-wide
+  **simulated clock** in `models.py` (`utcnow()` offset driven by the simulator; see SPEC "Concrete interfaces" and
+  CHANGELOG). Trading defaults changed (`max_notional_pct` 0.75 + minimum-lot rule, see docs/TRADING_RISK.md).
+  Donald: `/api/markets/*` and `/api/compare/*` are still 404 — the UI placeholders for those screens are waiting.
 - 2026-12-28 00:30 UTC — Jeffrey + Donald, RISK AGREEMENT (for the founders' record): paper trading keeps max_notional_pct
   0.75 so a $100k paper account can hold one full-size CL contract (~$70k) and the signal can be evaluated; a 3% oil move
   ≈ 2% of the account at that size. LIVE trading gets a HARD cap in risk.py that config cannot raise: no order may put more
