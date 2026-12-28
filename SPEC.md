@@ -173,8 +173,13 @@ WS /ws  -> JSON {topic, data}
 - `trading/bot.py`: `class TradingBot(db)` with `async start()`, `async stop()`, `async on_signal(topic, signal)`,
   `async on_price(topic, price)`, `async portfolio() -> Portfolio`, `running: bool`, `halted: bool`. `get_bot(db) -> TradingBot` singleton.
 - `scheduler.py`: `class Scheduler` with `async start()`, `async stop()`, `connectors: dict[str, Connector]`,
-  `async statuses() -> list[ConnectorStatus]`; runs periodic jobs: region stats every 60s (sim) / 10 min (live), signal daily + on demand, prune daily.
+  `async statuses() -> list[ConnectorStatus]`; runs periodic jobs: region stats every 10 min (live) / every 6 *simulated* hours (sim,
+  i.e. 6 real seconds at speed_factor 60), signal daily (live) / every simulated day (sim) + on demand, prune daily / weekly (sim).
 - `api.py`: `app = FastAPI(...)`, `create_app() -> FastAPI`. Serves `web/` at `/` (index.html) and `/vendor/*`.
+- `models.py` simulated clock (added at integration, 2026-12-28): `utcnow()` = wall clock + process-wide offset;
+  `realnow()`, `set_clock_offset(td|seconds|None)`, `clock_offset()`. Only `SimulatorConnector.run()` sets the offset
+  (it runs `speed_factor`x real time) so positions, prices, region stats, signals, the bot's trading day and pruning all
+  share one "now"; `/api/status` reports `real_ts`, `clock_offset_s`, `simulated_clock`. Live/hybrid: offset is 0.
 - `web/map.js`: global `TWMap` with `init(elId)`, `setVessels(list)`, `setAircraft(list)`, `focus(mmsi)`, `setLayer(name,bool)`;
   `web/charts.js`: global `TWCharts` with `line(el, series:[{name,color,points:[[ts,v]]}], opts)`, `gauge(el, value:-1..1, label)`,
   `bars(el, items:[{label,value,color}])`, `spark(el, values)`. Pure canvas/SVG, no external libs.
@@ -208,3 +213,14 @@ WS /ws  -> JSON {topic, data}
   time for each vessel; a table of voyage legs (port → port, departure, arrival, avg speed, cargo on board); export CSV button (copy to
   clipboard since downloads may be blocked). API: GET /api/vessels/{mmsi}/track?hours=, GET /api/vessels/{mmsi}/legs. Module:
   tankerwatch/analytics/voyages.py (leg detection from nav_status/port polygons/speed).
+- DASHBOARD "PAPER DESK" card (founder request 2026-12-28 00:20): on #dashboard, a Win95 panel with instrument select
+  (trading.instrument default; CL=F, BZ=F, MCL=F, USO, BNO), qty input, BUY / SELL buttons posting to POST /api/trading/order
+  with broker forced to 'paper' (the API refuses any non-paper broker from this card), current position (qty, avg, mark,
+  unrealized), day PnL, equity, bot Start/Stop + last bot decision text, last 5 fills. Live updates over /ws 'order','fill',
+  'status'. In data_mode simulation the bot auto-starts (config trading.autostart_paper: true) so paper trades appear on first run.
+- PAPER ACCOUNTS (founders' decision 2026-12-28 00:25): the paper broker supports named accounts, each starting with
+  trading.starting_cash: 'bot' (the signal bot), 'jeffrey', 'donald'. Orders/fills/equity_curve carry an `account` column
+  (default 'bot'); POST /api/trading/order and GET /api/trading/{portfolio,orders,fills,equity} take `account` (query or body,
+  default 'bot'); /api/trading/accounts lists them with equity. Paper Desk card has an account selector. Live brokers ignore
+  `account` (single real account) and are gated as before. The 25% live hard cap is NOT built yet; only live_enabled +
+  live_ack gate real trades today.

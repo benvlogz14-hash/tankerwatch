@@ -1,0 +1,140 @@
+"""Broker protocol, instrument constants and shared helpers for the trading package.
+
+Every broker (paper, Alpaca, IBKR) implements :class:`Broker`.  The bot only ever talks to that
+interface, so swapping brokers is a config change (``trading.broker``).
+
+Conventions shared by all brokers
+---------------------------------
+* ``Order.qty`` is always expressed in the *instrument's own units*: contracts for futures
+  (``CL=F``, ``BZ=F``), shares for ETFs (``USO``, ``BNO``).  Brokers that cannot trade futures
+  (Alpaca) translate contracts into an ETF proxy internally and report ``exposure()`` back in
+  contract-equivalents so the bot's position maths stays in one unit.
+* P&L on a position is ``(price_change) * qty * CONTRACT_MULTIPLIER[symbol]``.
+* Brokers never import network libraries at module import time; everything that touches the
+  network lives inside ``async`` methods.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Protocol, runtime_checkable
+
+from ..models import Order, TradingPosition
+
+#: Dollar value of a one-point move for one unit of the instrument.
+CONTRACT_MULTIPLIER: dict[str, float] = {"CL=F": 1000, "BZ=F": 1000, "USO": 1, "BNO": 1}
+
+#: Minimum price increment.  Paper fills slip by exactly one tick against the trader.
+TICK_SIZE: dict[str, float] = {"CL=F": 0.01, "BZ=F": 0.01, "USO": 0.01, "BNO": 0.01}
+
+#: Round-trip-per-side commission in USD per unit.  Futures $2.50/contract, ETFs commission-free.
+COMMISSION_PER_UNIT: dict[str, float] = {"CL=F": 2.50, "BZ=F": 2.50, "USO": 0.0, "BNO": 0.0}
+
+#: Futures symbol -> commission-free ETF that tracks it (used by brokers without futures access).
+ETF_PROXY: dict[str, str] = {"CL=F": "USO", "BZ=F": "BNO"}
+PROXY_OF: dict[str, str] = {v: k for k, v in ETF_PROXY.items()}
+
+#: Symbols treated as futures contracts (margin-settled, commission per contract).
+FUTURES: frozenset[str] = frozenset({"CL=F", "BZ=F"})
+
+#: Valid broker names accepted in ``trading.broker``.
+BROKER_NAMES: tuple[str, ...] = ("paper", "alpaca", "ibkr")
+
+#: Exact phrase a user must type into ``trading.live_ack`` before any non-paper order is allowed.
+LIVE_ACK_PHRASE = "I UNDERSTAND"
+
+
+class BrokerError(Exception):
+    """Base class for broker failures (rejected order, transport error, ...)."""
+
+
+class BrokerUnavailable(BrokerError):
+    """The broker cannot be used right now (missing keys, not connected, host unreachable)."""
+
+
+class NotInstalled(BrokerUnavailable):
+    """An optional third-party client library (e.g. ``ib_insync``) is not installed."""
+
+
+class OrderRejected(BrokerError):
+    """The broker (or the risk manager) refused an order."""
+
+
+def new_order_id(prefix: str = "tw") -> str:
+    """Return a unique, sortable order id such as ``tw-20260101T120000-3fa9c2d1``."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    return f"{prefix}-{stamp}-{uuid.uuid4().hex[:8]}"
+
+
+def is_future(symbol: str) -> bool:
+    """True for exchange-traded futures contracts (CL=F, BZ=F)."""
+    return symbol in FUTURES
+
+
+def multiplier(symbol: str) -> float:
+    """Contract multiplier for ``symbol`` (1.0 when unknown)."""
+    return float(CONTRACT_MULTIPLIER.get(symbol, 1.0))
+
+
+def tick_size(symbol: str) -> float:
+    """Minimum price increment for ``symbol`` (0.01 when unknown)."""
+    return float(TICK_SIZE.get(symbol, 0.01))
+
+
+def commission_for(symbol: str, qty: float) -> float:
+    """Commission charged for trading ``qty`` units of ``symbol`` (one side)."""
+    return round(abs(qty) * COMMISSION_PER_UNIT.get(symbol, 0.0), 2)
+
+
+def round_to_tick(symbol: str, price: float) -> float:
+    """Snap ``price`` to the instrument's tick grid (avoids 70.0100000001 artefacts)."""
+    tick = tick_size(symbol)
+    return round(round(price / tick) * tick, 6)
+
+
+def notional(symbol: str, qty: float, price: float) -> float:
+    """Dollar notional of ``qty`` units at ``price`` (absolute value)."""
+    return abs(qty) * price * multiplier(symbol)
+
+
+def side_sign(side: str) -> int:
+    """+1 for buy, -1 for sell."""
+    return 1 if side == "buy" else -1
+
+
+@runtime_checkable
+class Broker(Protocol):
+    """Interface every execution venue must implement.
+
+    Implementations must be safe to construct without network or API keys; all I/O happens in the
+    async methods.  ``connect()`` should raise :class:`BrokerUnavailable` with a human-readable
+    message when the venue cannot be used (missing keys, library not installed, host down).
+    """
+
+    name: str
+
+    async def connect(self) -> None:
+        """Establish the session (or replay persisted state for the paper broker)."""
+
+    async def submit(self, order: Order) -> Order:
+        """Send ``order`` to the venue and return it with updated ``status``/``broker``."""
+
+    async def cancel(self, order_id: str) -> None:
+        """Cancel a working order; no-op if it is already done."""
+
+    async def positions(self) -> list[TradingPosition]:
+        """Open positions with marked prices and P&L."""
+
+    async def cash(self) -> float:
+        """Settled cash balance in USD."""
+
+    async def mark(self, symbol: str, price: float) -> None:
+        """Feed the latest market price for ``symbol`` (drives paper fills and P&L marks)."""
+
+
+__all__ = [
+    "Broker", "BrokerError", "BrokerUnavailable", "NotInstalled", "OrderRejected",
+    "CONTRACT_MULTIPLIER", "TICK_SIZE", "COMMISSION_PER_UNIT", "ETF_PROXY", "PROXY_OF", "FUTURES",
+    "BROKER_NAMES", "LIVE_ACK_PHRASE", "new_order_id", "is_future", "multiplier", "tick_size",
+    "commission_for", "round_to_tick", "notional", "side_sign",
+]

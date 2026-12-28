@@ -1,0 +1,274 @@
+"""API + scheduler tests. Uses a temp data dir / temp config and disables connector startup."""
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+from pathlib import Path
+
+# --- environment must be set before tankerwatch.config is imported -------------------------------
+_TMP = Path(tempfile.mkdtemp(prefix="tw-test-"))
+os.environ["TW_APP__DATA_DIR"] = str(_TMP / "data")
+os.environ["TW_CONFIG"] = str(_TMP / "config.yaml")
+os.environ["TW_DATA_MODE"] = "simulation"
+os.environ["TW_APP__NO_SCHEDULER"] = "1"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from tankerwatch import api as api_mod  # noqa: E402
+from tankerwatch.bus import bus  # noqa: E402
+from tankerwatch.config import settings  # noqa: E402
+from tankerwatch.ingest.base import Connector  # noqa: E402
+from tankerwatch.models import ConnectorStatus, Order, Position, PricePoint, Signal, utcnow  # noqa: E402
+from tankerwatch.scheduler import Scheduler, make_log_entry, normalise_log  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_INDEX = ROOT / "web" / "index.html"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def placeholder_index():
+    """Create a tiny web/index.html ONLY if none exists (another agent writes the real one)."""
+    created = False
+    if not WEB_INDEX.exists():
+        WEB_INDEX.parent.mkdir(parents=True, exist_ok=True)
+        WEB_INDEX.write_text("<!doctype html><!-- tw-test-placeholder --><title>TankerWatch</title><h1>TANKER.WATCH</h1>")
+        created = True
+    yield
+    if created and WEB_INDEX.exists() and "tw-test-placeholder" in WEB_INDEX.read_text():
+        WEB_INDEX.unlink()
+
+
+@pytest.fixture(scope="module")
+def client():
+    """App client on a fresh, empty database with the scheduler disabled.
+
+    pytest imports every test module before running any test, so sibling modules may have
+    re-pointed the TW_* environment and the process-wide ``get_db()`` singleton by the time
+    this fixture runs. Pin everything this module relies on explicitly.
+    """
+    import tankerwatch.db as dbmod
+    settings.data.setdefault("app", {})["no_scheduler"] = "1"
+    settings.data["app"]["data_dir"] = str(_TMP / "data")
+    settings.data["data_mode"] = "simulation"
+    dbmod._db = None  # force a fresh Database at the data_dir above
+    app = api_mod.create_app()
+    with TestClient(app) as c:
+        yield c
+    dbmod._db = None
+
+
+# ------------------------------------------------------------------------------------- REST
+def test_status_ok(client):
+    r = client.get("/api/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["data_mode"] == "simulation"
+    assert isinstance(body["connectors"], list)
+    assert any(c["name"] == "bot" and c["kind"] == "broker" for c in body["connectors"])
+    assert body["budget"]["cap_usd"] == 150.0
+    assert body["counts"]["vessels"] == 0
+    assert body["scheduler"]["disabled"] is True
+
+
+def test_vessels_empty(client):
+    r = client.get("/api/vessels")
+    assert r.status_code == 200
+    assert r.json() == []
+    assert client.get("/api/vessels?state=laden&cls=VLCC&q=foo&limit=5").json() == []
+    assert client.get("/api/vessels/123456789").status_code == 404
+    assert client.get("/api/vessels/123456789/track").json() == []
+    assert client.get("/api/vessels/123456789/cargo").json() == []
+
+
+def test_misc_read_routes(client):
+    assert client.get("/api/aircraft").json() == []
+    s = client.get("/api/cargo/summary").json()
+    assert s["vessels_with_estimate"] == 0 and s["laden_bbl"] == 0
+    reg = client.get("/api/fleet/regions").json()
+    assert isinstance(reg["latest"], list) and isinstance(reg["history"], list) and isinstance(reg["regions"], list)
+    pr = client.get("/api/prices?symbol=CL%3DF").json()
+    assert pr["symbol"] == "CL=F" and pr["points"] == [] and pr["latest"] is None
+    sg = client.get("/api/signals").json()
+    assert sg["latest"] is None and sg["history"] == []
+    assert client.get("/api/signals/features").status_code == 200
+    assert client.get("/api/trading/orders").json() == []
+    assert client.get("/api/trading/fills").json() == []
+    assert client.get("/api/trading/equity").json() == []
+    assert client.get("/api/logs").status_code == 200
+    # analytics/trading may or may not exist yet: either a real answer or a helpful 503
+    for path in ("/api/signals/backtest?days=10", "/api/trading/portfolio"):
+        r = client.get(path)
+        assert r.status_code in (200, 503), path
+        if r.status_code == 503:
+            assert "error" in r.json()
+
+
+def test_config_masks_keys(client):
+    r = client.get("/api/config")
+    assert r.status_code == 200
+    cfg = r.json()
+    assert "keys" in cfg
+    assert all(("•" in v or v == "") for v in cfg["keys"].values())
+
+
+def test_config_put_writes_key_and_masks(client):
+    r = client.put("/api/config", json={"keys": {"aisstream": "abcd1234efgh5678"}})
+    assert r.status_code == 200
+    assert r.json()["keys"]["aisstream"].endswith("5678")
+    assert "abcd1234" not in r.json()["keys"]["aisstream"]
+    # written to the temp config, not the project config
+    assert settings.path != ROOT / "config.yaml"
+    assert settings.path.exists()
+    assert "abcd1234efgh5678" in settings.path.read_text()
+    assert settings.key("aisstream") == "abcd1234efgh5678"
+    g = client.get("/api/config").json()
+    assert g["keys"]["aisstream"] == "•" * 8 + "5678"
+    # a masked value round-tripped back must not overwrite the real key
+    client.put("/api/config", json={"keys": {"aisstream": g["keys"]["aisstream"]}})
+    assert settings.key("aisstream") == "abcd1234efgh5678"
+    # live trading cannot be armed without the typed acknowledgement
+    client.put("/api/config", json={"trading": {"live_enabled": True}})
+    assert settings.get("trading.live_enabled") is False
+
+
+def test_connector_routes(client):
+    assert client.post("/api/connectors/does-not-exist/test").status_code == 404
+    r = client.get("/api/connectors")
+    assert r.status_code == 200 and "connectors" in r.json()
+
+
+def test_manual_order_validation(client):
+    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "hold", "qty": 1})
+    assert r.status_code == 422
+    r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "type": "market"})
+    assert r.status_code in (200, 422, 503)
+
+
+def test_static_index_and_vendor(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    r = client.get("/vendor/leaflet-1.9.4/dist/leaflet.css")
+    assert r.status_code == 200
+    assert "css" in r.headers["content-type"]
+    assert client.get("/api/does-not-exist").status_code == 404
+
+
+def test_websocket_hello_and_batching(client):
+    with client.websocket_connect("/ws") as ws:
+        hello = ws.receive_json()
+        assert hello["topic"] == "hello"
+        assert "position" in hello["data"]["batched_topics"]
+        # initial status frames (one per connector + bot)
+        first = ws.receive_json()
+        assert first["topic"] == "status"
+        n_status = len(client.get("/api/status").json()["connectors"])
+        for _ in range(n_status - 1):
+            assert ws.receive_json()["topic"] == "status"
+        # positions published on the bus arrive coalesced into one array frame; prices individually
+        now = utcnow()
+        for i in range(3):
+            client.portal.call(bus.publish, "position", Position(mmsi=100 + i, ts=now, lat=1.0, lon=2.0, source="test"))
+        client.portal.call(bus.publish, "price", PricePoint(symbol="CL=F", ts=now, close=70.5, source="test"))
+        frames = [ws.receive_json() for _ in range(2)]
+        topics = {f["topic"]: f["data"] for f in frames}
+        assert topics["price"]["close"] == 70.5
+        assert isinstance(topics["position"], list) and [p["mmsi"] for p in topics["position"]] == [100, 101, 102]
+
+
+# -------------------------------------------------------------------------------- scheduler
+class _FakeConn(Connector):
+    def __init__(self, name, kind, requires_key=False, key_names=(), cost=0.0):
+        self.name, self.kind, self.requires_key, self.key_names, self.monthly_cost_usd = name, kind, requires_key, key_names, cost
+        super().__init__()
+
+    async def run(self):  # pragma: no cover
+        await self._stop.wait()
+
+
+def _fake_scheduler(mode: str) -> Scheduler:
+    s = Scheduler(None)
+    settings.data["data_mode"] = mode
+    s.connectors = {
+        "aisstream": _FakeConn("aisstream", "ais", True, ("aisstream",)),
+        "flights": _FakeConn("flights", "flights"),
+        "prices": _FakeConn("prices", "prices"),
+        "weather": _FakeConn("weather", "weather"),
+        "datalastic": _FakeConn("datalastic", "ais", True, ("datalastic",), cost=99.0),
+        "simulator": _FakeConn("simulator", "sim"),
+    }
+    return s
+
+
+def test_mode_selection_and_budget():
+    saved = settings.data["data_mode"]
+    try:
+        settings.data["keys"]["aisstream"] = ""
+        settings.data["connectors"]["datalastic"] = {"enabled": False}
+        assert _fake_scheduler("simulation").active_connector_names() == ["simulator"]
+        live = _fake_scheduler("live").active_connector_names()
+        assert "simulator" not in live and {"aisstream", "flights", "prices", "weather"} <= set(live)
+        hyb = _fake_scheduler("hybrid")
+        names = hyb.active_connector_names()
+        assert "aisstream" not in names and "simulator" in names      # no AIS key -> sim fills the AIS gap
+        assert "ais" in hyb.coverage_gaps()
+        settings.data["keys"]["aisstream"] = "k"
+        hyb = _fake_scheduler("hybrid")
+        assert "aisstream" in hyb.active_connector_names() and hyb.coverage_gaps() == set()
+        assert "simulator" not in hyb.active_connector_names()
+        b = hyb.budget()
+        assert b["committed_usd"] == 0.0 and b["cap_usd"] == 150.0
+        settings.data["connectors"]["datalastic"] = {"enabled": True}
+        b = _fake_scheduler("live").budget()
+        assert b["committed_usd"] == 99.0 and b["remaining_usd"] == 51.0 and not b["over_budget"]
+        assert _fake_scheduler("live").interval("region_stats") == 600
+        # simulation: cadence is in simulated hours (6 h region stats, daily signal) scaled by speed_factor
+        settings.data["connectors"]["simulator"]["speed_factor"] = 60.0
+        assert _fake_scheduler("simulation").interval("region_stats") == 6
+        assert _fake_scheduler("simulation").interval("signal") == 24
+        settings.data["connectors"]["simulator"]["speed_factor"] = 1.0          # 1 sim minute per real second
+        assert _fake_scheduler("simulation").interval("region_stats") == 360
+        settings.data["connectors"]["simulator"]["speed_factor"] = 0.01
+        assert _fake_scheduler("simulation").interval("region_stats") == 600   # never slower than live
+        settings.data["connectors"]["simulator"]["speed_factor"] = 60.0
+    finally:
+        settings.data["data_mode"] = saved
+        settings.data["keys"]["aisstream"] = ""
+        settings.data["connectors"]["datalastic"] = {"enabled": False}
+
+
+def test_log_ring_collects_bus_messages():
+    asyncio.run(_log_ring_scenario())
+
+
+async def _log_ring_scenario():
+    s = Scheduler(None)
+    s._unsubs.append(bus.subscribe("*", s._on_bus))
+    try:
+        await bus.publish("log", "plain string line")
+        await bus.publish("log", {"msg": "dict line", "level": "warn"})
+        await bus.publish("status", ConnectorStatus(name="aisstream", kind="ais", state="error", detail="boom"))
+        await bus.publish("status", ConnectorStatus(name="aisstream", kind="ais", state="error", detail="boom"))  # dedup
+        await bus.publish("order", Order(id="o1", ts=utcnow(), symbol="CL=F", side="buy", qty=1))
+        await bus.publish("signal", Signal(ts=utcnow(), name="oil", value=0.1, direction="short", strength=0.4))
+        lines = s.log_lines()
+        msgs = [l["msg"] for l in lines]
+        assert "plain string line" in msgs and "dict line" in msgs
+        assert sum("boom" in m for m in msgs) == 1
+        assert any(m.startswith("ORDER BUY") for m in msgs) and any(m.startswith("SIGNAL short") for m in msgs)
+        assert s.log_lines(level="warn")[0]["msg"] == "dict line"
+        for i in range(600):
+            await bus.publish("log", f"flood {i}")
+        assert len(s.logs) == 500
+    finally:
+        for u in s._unsubs:
+            u()
+
+
+def test_log_helpers():
+    e = make_log_entry("x", "warn", "src")
+    assert e["level"] == "warn" and e["source"] == "src" and "ts" in e
+    n = normalise_log({"message": "m", "name": "n"})
+    assert n["msg"] == "m" and n["source"] == "n"
