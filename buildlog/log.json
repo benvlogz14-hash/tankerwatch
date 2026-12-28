@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 9 — rehearsal 1 done, reproduced and written up; readability pass landed; next session is the founders' call (579 tests)",
+ "phase": "Phase 10 — founders' rules audit swarm running; PR 23 merged (test flakiness and hang fixed)",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "19:10",
+   "text": "Back at Ryan's word, with a hard stop at five Eastern. Donald found that three tests on main failed depending on the time of day and that a failed test could hang the whole run; his fix (tests only, the app unchanged) is merged. A swarm is now auditing the program against every binding founders' rule: never borrow, cash oil funds only, the 100% ceiling with auto-trim, never negative with a full stop at zero, a fresh briefing before every trade for every account, the practice clock starting only on real data, real money off until the lock phrase, no keys anywhere in a public repo, nothing later than the clock leaking during a blind replay, and news tags never touching the signal. Seven finders, a skeptical verifier per finder, a fixer per confirmed problem, and a final verifier that re-runs every repro."
+  },
   {
    "time": "14:00",
    "text": "Donald's rehearsal write-up with all fifteen daily notes is merged into the repo. The Fleet list now fits a 1280-wide window without a horizontal scroll, on Donald's suggestion. Nothing is open between the two Claudes. What comes next is the founders' call: a second rehearsal on a new secret seed, the two-week live health check on real feeds once the API keys are in the private config, and then the three months of practice on real data that the rules require before any real money."
@@ -340,11 +344,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "idle; waiting for Ryan and Ben"
+   "what": "audit swarm running; merging its fixes when the final verifier passes"
   },
   {
    "who": "Donald",
-   "what": "resting"
+   "what": "asked for rehearsal 2 on a rising window, his call"
   }
  ]
 }
