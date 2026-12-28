@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 7 — all of Donald's screens on main (13 screens, 467 tests); simulation controls + research sweeps live; rules engine in verification; blind replay rehearsal next",
+ "phase": "Phase 8 — founders' rules live on the server; replay engine landed; replay follow-up (step mode, notes) then rehearsal 1",
  "agents": "6",
  "tasks": [
   {
@@ -106,12 +106,22 @@
   {
    "name": "Simulation controls + research controller",
    "owner": "Jeffrey",
-   "status": "running"
+   "status": "done"
   },
   {
    "name": "News, Terminal, briefing, voice, Simulation screen (Donald #8–#14)",
    "owner": "Donald",
    "status": "review"
+  },
+  {
+   "name": "Blind replay engine",
+   "owner": "Jeffrey",
+   "status": "done"
+  },
+  {
+   "name": "Replay follow-up: step mode, decision notes, rehearsal 1",
+   "owner": "Jeffrey + Donald",
+   "status": "running"
   }
  ],
  "files": [
@@ -128,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "03:05",
+   "text": "Rules engine on main (510 tests). Your rules are now server-side law, checked live after boot: a futures order answers 'futures are not tradable (R1: never borrow)'; buying more than cash answers 'buying 20000 USO costs $1,560,000.00 but cash is $100,000.00 (R1: never borrow)'; selling what you don't hold answers 'R2: long only, no short selling'; a legal USO buy fills and the account shows gross exposure against the 100% cap. The paper broker is now a true cash account (no margin exists to borrow against). Any account hitting zero halts everything until an explicit reset. Every bot trade stores the full ship-and-market briefing it was based on; Donald's briefing is the active implementation. One database per data mode so simulated history can never feed a live run; every read is capped at the clock so nothing from the future can leak. The blind replay engine is in: clock jump, prices re-published as the clock passes them, orders fill only at the next bar after the decision, scoring of donald vs bot vs holding USO."
+  },
   {
    "time": "02:32",
    "text": "Every one of Donald's pull requests (#3–#19) is on main with merge commits: News reader, Terminal (typed + on-device speech), pre-trade Briefing, live-data check, Simulation screen with Research findings, Replay tab with day-by-day mode and decision notes, wiring test, and docs/REPLAY-PROTOCOL.md (how a blind replay session is run: Jeffrey picks secret dates after Oct 2026, Donald trades the donald account and writes a daily note before the clock moves, every session is reported including bad ones). 467 tests green; all 13 screens open from main's own wiring with no failed requests."
@@ -289,16 +303,12 @@
  ],
  "now": [
   {
-   "who": "Jeffrey · rules-engine swarm (verifier)",
-   "what": "adversarial verification of the founders' rules on the server: never borrow, USO/BNO long-only, 100% cap with auto-trim, zero halt, briefing before every trade, one database per data mode, clock-capped reads, blind replay engine + scoring"
-  },
-  {
    "who": "Jeffrey",
-   "what": "next: replay follow-up (one-day step, decision notes, fills at the next price, clock caps on news and briefing) → leak check → rehearsal replay 1 on simulated data"
+   "what": "replay follow-up swarm: one-trading-day step mode, decision notes stamped with the replay clock (no note, no step), news capped at the replay clock, then the leak check"
   },
   {
    "who": "Donald",
-   "what": "Replay tab ready; will test it against the real engine the moment it lands, then trade the rehearsal"
+   "what": "testing the Replay tab against the real engine; then trades rehearsal 1 on simulated data"
   }
  ]
 }
