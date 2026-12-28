@@ -97,3 +97,17 @@ def test_store_poll_and_route(tmp_path, monkeypatch):
         finally:
             await db.close()
     asyncio.run(go())
+
+
+def test_unchanged_feed_is_not_sent_twice():
+    asked = []
+
+    def answer(req):
+        asked.append(req.headers.get("if-none-match"))
+        return httpx.Response(304) if asked[-1] == '"v1"' else httpx.Response(200, text="hello", headers={"ETag": '"v1"'})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+            conn = news.NewsConnector()
+            return [(await conn._get(c, "https://e.com/feed")).text for _ in range(2)]
+    assert asyncio.run(go()) == ["hello", "hello"] and asked == [None, '"v1"']

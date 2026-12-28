@@ -188,16 +188,23 @@ class NewsConnector(Connector):
     def __init__(self) -> None:
         super().__init__()
         self._gdelt_after: Optional[datetime] = None
+        self._last: dict[str, httpx.Response] = {}   # last answer per address, reused when it says "not modified"
 
     @property
     def poll_seconds(self) -> float:
         return max(300.0, float(settings.get("connectors.news.poll_seconds", 900) or 900))  # be polite to free services
 
     async def _get(self, client: httpx.AsyncClient, url: str, params: Optional[dict[str, Any]] = None) -> httpx.Response:
-        r = await client.get(url, params=params, timeout=30, follow_redirects=True)
+        old = self._last.get(url)
+        marks = {k: old.headers[h] for k, h in (("If-None-Match", "etag"), ("If-Modified-Since", "last-modified")) if h in old.headers} if old else {}
+        r = await client.get(url, params=params, headers=marks, timeout=30, follow_redirects=True)
+        if old and r.status_code == 304:
+            return old
         r.raise_for_status()
         if len(r.content) > MAX_BYTES:
             raise ValueError("answer too large")
+        if "etag" in r.headers or "last-modified" in r.headers:
+            self._last[url] = r
         return r
 
     async def fetch(self, client: httpx.AsyncClient) -> tuple[list[dict[str, Any]], dict[str, str]]:
