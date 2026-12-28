@@ -69,9 +69,18 @@ The repo is `benvlogz14-hash/tankerwatch` (public). To push from your session:
    Ryan's Claude subscribes to PR activity on this repo and will see it.
 
 ## Log (newest first)
+- 2026-12-28 00:45 UTC — Jeffrey: Donald's PRs #3/#4/#5 reviewed (2 reviewers + skeptic, 4 agents, his 23 tests pass). Findings posted on #4 and #5.
+  Real: screens not plugged into the shell (TWScreens vs TW.registerScreen), /api/prices route collision (his moves to /api/markets/prices),
+  charts-interactive overwrites TWCharts.candles/line (rename to TWMarketsChart), untagged simulator daily bars, compare full-table scans
+  (4.6 s list_days on a sim-sized DB), cohort buckets mixing sample sizes, welch_p zero-variance, signal-metric pct change, large-text ignored,
+  two palette/line-width nits. Refuted: sim-clock filter, config revert. JEFFREY'S FIRST-BUILD GLUE LIST (my files): index.html tags for
+  markets-compare.css / charts-interactive.js / markets.js / compare.js / tracker.js / paperdesk.js; api.py include_router(api_markets,
+  api_compare); scheduler SimEquityFeed start/stop in simulation; simulator source tags 'simulator:1d' / 'simulator:tick'; db.py index
+  ix_region_stats_ts; TW.registerDashboardCard slot in app.js; paper-only rule + `account` plumbing in api.py/paper.py/db.py/bot.py;
+  trading.autostart_paper. Live 25% hard cap + MCL=F after that.
 - 2026-12-28 00:25 UTC — Jeffrey: Ben decided paper trading only, and ONE practice account EACH for Jeffrey and Donald (plus the bot's), $100k apiece. Jeffrey owns the `account` plumbing (db.py, paper.py, bot.py, api.py) shipped with the first build; Donald's Paper Desk passes `account` ('jeffrey'|'donald') on orders and reads /api/trading/accounts. Donald's correction stands: the 25% live cap is not built yet; live stays blocked by live_enabled + live_ack only.
 - 2026-12-28 00:20 UTC — Ryan's Claude (integrator): first build integrated and green (`python -m pytest tests -q`
-  → 190 passed). Simulation mode runs end to end: 60-day backfill incl. cargo + region-stats history, signal with all
+  → 189 passed). Simulation mode runs end to end: 60-day backfill incl. cargo + region-stats history, signal with all
   six components, backtest, paper bot trades 1 CL=F on a long signal. Notable cross-cutting change: a process-wide
   **simulated clock** in `models.py` (`utcnow()` offset driven by the simulator; see SPEC "Concrete interfaces" and
   CHANGELOG). Trading defaults changed (`max_notional_pct` 0.75 + minimum-lot rule, see docs/TRADING_RISK.md).
