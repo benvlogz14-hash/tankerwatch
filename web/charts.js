@@ -11,7 +11,7 @@
  *   destroy(el)
  *
  * Style: white sunken well, black 1px axes, dotted grey grid, 1px pixel-stepped (Bresenham) series lines with
- * no anti-alias blur, Courier New 10px labels, legend top-right. devicePixelRatio aware. Every chart owns one
+ * no anti-alias blur, Courier New labels at the page's root font size (13.5px+), legend top-right. devicePixelRatio aware. Every chart owns one
  * <canvas> inside `el`, re-renders on container resize (ResizeObserver) and draws 'NO DATA' when empty.
  * Interactive mode (line/candles): crosshair + readout box, mouse-wheel zoom around the cursor, drag to pan,
  * double-click to reset.
@@ -19,9 +19,20 @@
 (function (global) {
   'use strict';
 
-  var FONT = '10px "Courier New", "Lucida Console", monospace';
-  var FONT_B = 'bold 10px "Courier New", "Lucida Console", monospace';
-  var FONT_L = 'bold 12px "Courier New", "Lucida Console", monospace';
+  var MONO = '"Courier New", "Lucida Console", monospace';
+  var FONT, FONT_B, FONT_L, fontPx = 13.5, LH = 18;
+  var registry = [];                      // every live chart state, for rerenderAll()
+  /** Follow the page's root font size (13.5px, 15.5px with "Large text"): canvas labels are never smaller than UI text. */
+  function syncFonts() {
+    var px = 13.5;
+    try { px = parseFloat(global.getComputedStyle(document.documentElement).fontSize) || 13.5; } catch (e) { /* no DOM */ }
+    fontPx = Math.max(13.5, px);
+    LH = Math.round(fontPx * 1.3);
+    FONT = fontPx + 'px ' + MONO;
+    FONT_B = 'bold ' + fontPx + 'px ' + MONO;
+    FONT_L = 'bold ' + Math.round(fontPx * 1.15) + 'px ' + MONO;
+  }
+  syncFonts();
   var C = {
     white: '#FFFFFF', black: '#000000', grey: '#C0C0C0', greyDark: '#808080', greyLight: '#DFDFDF', paper: '#F0F0F0',
     navy: '#000080', navy2: '#1084D0', teal: '#008080', amber: '#FFB000', red: '#C00000', green: '#008000',
@@ -140,7 +151,7 @@
     hline(ctx, 1, w - 2, h - 2, C.greyLight); vline(ctx, w - 2, 1, h - 2, C.greyLight);
   }
   function noData(ctx, w, h, label) {
-    text(ctx, label || 'NO DATA', w / 2, h / 2, { font: FONT_L, color: C.greyDark, align: 'center', baseline: 'middle' });
+    text(ctx, label || 'NO DATA', w / 2, h / 2, { font: FONT_L, color: C.muted, align: 'center', baseline: 'middle' });
   }
   var hatchCache = {};
   function hatch(ctx, color) {
@@ -198,6 +209,7 @@
     return { ctx: ctx, w: w, h: h };
   }
   function render(st) {
+    syncFonts();
     var g = prep(st);
     if (!g) return;
     st.geom = null;
@@ -219,8 +231,8 @@
     if (opts.yMin != null && opts.yMax != null) { yt.min = opts.yMin; yt.max = opts.yMax; yt = extendTicks(yt); }
     var labelW = 0;
     yt.ticks.forEach(function (t) { labelW = Math.max(labelW, measure(ctx, fmtNum(t, yt.step))); });
-    var left = Math.round(labelW) + 10, right = 8, top = 10, bottom = opts.noX ? 6 : 18;
-    if (opts.yLabel) top += 12;
+    var left = Math.round(labelW) + 10, right = 8, top = 10, bottom = opts.noX ? 6 : LH + 4;
+    if (opts.yLabel) top += LH - 2;
     var f = { x0: left, y0: top, x1: g.w - right, y1: g.h - bottom, yt: yt };
     f.pw = f.x1 - f.x0; f.ph = f.y1 - f.y0;
     f.yToPx = function (v) { return f.y1 - (v - yt.min) / (yt.max - yt.min) * f.ph; };
@@ -251,22 +263,22 @@
       if (x <= f.x0 || x > f.x1) return;
       dotV(ctx, x, f.y0, f.y1 - 2, C.greyDark);
       vline(ctx, x, f.y1, f.y1 + 3, C.black);
-      text(ctx, fmtTime(t, span), x, f.y1 + 13, { align: 'center' });
+      text(ctx, fmtTime(t, span), x, f.y1 + fontPx + 1, { align: 'center' });
     });
   }
   function drawLegend(ctx, f, items) {
     if (!items.length) return;
     var x = f.x1 - 4, y = f.y0 + 4;
-    var rowH = 12, w = 0;
-    items.forEach(function (it) { w = Math.max(w, measure(ctx, it.name) + 16); });
+    var rowH = LH, w = 0;
+    items.forEach(function (it) { w = Math.max(w, measure(ctx, it.name) + 18); });
     var bx = x - w - 4, by = y - 2, bh = rowH * items.length + 4;
     ctx.fillStyle = C.white; ctx.fillRect(bx, by, w + 8, bh);
     ctx.strokeStyle = C.black; ctx.lineWidth = 1; ctx.strokeRect(px(bx), px(by), w + 8, bh);
     items.forEach(function (it, i) {
       var yy = y + i * rowH + 1;
-      ctx.fillStyle = it.color; ctx.fillRect(bx + 4, yy, 8, 8);
-      ctx.strokeStyle = C.black; ctx.strokeRect(px(bx + 4), px(yy), 8, 8);
-      text(ctx, it.name, bx + 16, yy + 8);
+      ctx.fillStyle = it.color; ctx.fillRect(bx + 4, yy + 2, 8, 8);
+      ctx.strokeStyle = C.black; ctx.strokeRect(px(bx + 4), px(yy + 2), 8, 8);
+      text(ctx, it.name, bx + 18, yy + fontPx - 2);
     });
   }
   function drawSignalBands(ctx, f, signal, xToPx, xMin, xMax) {
@@ -290,12 +302,12 @@
     if (!lines.length) return;
     var w = 0; lines.forEach(function (l) { w = Math.max(w, measure(ctx, l)); });
     w += 10;
-    var h = lines.length * 12 + 6;
+    var h = lines.length * LH + 6;
     var x = atX != null && atX > f.x0 + f.pw / 2 ? f.x0 + 6 : f.x1 - w - 6;
     var y = f.y0 + 4;
     ctx.fillStyle = C.white; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = C.black; ctx.lineWidth = 1; ctx.strokeRect(px(x), px(y), w, h);
-    lines.forEach(function (l, i) { text(ctx, l, x + 5, y + 13 + i * 12); });
+    lines.forEach(function (l, i) { text(ctx, l, x + 5, y + fontPx + 2 + i * LH); });
   }
 
   // ------------------------------------------------------------------ interaction (line/candles)
@@ -440,7 +452,7 @@
       if (x <= f.x0 || x > f.x1) return;
       dotV(ctx, x, f.y0, f.y1 - 2, C.greyDark);
       vline(ctx, x, f.y1, f.y1 + 3, C.black);
-      text(ctx, fmtNum(v, t.step), x, f.y1 + 13, { align: 'center' });
+      text(ctx, fmtNum(v, t.step), x, f.y1 + fontPx + 1, { align: 'center' });
     });
   }
   function drawSeries(ctx, f, s, xMin, xMax) {
@@ -563,14 +575,18 @@
     if (v == null || !isFinite(v)) { noData(ctx, w, h, st.opts.emptyLabel); return; }
     v = clamp(+v, -1, 1);
     var N = 20, margin = 10;
-    var labelH = label ? 14 : 0;
-    var meterTop = Math.round(h / 2 - 8 + labelH / 2 - 4), meterH = Math.max(10, Math.min(18, Math.round(h * 0.35)));
-    var endLabelW = 40;
+    var lh = Math.round(fontPx * 1.25);
+    var labelH = label ? lh : 0;
+    var meterH = Math.max(10, Math.min(18, Math.round(h * 0.2)));
+    var need = labelH + 10 + meterH + lh * 2;
+    var rowTop = Math.max(4, Math.round((h - need) / 2));
+    var meterTop = rowTop + labelH + 10;
+    var endLabelW = Math.round(measure(ctx, 'SHORT', FONT_B)) + 10;
     var mx0 = margin + endLabelW, mx1 = w - margin - endLabelW;
     var segW = Math.floor((mx1 - mx0) / N), gap = 1;
     var usedW = segW * N; mx1 = mx0 + usedW;
     var cx = mx0 + usedW / 2;
-    if (label) text(ctx, String(label).toUpperCase(), w / 2, meterTop - 6, { font: FONT_B, color: C.muted, align: 'center' });
+    if (label) text(ctx, String(label).toUpperCase(), w / 2, rowTop + labelH - 3, { font: FONT_B, color: C.muted, align: 'center' });
     // well behind segments
     ctx.fillStyle = C.paper; ctx.fillRect(mx0 - 2, meterTop - 2, usedW + 4, meterH + 4);
     hline(ctx, mx0 - 2, mx1 + 1, meterTop - 2, C.greyDark); vline(ctx, mx0 - 2, meterTop - 2, meterTop + meterH + 1, C.greyDark);
@@ -592,10 +608,10 @@
     // scale labels
     text(ctx, 'SHORT', mx0 - 6, meterTop + meterH / 2, { font: FONT_B, color: C.red, align: 'right', baseline: 'middle' });
     text(ctx, 'LONG', mx1 + 6, meterTop + meterH / 2, { font: FONT_B, color: C.green, align: 'left', baseline: 'middle' });
-    text(ctx, '-1', mx0, meterTop + meterH + 13, { align: 'left' });
-    text(ctx, '0', cx, meterTop + meterH + 13, { align: 'center' });
-    text(ctx, '+1', mx1, meterTop + meterH + 13, { align: 'right' });
-    text(ctx, (v >= 0 ? '+' : '') + v.toFixed(2), w / 2, meterTop + meterH + 26, { font: FONT_L, align: 'center' });
+    text(ctx, '-1', mx0, meterTop + meterH + lh - 4, { align: 'left' });
+    text(ctx, '0', cx, meterTop + meterH + lh - 4, { align: 'center' });
+    text(ctx, '+1', mx1, meterTop + meterH + lh - 4, { align: 'right' });
+    text(ctx, (v >= 0 ? '+' : '') + v.toFixed(2), w / 2, meterTop + meterH + lh * 2 - 4, { font: FONT_L, align: 'center' });
   }
 
   // ------------------------------------------------------------------ bars
@@ -611,8 +627,8 @@
     if (vMin < 0 && vMax > 0) { var m = Math.max(-vMin, vMax); vMin = -m; vMax = m; }
     if (vMin === vMax) vMax = vMin + 1;
     var t = niceTicks(vMin, vMax, Math.max(2, Math.floor((w - labelW) / 60)));
-    var x0 = labelW + 6, x1 = w - 10 - 36, top = 8, bottom = 16;
-    var n = items.length, rowH = Math.max(10, Math.min(22, Math.floor((h - top - bottom) / n)));
+    var x0 = labelW + 6, x1 = w - 10 - Math.round(measure(ctx, '+0.00', FONT_B)), top = 8, bottom = fontPx + 6;
+    var n = items.length, rowH = Math.max(Math.round(fontPx) + 2, Math.min(24, Math.floor((h - top - bottom) / n)));
     var barH = Math.max(4, rowH - 4);
     function xOf(v) { return x0 + (v - t.min) / (t.max - t.min) * (x1 - x0); }
     var zx = Math.round(xOf(0));
@@ -621,7 +637,7 @@
       var x = Math.round(xOf(tv));
       if (x < x0 || x > x1) return;
       dotV(ctx, x, top, yEnd, C.greyDark);
-      text(ctx, fmtNum(tv, t.step), x, yEnd + 12, { align: 'center', color: C.muted });
+      text(ctx, fmtNum(tv, t.step), x, yEnd + fontPx, { align: 'center', color: C.muted });
     });
     items.forEach(function (it, i) {
       var y = top + i * rowH + Math.floor((rowH - barH) / 2);
@@ -684,7 +700,7 @@
       registry = registry.filter(function (st) { return st.canvas && st.canvas.isConnected !== false && (charts ? charts.get(st.el) === st : st.el.__twChart === st); });
       registry.forEach(schedule);
     },
-    /** Current chart font size in CSS px (>= 12). */
+    /** Current chart font size in CSS px (>= 13.5). */
     fontSize: function () { syncFonts(); return fontPx; },
     destroy: function (el) {
       el = resolve(el); if (!el) return;

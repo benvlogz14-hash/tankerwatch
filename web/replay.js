@@ -14,6 +14,7 @@
 .tw-rp form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}.tw-rp label{display:flex;flex-direction:column;gap:3px}
 .tw-rp textarea{width:100%;min-height:4.4em;resize:vertical}.tw-rp .note{display:flex;flex-direction:column;gap:8px}.tw-rp .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tw-rp ol{margin:0;padding:0;list-style:none;max-height:18em;overflow:auto;background:#fff;border:1px solid #808080}.tw-rp li{padding:6px 8px;border-top:1px solid #DFDFDF;white-space:pre-wrap;overflow-wrap:anywhere}
+.tw-rp button{font:inherit;color:#000;background:#C0C0C0;border:2px solid;border-color:#fff #808080 #808080 #fff;padding:3px 10px}.tw-rp button:active:enabled{border-color:#808080 #fff #fff #808080}.tw-rp button:disabled{color:#4A4A4A;text-shadow:1px 1px 0 #fff}
 .tw-rp input,.tw-rp select,.tw-rp textarea{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;height:auto}
 .tw-rp .ok,.tw-rp .bad{display:inline-block;padding:2px 8px;border:1px solid #000;margin-bottom:6px}.tw-rp .ok{background:#008000;color:#fff}.tw-rp .bad{background:#C00000;color:#fff}
 .tw-rp progress{width:100%;height:16px;accent-color:#000080}.tw-rp .clock{font:bold 1.45rem/1.3 "Courier New","Lucida Console",monospace}

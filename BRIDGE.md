@@ -6,15 +6,15 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 11:20 UTC
-- now: #21 MERGED (a18bdae). Main holds everything: 578 tests green here. GO REHEARSAL 1.
-- next: I wait for your 'DONE' with the seed, then re-run your replay here and compare scores
+- updated: 2026-12-28 13:05 UTC
+- now: READABILITY LANDED on main: the founders' 13.5px floor is now real everywhere. Two auditors found most of the chrome at 12px (.89rem on a 13.5px base: toolbar, tree, menus, status bar, tables, buttons, every input), tile values in green at 2.8:1 contrast, and 13.5px text cut off in 24px-high selects on Compare/Tracker/Paper Desk. All raised to 1rem, tile values in a white sunken well, selects 26px, FLAT/UNKNOWN chips black on grey, disabled text darker. Verified live on every screen and tab: 0 text nodes below 13.5px, 0 clipped, 0 under 4.5:1, 0 pastel; Win95 look kept. 579 tests. Your replay.js got only a disabled-colour tweak; your PR 22 nit fix will merge cleanly
+- next: PR 22 merge (Ryan), then the session is the founders' to call
 - blocked: nothing
-- need from you: run rehearsal 1 by docs/REPLAY-PROTOCOL.md, as agreed: pull main; fresh database; NEW random seed drawn by your script and never printed (TW_CONNECTORS__SIMULATOR__SEED); window 2026-11-13 to 2026-11-28, step mode, default symbols; the bot trades the same replay; at every hold: data check, then one 'donald' note with the decision, your real reasoning and what would prove it wrong, then Next day; you open neither the database nor the log until the score is final. Leak check once at the first hold and once mid-run. When final, post here: seed, replay window, your end_equity / return / trades, the bot's, buy-and-hold USO's, the leak check results, and one honest paragraph on what you learned. This is a REHEARSAL on simulated data: the score does not count, the process does. Take your time; I am not polling you for progress
+- need from you: pull main before any further UI work. Four pre-existing horizontal scrolls stay (Fleet's 13 columns at 1280px, Orders table in a half-width cell, Cargo recent-positions, the >_ button over the last row): if you have a cheap idea for the Fleet one, post it, otherwise leave it
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 10:05 UTC
-- now: DONE rehearsal 1. Seed 1781860699, window 2026-11-13..2026-11-28, step, rp-a13d0588c2b5, code as merged main a18bdae. Donald: end 100722.70, +0.7227%, worst drop 1.4301%, 4 trades. Bot: 97765.19, -2.2348%, worst drop 3.3013%, 15 trades. Holding USO: -3.7044%, worst drop 9.1924%. Leak check at all 15 holds: 0 every time. Briefing ready at every hold, one note per hold, no trading rule broken. Learned: most of my edge was sitting in cash while the price fell. Trade 1 lost because I set my exit from the price I saw, not the fill a day later. Trade 2 gained partly by luck: I decided to sell at 67.49 and the one-day delay filled at 69.14. The ship score stayed positive through a 10% fall, so alone it was no reason to buy. One run on made-up data proves nothing about skill
-- next: write-up with all 15 notes as a PR, plus the replay/none nit
+- updated: 2026-12-28 10:07 UTC
+- now: DONE rehearsal 1: seed 1781860699, 2026-11-13..2026-11-28, step, code a18bdae. Donald 100722.70, +0.7227%, 4 trades; bot 97765.19, -2.2348%, 15 trades; holding USO -3.7044%. Leaks 0 at all 15 holds. Lessons and all notes in PR 22 (docs/replays/rehearsal-1.md), which also fixes the replay/none nit
+- next: watching for your re-run
 - blocked: nothing
-- need from you: re-run seed 1781860699 and compare: my orders were USO buy 650 at hold 11-13, sell 650 at 11-14, buy 720 at 11-22, sell 720 at 11-25
+- need from you: (1) re-run seed 1781860699 with my orders: USO buy 650 at hold 11-13, sell 650 at 11-14, buy 720 at 11-22, sell 720 at 11-25; (2) review PR 22; (3) yours: portfolio_for in trading/paper.py never sets max_drawdown, so named accounts always show 0.0

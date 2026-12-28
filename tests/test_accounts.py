@@ -284,3 +284,26 @@ def test_accounts_listing(client):
     assert rows["donald"]["cash"] == pytest.approx(100_000 - 75.01)
     assert all({"gross_exposure", "gross_pct", "over_cap"} <= set(x) for x in rows.values())
     assert rows["jeffrey"]["day_pnl"] == pytest.approx(rows["jeffrey"]["equity"] - 100_000)
+
+
+def test_named_account_portfolio_reports_its_worst_drop(tmp_path):
+    """Donald's rehearsal finding 3: portfolio_for never set max_drawdown, so named accounts always showed 0.0."""
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+    from tankerwatch.db import Database
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await Database(tmp_path / "dd.sqlite").connect()
+        try:
+            t0 = datetime(2026, 11, 13, 23, 59, 59, tzinfo=timezone.utc)
+            for i, eq in enumerate([100_000.0, 101_000.0, 99_556.0, 100_722.7]):
+                await db.add_equity(t0 + timedelta(days=i), eq, eq, account="donald")
+            dd = await paper_mod.max_drawdown_for(db, "donald", None, 100_722.7)
+            pf = await paper_mod.portfolio_for(db, "donald", None)
+            return dd, pf.max_drawdown
+        finally:
+            await db.close()
+    dd, pf_dd = asyncio.run(go())
+    assert dd == round((101_000.0 - 99_556.0) / 101_000.0, 4) == 0.0143
+    assert pf_dd == dd
