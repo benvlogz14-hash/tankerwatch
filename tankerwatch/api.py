@@ -978,6 +978,15 @@ def create_app() -> FastAPI:
     @app.post("/api/connectors/{name}/{action}")
     async def api_connector_action(request: Request, name: str, action: str) -> Any:
         sched = sched_of(request)
+        if name == "bot":
+            # The Connectors screen shows the trading bot as a synthetic row (Scheduler.bot_status); its buttons
+            # drive the strategy loop, not a data connector.
+            if action in ("start", "stop"):
+                return await api_bot_action(request, action)
+            if action == "test":
+                st = sched.bot_status()
+                return {"name": "bot", "ok": st.state != "error", "detail": st.detail, "status": dump(st)}
+            raise HTTPException(404, "unknown action; use test|start|stop")
         if name not in sched.connectors:
             raise HTTPException(404, f"unknown connector '{name}'" +
                                 (f" ({sched.skipped[name]})" if name in sched.skipped else ""))

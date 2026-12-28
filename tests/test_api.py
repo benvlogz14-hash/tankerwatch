@@ -157,6 +157,19 @@ def test_connector_routes(client):
     assert r.status_code == 200 and "connectors" in r.json()
 
 
+def test_bot_row_buttons_reach_the_trading_bot(client):
+    """The Connectors screen's synthetic 'bot' row posts to /api/connectors/bot/<action>; those must not 404."""
+    t = client.post("/api/connectors/bot/test")
+    assert t.status_code == 200 and t.json()["name"] == "bot" and "detail" in t.json()
+    for action in ("stop", "start", "stop"):
+        r = client.post(f"/api/connectors/bot/{action}")
+        assert r.status_code == 200, (action, r.text)
+        body = r.json()
+        assert body["ok"] is True and body["action"] == action
+        assert body["running"] is (action == "start")
+    assert client.post("/api/connectors/bot/bogus").status_code == 404
+
+
 def test_manual_order_validation(client):
     r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "hold", "qty": 1})
     assert r.status_code == 422
