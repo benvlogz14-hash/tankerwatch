@@ -71,7 +71,7 @@ def test_index_has_all_screens_and_scripts():
 
 
 MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
-                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "handoff.js", "today.js"]   # today.js LAST
+                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "handoff.js", "connect.js", "today.js"]   # today.js LAST
 
 
 def test_index_loads_addendum_modules_lazily_in_order():
@@ -468,3 +468,49 @@ def test_handoff_modal_opens_from_the_orders_table_and_today(static_server, tmp_
     assert out["blocked"] == {"text": "Do not copy this trade. It rests on made-up data.", "links": 0, "copy": False}
     assert out["today"]["buttons"] >= 1 and "cannot place, suggest or change a trade" in out["today"]["foot"]
     assert out["narrow"] is True
+
+
+# ---------------------------------------------------------------- the easy Connectors page
+
+@pytest.mark.skipif(not _playwright_ok(), reason="playwright for node not available")
+def test_connect_page_saves_checks_and_never_shows_the_key(static_server, tmp_path):
+    """Connect saves the key, turns a switched-off feed on, tests it and says how it went; a failed check is never "done"."""
+    script = r"""
+    const { chromium } = require('playwright');
+    (async () => {
+      const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const errors = [], puts = []; let ok = false; page.on('pageerror', (e) => errors.push(String(e)));
+      const cfg = { data_mode: 'simulation', keys: {}, trading: { broker: 'paper', alpaca_paper: true }, budget: {} };
+      const conns = ['aisstream', 'aishub', 'prices'].map((name) => ({ name, kind: 'x', state: 'disabled', detail: '', messages: 0, monthly_cost_usd: 0, requires_key: true, key_present: false }));
+      await page.route('**/api/**', (r) => { const u = r.request().url(), m = r.request().method(); let b = {};
+        if (u.includes('/api/config')) { if (m === 'PUT') { const j = r.request().postDataJSON(); puts.push(j); for (const k in (j.keys || {})) cfg.keys[k] = '****1234'; } b = cfg; }
+        else if (u.endsWith('/test')) b = { ok, detail: ok ? 'fine' : 'connected but received no messages in 5s' };
+        else if (u.includes('/api/status') || u.endsWith('/api/connectors')) b = { data_mode: 'simulation', connectors: conns };
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) }); });
+      await page.addInitScript(() => localStorage.setItem('tw.help.seen', JSON.stringify({ connectors: 1, today: 1 })));
+      await page.goto(process.argv[2] + '/index.html#connectors'); await page.waitForTimeout(1200);
+      await page.evaluate(() => document.getElementById('modal').classList.remove('open'));
+      const out = { start: await page.textContent('#cx-title'), goLocked: await page.isDisabled('#cx-go') };
+      const tryKey = async () => { await page.fill('#cx-ships input', 'SECRETKEY1234'); await page.click('#cx-ships .cx-primary'); await page.waitForTimeout(1200); };
+      await tryKey(); out.badTitle = await page.textContent('#cx-title'); out.badMsg = await page.textContent('#cx-ships .cx-msg');
+      ok = true; await tryKey(); out.okTitle = await page.textContent('#cx-title'); out.badge = await page.textContent('#cx-ships .cx-badge'); out.goOpen = !(await page.isDisabled('#cx-go'));
+      await page.click('#cx-aishub summary'); await page.fill('#cx-aishub input', 'me'); await page.click('#cx-aishub .cx-primary'); await page.waitForTimeout(800);
+      out.leak = await page.evaluate(() => document.documentElement.innerHTML.includes('SECRETKEY') || [...document.querySelectorAll('input')].some((i) => i.value.includes('SECRETKEY')));
+      out.types = await page.$$eval('#cx input', (a) => a.every((i) => i.type === 'password')); out.links = await page.$$eval('#cx a', (a) => a.every((i) => i.href.startsWith('https://') && i.rel.includes('noopener')));
+      console.log(JSON.stringify({ out, puts, errors })); await browser.close();
+    })().catch((e) => { console.error(e); process.exit(1); });
+    """
+    js = tmp_path / "connect.js"; js.write_text(script)
+    env = dict(os.environ)
+    if "NODE_PATH" not in env:
+        env["NODE_PATH"] = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()
+    r = subprocess.run(["node", str(js), static_server], capture_output=True, text=True, timeout=90, env=env)
+    assert r.returncode == 0, r.stderr[-1500:]
+    d = json.loads(r.stdout.strip().splitlines()[-1]); o = d["out"]
+    assert not d["errors"], d["errors"]
+    assert o["start"] == "Two steps to real ships" and o["goLocked"]
+    assert o["badTitle"] == "The ship feed needs a look" and "did not accept" in o["badMsg"]
+    assert o["okTitle"] == "One step left" and o["badge"] == "Key works" and o["goOpen"]
+    assert d["puts"][0] == {"keys": {"aisstream": "SECRETKEY1234"}}
+    assert d["puts"][-1] == {"keys": {"aishub_username": "me"}, "connectors": {"aishub": {"enabled": True}}}
+    assert not o["leak"] and o["types"] and o["links"]

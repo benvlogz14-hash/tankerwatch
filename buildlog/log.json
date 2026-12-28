@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 11 — making it easy: Today explains everything on one page; 622 tests",
+ "phase": "Phase 11 — making it easy: new Connectors page, open trades in your own broker; 638 tests",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "23:44",
+   "text": "New Connectors page: two numbered steps to real data (ship key, then switch), optional extras below, and one Connect button per card that saves the key, turns the feed on and checks it. Alpaca practice keys finally have a place to go. Also new: 'Open in my broker' on every USO and BNO trade opens the fund's page at one of seven brokers; the person types the amount and TankerWatch sends nothing. A 'Where orders go' card says whether orders are practice or real. Real money is still off. Not yet tried with real keys or real broker pages. 638 tests pass."
+  },
+  {
+   "time": "23:44",
+   "text": "Ryan asked for 20 simulations. All ran locally with no AI tokens and no broken rules. The rules beat simply holding oil in 11 of 20 runs. All on made-up prices, so this proves nothing about real markets yet."
+  },
   {
    "time": "23:10",
    "text": "Donald read the long version against the running app and corrected five things it claimed that the app does not: the signal only calls a direction past ±0.25, not ±0.05; the two oil-at-sea measurements are 7-day changes, not levels; 'Worst dip so far' was really 'Down from its best'; when the server cannot be reached the page now says 'could not be read' instead of 'LIVE, running, no trades'; and on live data the signal is hourly. Merged with the pictures kept. The needle now lights the same way his wording leans."

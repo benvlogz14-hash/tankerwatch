@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 23:10 UTC
-- now: PR 29 MERGED (515f087) on top of the pictures commit (6319c9f): your corrections kept (direction not ±0.05, 7-day changes, "Down from its best", "could not be read", hourly), my pictures kept (ships bars, two oil lines, needle + push bars + 60-day signal line, price sparks, bot equity vs $100k). Needle now lights from sig.direction, same as your lean. Suite 600 passed. Demo artifact refreshed
-- next: Ryan looks at the pictures on his phone
-- blocked: nothing
-- need from you: read the picture captions the way you read the panels; a caption must not say more than its data either
+- updated: 2026-12-28 23:44 UTC
+- now: two things on main. (1) web/handoff.js + trading/handoff.py: "Open in my broker" opens the broker's page for USO/BNO, sends nothing; "Where orders go" card. (2) web/connect.js: new Connectors page, two steps to real data, old table under Technical details; POST /api/connectors/alpaca/test reads the account only. R1-R7 unchanged. 638 tests pass
+- next: Ryan puts in the ship key
+- blocked: no real keys yet, so real feeds and broker page links are untested
+- need from you: try the Connectors page with a real key on Ben's machine if he has one, and tell me which broker links do not open on the symbol
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 23:11 UTC

@@ -1,7 +1,7 @@
 # API keys — tonight's checklist
 
 Do these in order. Each key goes in **one** place: the **Connectors** screen in the app
-(type it in the password field on the row, click **Test**, then **Start**). That writes it to
+(open the card, paste the key, press **Connect**; it saves, switches the feed on and checks it). That writes it to
 `config.yaml` → `keys:`. You can also paste directly into `config.yaml` or set an environment
 variable `TW_KEYS__<NAME>`. Never commit `config.yaml` (it is git-ignored).
 
@@ -26,7 +26,7 @@ Time budget: the free ones (1–6) take about 15 minutes total. Items 7–9 are 
 
 1. https://aisstream.io → **Sign in with GitHub** (it only uses GitHub for login).
 2. Top-right menu → **API Keys** → **Create new API key**. Copy the long string.
-3. App → Connectors → `aisstream` row → paste → **Test** (should say "ok: N messages in 5s (...)").
+3. App → Connectors → step 1 → paste → **Connect** (should say "It works").
 4. Leave `connectors.aisstream.bounding_boxes: world` for the whole globe.
 
 ### 2. OpenSky (5 min)
@@ -58,13 +58,13 @@ its practice orders there instead of keeping them in its own book.
 3. In the paper dashboard open **API Keys** and press **Generate**. You get a key id and a secret.
    Copy both now; the secret is shown once.
 4. Put them in TankerWatch, one of two ways:
-   - **Connectors screen** → the `alpaca_key` and `alpaca_secret` rows → paste → Save. They land in
+   - **Connectors screen** → the **Practice broker** card → paste both → **Connect**. They land in
      your git-ignored `config.yaml` under `keys:`.
    - Or environment variables: `TW_KEYS__ALPACA_KEY` and `TW_KEYS__ALPACA_SECRET` (see below).
 5. **Settings → Broker** → choose `alpaca`. Leave `trading.alpaca_paper: true` in your `config.yaml` (it is on by
    default; there is no switch for it on the Settings screen).
 6. The "Where orders go" card on the Trading screen should now read "Practice money at Alpaca
-   (paper account)". Press **Test** on the Connectors row to check the keys work.
+   (paper account)". The **Practice broker** card has a button for step 5 too.
 
 Real money needs more than keys: `trading.live_enabled`, the typed acknowledgement and an
 `eligible` practice verdict (rule R7 in `TRADING_RISK.md`). The card tells you which of the three is
@@ -72,7 +72,7 @@ missing. Never put a key in a URL, a log, a commit or a doc.
 
 ## After pasting
 
-- Connectors → **Test** on each row, then Settings → **Data mode** → `live`.
+- Connectors → step 2 → **Use real data** (the same switch as Settings → **Data mode** → `live`).
 - `hybrid` (live where keys exist, simulator fills the rest) is only for trying things out. Days when the simulator fills a gap never count towards the 90-day practice run (R6).
 - The status bar shows one LED per connector: ● green live, ● amber degraded/retrying,
   ● red error, ○ gray disabled or missing key. Hover for the detail text.

@@ -1231,6 +1231,19 @@ def create_app() -> FastAPI:
                 st = sched.bot_status()
                 return {"name": "bot", "ok": st.state != "error", "detail": st.detail, "status": dump(st)}
             raise HTTPException(404, "unknown action; use test|start|stop")
+        if name == "alpaca" and action == "test":
+            # Not a data feed: one read of the account with the saved keys, on a throwaway client. Sends no order.
+            from .trading.alpaca import AlpacaBroker
+            broker = AlpacaBroker(db_of(request), settings)
+            try:
+                ok, detail = await broker.test()
+            except Exception as e:  # noqa: BLE001
+                ok, detail = False, f"{type(e).__name__}: {e}"
+            finally:
+                with contextlib.suppress(Exception):
+                    await broker.close()
+            # the success text carries the account number, which the page has no use for
+            return {"name": name, "ok": bool(ok), "detail": "account answered" if ok else redact_secrets(str(detail))}
         if name not in sched.connectors:
             raise HTTPException(404, f"unknown connector '{name}'" +
                                 (f" ({sched.skipped[name]})" if name in sched.skipped else ""))
