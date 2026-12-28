@@ -101,7 +101,7 @@
 .tw-term-out{flex:1;overflow-y:auto;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}.tw-term-out .me{color:#fff}.tw-term-out .bad{color:#FFB000}
 .tw-term-in{display:flex;align-items:center;gap:8px;border-top:1px solid #1E7A3A;padding:6px 10px}
 #tw-term .tw-term-in input{flex:1;min-width:0;height:auto;background:#000;color:#fff;border:0;outline:0;font:inherit;caret-color:#33FF66;padding:4px 0;box-shadow:none}
-.tw-term-in button{background:#000;color:#33FF66;border:1px solid #33FF66;font:inherit;padding:3px 12px;cursor:pointer;border-radius:0}.tw-term-in button.on{background:#33FF66;color:#000}`;
+.tw-term-yn{display:flex;gap:8px;margin:4px 0}.tw-term-in button,.tw-term-yn button{background:#000;color:#33FF66;border:1px solid #33FF66;font:inherit;padding:3px 12px;cursor:pointer;border-radius:0}.tw-term-in button.on{background:#33FF66;color:#000}`;
   const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v); e.append(...kids); return e; };
   const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } }};
   const past = [];
@@ -124,6 +124,11 @@
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text), local = speechSynthesis.getVoices().filter(v => v.localService && /^en/i.test(v.lang));
     if (local.length) { u.voice = local[0]; speechSynthesis.speak(u); }  // only voices that live on this PC
+  }
+  /** Yes and No buttons: one-word answers are the ones speech recognition gets wrong most. */
+  function choose() {
+    const row = el('div', {class: 'tw-term-yn'}, ...['Yes', 'No'].map(t => el('button', {type: 'button', onclick: () => { row.remove(); run(t); }}, t)));
+    ui.ask = row; ui.out.append(row); ui.out.scrollTop = ui.out.scrollHeight;
   }
   const go = page => window.TW.navigate(page);
   const ready = page => !!(window.TWScreens && window.TWScreens[page]);
@@ -201,7 +206,8 @@
         if ((await get('/api/trading/portfolio')).broker !== 'paper') return say('The bot is no longer on the practice account, so I left it alone.', {bad: true});
         await get(`/api/trading/bot/${c.action}`, {}); say(`The practice bot is ${c.action === 'start' ? 'running' : 'stopped'}.`);
       };
-      say(`${c.action === 'start' ? 'Start' : 'Stop'} the practice bot? Say yes or no.`);
+      say(`${c.action === 'start' ? 'Start' : 'Stop'} the practice bot?`);
+      choose();
     },
     trade() { go('dashboard'); say('I do not place trades or say what to buy. You can place practice trades yourself on the dashboard.'); },
     'hands-off'() { go('settings'); say('I do not change keys or live trading. Those are on the Settings page, for you to change by hand.'); },
@@ -215,6 +221,7 @@
     past.push(text.trim()); at = past.length;
     const c = parse(text), waiting = pending;
     pending = null;  // a yes only ever answers the question just before it
+    if (ui.ask) { ui.ask.remove(); ui.ask = null; }
     try {
       if (c.do === 'yes') return waiting ? await waiting() : say('There is nothing to confirm.');
       if (c.do === 'no') return say(waiting ? 'Cancelled.' : 'Okay.');
@@ -230,12 +237,14 @@
     ui.talk.classList.add('on'); ui.talk.textContent = 'STOP';
     try {
       const s = await voice.status();
+      if (!s.installed) return say(s.message, {bad: true});
       if (!s.ready) {
-        pending = async () => { print('Downloading the speech model…'); await voice.setup(p => { ui.talk.title = `Downloading: ${Math.round(p * 100)}%`; }); say('Voice is ready. Press TALK and speak.'); };
-        return say('Voice needs a one-time download of about 108 MB. After that, your speech never leaves this PC. Download it? Type yes or no.');
+        pending = async () => { print('Downloading the speech model…'); const line = ui.out.lastChild; await voice.setup(p => { line.textContent = p.state === 'unpacking' ? 'Unpacking the speech model…' : `Downloading the speech model… ${p.percent}%`; }); say('Voice is ready. Press TALK and speak.'); };
+        say('Voice needs a one-time download of about 108 MB. Your speech never leaves this PC. Download it?', {quiet: true});
+        return choose();
       }
       print('Listening…');
-      const text = await voice.listen({signal: mine.signal});
+      const text = await voice.listen({signal: mine.signal, onState: st => { if (st === 'hearing') ui.talk.textContent = 'HEARING'; else if (st === 'thinking') ui.talk.textContent = 'THINKING'; }});
       if (mine.signal.aborted) return;
       if (text) await run(text); else print('I did not hear anything.');
     } catch (e) { if (!mine.signal.aborted) say(e.message, {bad: true}); }
