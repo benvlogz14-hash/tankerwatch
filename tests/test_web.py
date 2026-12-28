@@ -342,3 +342,17 @@ def test_demo_day_ui_details():
     # IB-9 / README: a real screenshot replaces the ASCII mock-up
     assert (ROOT / "docs" / "img" / "dashboard.png").is_file() and "docs/img/dashboard.png" in (ROOT / "README.md").read_text()
     assert "not yet captured" not in (ROOT / "README.md").read_text()
+
+
+def test_simulation_caveats_and_about_box():
+    """DH-2/3/14: the two screens a viewer sees first and the backtest card say that simulated results prove
+    nothing; Help > About reads the version from /api/status and no longer promises futures trading."""
+    html = (WEB / "index.html").read_text(); js = (WEB / "app.js").read_text(); css = (WEB / "styles.css").read_text()
+    for el_id in ("dash-sim-note", "trading-sim-note"):
+        assert f'id="{el_id}"' in html and f"simNote('{el_id}')" in js
+    assert "Simulated results." in html and "does not predict profit" in html
+    assert 'id="bt-caveat"' in html and "long-only in USO/BNO" in html
+    assert ".sim-note[hidden] { display: none; }" in css   # .notice is display:flex, so [hidden] needs help
+    assert "store.dataMode !== 'simulation'" in js
+    assert "TankerWatch 1.0" not in js and "oil-futures" not in js
+    assert "'TankerWatch ' + (store.version || '0.1.0')" in js and "if (st.version) store.version" in js

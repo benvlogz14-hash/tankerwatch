@@ -584,7 +584,7 @@
         'Displacement Δ = Cb · L · B · T · ρ (ρ = 1.025 t/m³).\nCargo ≈ Δ(T observed) − Δ(T ballast), scaled so design draught ⇒ ~97% of DWT.\nladen_fraction = (T − 0.42·T_design) / (0.58·T_design), clamped 0..1.\nSpeed is a secondary cue when AIS draught is missing or stale.\nBarrels = tonnes × 7.33 (configurable).', 'info') },
       { label: 'Keyboard shortcuts', action: () => alertBox('Keyboard', 'Alt+F/V/D/T/H  open menus\nAlt+D/M/F/C/S/T/N/E  jump to screen\n↑ ↓ in the tree  move, Enter opens\nF5  refresh screen\nEsc  close menu / dialog', 'info') },
       { sep: true },
-      { label: 'About TankerWatch', action: () => alertBox('About TankerWatch', 'TankerWatch 1.0\nTanker tracking, cargo-on-water estimation and oil-futures paper trading.\nSimulation mode works fully offline.', 'ship') }
+      { label: 'About TankerWatch', action: () => alertBox('About TankerWatch', 'TankerWatch ' + (store.version || '0.1.0') + '\nTanker tracking, cargo-on-water estimation and paper trading of oil funds (USO/BNO) with practice money.\nFutures are reference prices only; real money is off. Simulation mode works fully offline.', 'ship') }
     ] }
   ];
 
@@ -771,6 +771,12 @@
   /* ======================================================================
    * Shared loaders
    * ==================================================================== */
+  /** Show the 'simulated results prove nothing' line (docs/TRADING_RISK.md) while data_mode is simulation. */
+  function simNote(id) {
+    const el = document.getElementById(id); if (!el) return;
+    el.hidden = store.dataMode !== 'simulation';
+  }
+
   async function loadStatus() {
     const st = await tryGet('/api/status', null);
     if (!st) { if (store.apiOnline !== false) { store.apiOnline = false; log('api: unreachable — showing empty states', 'warn'); } return null; }
@@ -781,6 +787,7 @@
       if (isNum(st.clock_offset_s)) clockOffsetMs = st.clock_offset_s * 1000;
       else if (st.ts) { const t = toMs(st.ts); if (t) clockOffsetMs = t - Date.now(); }
       store.dataMode = st.data_mode || st.mode || (st.config && st.config.data_mode) || store.dataMode;
+      if (st.version) store.version = String(st.version);
       if (st.counts) store.counts = st.counts;
       if (st.vessels !== undefined && typeof st.vessels === 'number') store.counts = Object.assign(store.counts || {}, { vessels: st.vessels });
     }
@@ -937,6 +944,7 @@
       if (!pf) { this.kpi('tile-pnl', '—', 'broker offline', ''); return; }
       const pnl = num(pf.equity, 0) - startingCash();
       this.kpi('tile-pnl', fmt.money(pnl, 0), 'equity ' + fmt.money(pf.equity, 0), (pf.bot_running ? 'BOT ON' : 'bot off') + (pf.halted ? ' HALTED' : ''), pnl >= 0 ? 'pos' : 'neg');
+      simNote('dash-sim-note');
       const curve = asList(pf.equity_curve || store.equityCurve || [], 'equity_curve');
       if (curve.length) charts.spark($('#spark-pnl'), curve.slice(-80).map((p) => num(Array.isArray(p) ? p[1] : (p.equity !== undefined ? p.equity : p.value), 0)));
     },
@@ -1289,11 +1297,12 @@
       } else {
         const pnl = num(pf.equity, 0) - startingCash();
         this.tile('pf-equity', fmt.money(pf.equity, 0), 'PnL ' + fmt.money(pnl, 0), pnl >= 0 ? 'pos' : 'neg');
+        simNote('trading-sim-note');
         this.tile('pf-cash', fmt.money(pf.cash, 0), 'start ' + fmt.money(startingCash(), 0));
         this.tile('pf-daily', fmt.money(pf.daily_pnl, 0), 'limit ' + fmt.pct(cfg.daily_loss_limit_pct, 1), num(pf.daily_pnl, 0) >= 0 ? 'pos' : 'neg');
         const dd = num(pf.max_drawdown, 0);
         this.tile('pf-dd', fmt.pct(Math.abs(dd) > 1 ? dd / 100 : dd, 1), 'kill at ' + fmt.pct(cfg.max_drawdown_pct, 0), Math.abs(dd) > 0.05 ? 'neg' : null);
-        this.tile('pf-broker', String(pf.broker || cfg.broker || 'paper').toUpperCase(), live ? 'LIVE' : 'paper · ' + (cfg.instrument || 'CL=F'));
+        this.tile('pf-broker', String(pf.broker || cfg.broker || 'paper').toUpperCase(), live ? 'LIVE' : 'paper · ' + (cfg.instrument || 'USO'));
         this.tile('pf-bot', pf.halted ? 'HALTED' : pf.bot_running ? 'RUNNING' : 'STOPPED', pf.halted ? (pf.halt_reason || 'risk halt') : pf.bot_running ? 'signal-driven' : 'idle', pf.halted ? 'neg' : pf.bot_running ? 'pos' : null);
         $('#bot-start').disabled = !!pf.bot_running; $('#bot-stop').disabled = !pf.bot_running;
         const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.disabled = !pf.halted;

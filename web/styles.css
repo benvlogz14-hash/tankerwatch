@@ -773,6 +773,9 @@ body.crt .crt-target::after {
 }
 .notice.locked { border-left: 6px solid var(--red); }
 .notice.unlocked { border-left: 6px solid var(--green); }
+.sim-note { margin-top: 8px; border-left: 6px solid var(--amber); }
+.sim-note[hidden] { display: none; }
+#bt-caveat { border-left: 6px solid var(--amber); }
 .toast {
   position: fixed;
   right: 14px; bottom: 100px;          /* above the >_ Terminal button (bottom 44px + 48px) */

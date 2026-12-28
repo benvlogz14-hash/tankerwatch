@@ -51,6 +51,7 @@
           <div class="tile" id="tile-signal"><div class="tile-head"><span data-icon="signal"></span>Signal</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
           <div class="tile" id="tile-pnl"><div class="tile-head"><span data-icon="dollar"></span>PnL</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div><canvas class="spark" id="spark-pnl" width="200" height="18"></canvas></div>
         </div>
+        <div class="notice sim-note" id="dash-sim-note" role="note" hidden><span data-icon="warning"></span><span><b>Simulated results.</b> Practice money on made-up prices: the PnL shows how the rules behave and how much is luck. It does not predict profit, and real money is off.</span></div>
         <!-- Plug-in panels (Paper Desk etc.) rendered by TW.registerDashboardCard(id, renderFn, meta); hidden while empty -->
         <div class="dashboard-cards" id="dashboard-cards"></div>
 
@@ -247,6 +248,7 @@
         </div>
         <fieldset class="group" style="margin-top:10px">
           <legend>Backtest (walk-forward, no look-ahead)</legend>
+          <div class="notice" id="bt-caveat" role="note" style="margin-bottom:6px"><span data-icon="warning"></span><span><b>Research harness, not the bot.</b> A long/short rule on the CL=F reference price with futures-style costs; the bot itself is long-only in USO/BNO and never trades futures (R1/R2). On simulated history a good number proves the plumbing, not an edge.</span></div>
           <div class="row" style="margin-bottom:6px">
             <label>Days <input type="number" id="bt-days" value="60" min="10" max="730" style="width:70px"></label>
             <button class="btn default" id="bt-run">Run backtest</button>
@@ -274,6 +276,7 @@
           <div class="tile" id="pf-broker"><div class="tile-head"><span data-icon="plug"></span>Broker</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
           <div class="tile" id="pf-bot"><div class="tile-head"><span data-icon="gear"></span>Bot</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
         </div>
+        <div class="notice sim-note" id="trading-sim-note" role="note" hidden><span data-icon="warning"></span><span><b>Simulated results.</b> Practice money on made-up prices: these fills show how the rules behave and how much is luck. They do not predict profit, and real money is off.</span></div>
         <div class="row between" style="margin-bottom:8px">
           <span class="btn-row">
             <button class="btn icon default" id="bot-start"><span data-icon="play"></span>Start bot</button>

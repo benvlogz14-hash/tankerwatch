@@ -80,6 +80,28 @@ def test_status_ok(client):
         settings.data["trading"]["max_gross_pct"] = 1.0
 
 
+def test_status_reports_the_instrument_the_bot_really_trades(client):
+    """DH-4: a futures symbol in config falls back to USO in the bot (R1); /api/status must say USO too, and
+    keep the configured value in a separate field so nobody is told one instrument and traded another."""
+    from tankerwatch.api import effective_instrument
+
+    old = settings.data["trading"].get("instrument", "USO")
+    try:
+        settings.data["trading"]["instrument"] = "CL=F"
+        bot = client.get("/api/status").json()["bot"]
+        assert bot["instrument"] == "USO" and bot["configured_instrument"] == "CL=F"
+        assert effective_instrument(None) == "USO"
+        settings.data["trading"]["instrument"] = "bno"
+        assert client.get("/api/status").json()["bot"]["instrument"] == "BNO"
+
+        class FakeBot:
+            instrument = "BNO"
+
+        assert effective_instrument(FakeBot()) == "BNO"
+    finally:
+        settings.data["trading"]["instrument"] = old
+
+
 def test_vessels_empty(client):
     r = client.get("/api/vessels")
     assert r.status_code == 200
