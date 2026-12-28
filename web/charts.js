@@ -184,6 +184,9 @@
         st.ro.observe(el);
       }
     }
+    // Callers may wipe the host (el.innerHTML = '') between renders; the cached canvas then hangs detached and
+    // every later draw would land on nothing. Put it back so charts.js stays the owner of the canvas.
+    if (st.canvas.parentNode !== el) el.appendChild(st.canvas);
     if (st.type !== type) { detachInteraction(st); st.type = type; st.view = null; st.hover = null; }
     return st;
   }

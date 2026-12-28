@@ -281,3 +281,46 @@ def test_ui_renders_every_screen_without_js_errors(static_server, tmp_path):
     assert out["ext"] == {"big": True, "slot": True, "entered": True}
     assert card["cardOk"] is True and card["hiddenOffDash"] is True and card["removed"] is True
     assert card["calls"] == ["enter"] and card["ws"] == ["order"]  # one render per entry; 'fill' arrived while #markets was active
+
+
+# ---------------------------------------------------------------- demo-day fixes
+
+def test_trading_screen_shows_the_why_of_a_trade_and_the_zero_halt_reset():
+    html = (WEB / "index.html").read_text()
+    js = (WEB / "app.js").read_text()
+    assert "<th>Why</th>" in html                       # SPEC: the briefing is the "why" of each trade
+    assert 'id="bot-reset-halt"' in html               # SPEC: R4 zero halt is reset by a founder via a UI button
+    assert "/api/trading/reset_halt" in js and "resetZeroHalt" in js
+    assert "plainOrderNote" in js and ".slice(-8)" in js and ".slice(0, 8)" not in js   # ids show the hash, not the date prefix
+    # Orders are no longer squeezed into a half-width grid column (cut off at 1280x800)
+    assert html.count('class="cols-2"') == 2 and html.index('id="orders-table"') > html.index('id="order-form"')
+
+
+@pytest.mark.skipif(not _playwright_ok(), reason="playwright for node not available")
+def test_charts_survive_the_host_being_wiped_between_renders(static_server, tmp_path):
+    """app.js does ``el.innerHTML = ''`` before every charts.* call; charts.js caches the canvas per element and must
+    put it back, or the second render (the data-load re-render) draws onto a detached canvas: blank Signals panels."""
+    script = r"""
+    const { chromium } = require('playwright');
+    (async () => {
+      const browser = await chromium.launch();
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(process.argv[2] + '#signals', { waitUntil: 'load' });
+      await page.waitForTimeout(500);
+      const r = await page.evaluate(() => {
+        const el = document.createElement('div'); el.style.cssText = 'width:300px;height:120px'; document.body.appendChild(el);
+        const items = [{ label: 'a', value: 1 }, { label: 'b', value: -0.5 }];
+        TWCharts.bars(el, items); const first = el.querySelectorAll('canvas').length;
+        el.innerHTML = ''; TWCharts.bars(el, items); const second = el.querySelectorAll('canvas').length;
+        el.innerHTML = '<div>placeholder</div>'; TWCharts.line(el, [{ name: 's', points: [[0, 1], [1, 2]] }]); const third = el.querySelectorAll('canvas').length;
+        return { first, second, third, connected: el.querySelector('canvas').isConnected };
+      });
+      console.log(JSON.stringify(r));
+      await browser.close();
+    })();
+    """
+    f = tmp_path / "charts.js"; f.write_text(script)
+    r = subprocess.run([NODE, str(f), static_server], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out == {"first": 1, "second": 1, "third": 1, "connected": True}, out
