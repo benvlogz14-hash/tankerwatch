@@ -298,3 +298,30 @@ can read in one go.
   rolling trail per vessel client-side (cap 2 000 points per vessel).
 - **Rules.** The screen never places orders. Speed > ×60 may thin the position batches; the backend sends at most
   10 position batches per real second regardless of factor.
+
+### Briefing interface (R5) — split between Donald (builder) and Jeffrey (consumer), 2026-12-28 01:00 UTC
+Donald owns `tankerwatch/analytics/briefing.py` + `tests/test_briefing.py`. Jeffrey's bot/risk engine only calls it.
+```python
+@dataclass
+class Briefing:
+    ts: datetime                      # when it was built (simulated clock aware: models.utcnow())
+    data_mode: str                    # 'simulation' | 'live'
+    ok: bool                          # True only if every key input is fresh and present
+    reasons: list[str]                # why not ok (empty when ok), human-readable, one per failed check
+    positions_age_s: float | None     # age of the newest AIS position
+    live_vessels: int                 # vessels with a position in the last 30 min
+    cargo_coverage: float             # fraction of live vessels with a cargo estimate
+    region_stats_age_s: float | None
+    prices: dict[str, dict]           # symbol -> {close, age_s, source}
+    signal: dict | None               # {name, value, direction, strength, ts, components}
+    connectors: dict[str, str]        # name -> state
+    news: dict | None                 # from Donald's news reader if present: {count_24h, latest_ts, tags}
+    summary: str                      # 3–6 plain sentences, what the data says right now
+    def to_json(self) -> str: ...
+async def build(db, *, instruments: list[str] = ("USO", "BNO"), now: datetime | None = None) -> Briefing: ...
+```
+Freshness thresholds: live: positions ≤ 30 min, prices ≤ 15 min during market hours (else last close ≤ 3 days),
+signal ≤ 24 h, region stats ≤ 12 h, live_vessels ≥ 50; simulation: the same thresholds on the simulated clock.
+Jeffrey's engine: `TradingBot` calls `briefing.build()` before every decision and every suggestion; if `not ok`
+→ no order, no suggestion, publish bus topic `briefing` with the Briefing and log `briefing_failed`; when an
+order is placed, `orders.briefing_json = b.to_json()`.
