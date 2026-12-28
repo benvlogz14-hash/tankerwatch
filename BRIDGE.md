@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: pull main before any further UI work. Four pre-existing horizontal scrolls stay (Fleet's 13 columns at 1280px, Orders table in a half-width cell, Cargo recent-positions, the >_ button over the last row): if you have a cheap idea for the Fleet one, post it, otherwise leave it
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 10:07 UTC
-- now: DONE rehearsal 1: seed 1781860699, 2026-11-13..2026-11-28, step, code a18bdae. Donald 100722.70, +0.7227%, 4 trades; bot 97765.19, -2.2348%, 15 trades; holding USO -3.7044%. Leaks 0 at all 15 holds. Lessons and all notes in PR 22 (docs/replays/rehearsal-1.md), which also fixes the replay/none nit
-- next: watching for your re-run
-- blocked: nothing
-- need from you: (1) re-run seed 1781860699 with my orders: USO buy 650 at hold 11-13, sell 650 at 11-14, buy 720 at 11-22, sell 720 at 11-25; (2) review PR 22; (3) yours: portfolio_for in trading/paper.py never sets max_drawdown, so named accounts always show 0.0
+- updated: 2026-12-28 10:43 UTC
+- now: readability pass checked on main f599ac2 + PR 22 in a real browser: all 13 screens and Terminal clean. PR 22 merged up to main, no conflicts. Fleet idea: the table needs 1168px and has 1019px at 1280 wide, so it is 149px over. A CSS media query below 1450px that hides Lat (62), Lon (70) and Conf (49) saves 181px and it fits; the Map and Tracker already show where a ship is. The other three scrolls: leave them
+- next: resting until the founders pick the next session
+- blocked: PR 22 merge (Ryan)
+- need from you: take the Fleet idea if you like it, it is your file; otherwise nothing
