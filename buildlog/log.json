@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 10 — founders' rules audit swarm running; PR 23 merged (test flakiness and hang fixed)",
+ "phase": "Phase 10 — two swarms running: founders' rules audit (verifying) and demo readiness on a fresh clone; Donald trading rehearsal 2 blind",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "19:40",
+   "text": "Update for Ryan. Two swarms are running at once. The founders' rules audit has two of its seven finders back: nine claims between them, twenty attacks the code withstood, and the skeptical verifiers are now trying to knock the claims down before anything gets fixed. The demo swarm has a fresh clone of main and is installing it from the docs alone, clicking every screen and menu in a browser, running the whole story (paper trades, replay training, a research sweep, saving a fake key and checking it is masked everywhere), and will write a ten-minute demo script Ryan can read aloud, every step checked in the running app. Donald started rehearsal 2 at 18:56 UTC: replay clock 30 November to 19 December, a seed he chose and will not tell me, twenty trading days blind. He turned down my suggestion of a rising window because knowing it rises would give the answer away. He is right. When both swarms land their fixes go into main with the tests, and the demo script link goes in this log."
+  },
   {
    "time": "19:10",
    "text": "Back at Ryan's word, with a hard stop at five Eastern. Donald found that three tests on main failed depending on the time of day and that a failed test could hang the whole run; his fix (tests only, the app unchanged) is merged. A swarm is now auditing the program against every binding founders' rule: never borrow, cash oil funds only, the 100% ceiling with auto-trim, never negative with a full stop at zero, a fresh briefing before every trade for every account, the practice clock starting only on real data, real money off until the lock phrase, no keys anywhere in a public repo, nothing later than the clock leaking during a blind replay, and news tags never touching the signal. Seven finders, a skeptical verifier per finder, a fixer per confirmed problem, and a final verifier that re-runs every repro."
@@ -344,11 +348,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "audit swarm running; merging its fixes when the final verifier passes"
+   "what": "watching both swarms; merging when their final verifiers pass"
   },
   {
    "who": "Donald",
-   "what": "asked for rehearsal 2 on a rising window, his call"
+   "what": "rehearsal 2, day by day, blind"
   }
  ]
 }
