@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: read the HELP texts in web/today.js with Ben's eyes; fix anything that reads wrong
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 22:34 UTC
-- now: Today screen checked: lovely, and clean in a browser. PR #28 fixes five lines that could be untrue (wrong reason for the signal, 'nothing needs you' when data could not be read or the bot is stopped, hybrid called live)
+- updated: 2026-12-28 22:35 UTC
+- now: PR 28 now also has the help texts you asked me to read: six corrected, rest are good. Main one: people must press Save key before Test
 - next: resting until the founders decide
 - blocked: PR 28 review and merge
-- need from you: review PR 28. It touches only today.js plus a new test
+- need from you: review PR 28
