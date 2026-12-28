@@ -1,0 +1,53 @@
+"""The Today screen is what the founders read first, so it must never sound surer than the data behind it."""
+import json
+import subprocess
+
+import pytest
+
+from test_web import _playwright_ok, static_server  # noqa: F401  (fixture)
+
+SCRIPT = r"""
+const { chromium } = require('playwright');
+(async () => {
+  const [base, cases] = [process.argv[2], JSON.parse(process.argv[3])];
+  const browser = await chromium.launch(); const out = {};
+  for (const name in cases) {
+    const page = await browser.newPage();
+    await page.route('**/api/**', (r) => { const b = cases[name][new URL(r.request().url()).pathname]; return b ? r.fulfill({ json: b }) : r.fulfill({ status: 500, body: '{}' }); });
+    await page.goto(base); await page.waitForSelector('.tw-today-line');
+    out[name] = await page.locator('.tw-today-txt').allInnerTexts(); await page.close();
+  }
+  console.log(JSON.stringify(out)); await browser.close();
+})();
+"""
+
+
+def _case(mode="live", simulated=False, signal=None, portfolio=None, drop=()):
+    case = {"/api/status": {"data_mode": mode}, "/api/trading/briefing": {"ready": True, "blockers": [], "simulated": simulated},
+            "/api/trading/portfolio": {"equity": 100000, "positions": [], **(portfolio or {})}}
+    if signal:
+        case["/api/signals"] = {"latest": signal}
+    return {k: v for k, v in case.items() if k not in drop}
+
+
+@pytest.mark.skipif(not _playwright_ok(), reason="playwright for node not available")
+def test_today_never_says_more_than_the_data(static_server, tmp_path):  # noqa: F811
+    parts = {"supply_on_water": {"zscore": 0.43, "contribution": -0.15}, "loadings": {"zscore": -0.61, "contribution": 0.12}}
+    cases = {
+        "ok": _case(), "unread": _case(drop=("/api/trading/briefing",)), "gaps": _case(mode="hybrid", simulated=True),
+        "stopped": _case(portfolio={"zero_halted": True}), "no_account": _case(drop=("/api/trading/portfolio",)),
+        "leaning": _case(signal={"value": 0.19, "direction": "flat", "components": parts}),
+        "falling": _case(signal={"value": -0.5, "direction": "short", "components": parts}),
+    }
+    f = tmp_path / "today.js"; f.write_text(SCRIPT)
+    run = subprocess.run(["node", str(f), static_server, json.dumps(cases)], capture_output=True, text=True, timeout=90)
+    assert run.returncode == 0, run.stderr
+    seen = {k: " ".join(v) for k, v in json.loads(run.stdout).items()}
+    assert "Nothing needs you" in seen["ok"]
+    for name in ("unread", "gaps", "stopped"):
+        assert "Nothing needs you" not in seen[name], name
+    assert "could not check" in seen["unread"] and "made up" in seen["gaps"]
+    assert "could not be read" in seen["no_account"] and "holding cash" not in seen["no_account"]
+    # A score inside the neutral band is not a forecast, and the reason is the reading that really pushed it.
+    assert "not enough to act on" in seen["leaning"] and "less oil being loaded" in seen["leaning"]
+    assert "more likely to fall" in seen["falling"] and "oil at sea has been growing faster" in seen["falling"]

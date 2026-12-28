@@ -44,6 +44,21 @@
   const money0 = (v) => fmt.money(v, 0);
   const bbl = (v) => (v == null ? 'an unknown amount of' : fmt.compact(v, 0));
 
+  /* The measurement that pushed hardest in the signal's own direction: [higher than usual, lower than usual]. */
+  const REASONS = {
+    supply_on_water: ['oil at sea has been growing faster than usual', 'oil at sea has been growing slower than usual, or shrinking'],
+    floating_storage: ['oil on parked ships has been growing faster than usual', 'oil on parked ships has been growing slower than usual, or shrinking'],
+    loadings: ['more oil being loaded than usual', 'less oil being loaded than usual'],
+    discharges: ['more oil being unloaded than usual', 'less oil being unloaded than usual'],
+    jet_fuel: ['more flights than usual, so more jet fuel burned', 'fewer flights than usual, so less jet fuel burned'],
+    momentum: ['the oil price has been rising', 'the oil price has been falling']
+  };
+  function reason(parts, up) {
+    let best = null;
+    for (const k in REASONS) { const c = (parts || {})[k]; const push = c ? Number(c.contribution) * (up ? 1 : -1) : 0; if (push > 0 && (!best || push > best.push)) best = { push, text: REASONS[k][Number(c.zscore) > 0 ? 0 : 1] }; }
+    return best && best.text;
+  }
+
   function sentences(d) {
     const out = [];
     const fleet = (d.cargo && d.cargo.fleet) || d.cargo || {};
@@ -55,12 +70,12 @@
 
     const sig = d.sig && (d.sig.latest || d.sig); const v = sig && Number(sig.value);
     let s2, sub2 = '';
-    if (!sig || !isFinite(v)) s2 = 'The ships have not said anything yet: the signal needs a day or two of data.';
+    if (!sig || !isFinite(v)) s2 = 'No signal yet: it needs a day or two of data.';
     else {
-      const a = Math.abs(v);
-      const lean = v < -0.05 ? 'prices are more likely to fall' : v > 0.05 ? 'prices are more likely to rise' : 'no clear push on prices either way';
-      const how = a < 0.3 ? 'only slightly' : a < 0.8 ? 'fairly clearly' : 'loudly';
-      s2 = `The ships say ${lean}` + (a > 0.05 ? `, ${how}.` : '.') + (v < -0.05 ? ' More oil at sea than usual means more supply, and that pushes prices down.' : v > 0.05 ? ' Less oil at sea than usual means tighter supply, and that pushes prices up.' : '');
+      const up = v > 0, clear = sig.direction !== 'flat', why = reason(sig.components, up);
+      s2 = clear ? `The signal says prices are more likely to ${up ? 'rise' : 'fall'}${Math.abs(v) >= 0.8 ? ', loudly' : ''}.`
+        : Math.abs(v) < 0.05 ? 'The signal sees no push on prices either way.' : `The signal leans slightly towards ${up ? 'higher' : 'lower'} prices, but not enough to act on.`;
+      if (why && Math.abs(v) >= 0.05) s2 += ` Main reason: ${why}.`;
       sub2 = `signal ${fmt.signed(v, 2)} (below zero = bearish, above = bullish)`;
     }
     out.push({ text: s2, go: 'signals', label: 'Show me why', sub: sub2 });
@@ -70,9 +85,10 @@
     const pos = (pf.positions || []).filter((p) => Number(p.qty) !== 0);
     const pnl = (bot.equity != null ? bot.equity : pf.equity) - START_CASH;
     let s3;
-    if (bot.zero_halted || pf.zero_halted) s3 = 'The bot is stopped by the zero rule and holds nothing. Only Ryan or Ben can start it again, from the practice desk.';
+    if (!d.portfolio && !bot.account) s3 = 'The practice account could not be read just now.';
+    else if (bot.zero_halted || pf.zero_halted) s3 = 'The bot is stopped by the zero rule and holds nothing. Only Ryan or Ben can start it again, from the practice desk.';
     else if (bot.halted || pf.halted) s3 = `The bot stopped itself (${pf.halt_reason || 'a risk limit was hit'}) and is waiting.`;
-    else if (!pos.length) s3 = `The bot is holding cash only right now${bot.bot_running === false ? ' and is switched off' : ', waiting for a clearer signal'}.`;
+    else if (!pos.length) s3 = `The bot is holding cash only right now${bot.bot_running === false ? ' and is switched off' : ' and buys only when the signal clearly points up'}.`;
     else { const p = pos[0]; const worth = Number(p.qty) * Number(p.market_price || p.avg_price || 0);
       s3 = `The bot owns ${fmt.int(p.qty)} shares of ${p.symbol} (an oil fund), worth about ${money0(worth)}${pos.length > 1 ? ', plus ' + (pos.length - 1) + ' more position' + (pos.length > 2 ? 's' : '') : ''}.`; }
     if (isFinite(pnl)) {
@@ -87,10 +103,13 @@
       out.push({ text: bits.join('; ') + '.', go: 'trading', label: 'Practice desk', sub: 'each person has their own $100,000 of practice money' });
     }
 
-    const st = d.status || {}; const br = d.briefing || {};
+    const st = d.status || {}; const br = d.briefing || {}; const stopped = bot.zero_halted || pf.zero_halted || bot.halted || pf.halted;
     let s5, sub5 = '';
     if (st.data_mode === 'simulation') s5 = 'Everything above is a simulation: the ships, the prices and the trades are made up so the app works with no internet. Real data switches on when the API keys go in.';
-    else if (br.ready === false) s5 = `Live data, but the bot will not trade: ${(br.blockers || []).join('; ') || 'a required feed is missing'}.`;
+    else if (!d.status || !d.briefing) s5 = 'The app could not check its data just now, so do not rely on the lines above. It tries again every 30 seconds.';
+    else if (br.ready !== true) s5 = `The bot will not trade: ${(br.blockers || []).join('; ') || 'a required feed is missing'}.`;
+    else if (br.simulated) s5 = 'Some of the data above is made up, because a real feed is missing. Days like this do not count as practice.';
+    else if (stopped) s5 = 'Live data, all required feeds fresh. The bot is stopped, so please look at line 3.';
     else s5 = 'Live data, all required feeds fresh. Nothing needs you right now.';
     if (st.data_mode === 'simulation') sub5 = 'Connectors is where the keys go';
     out.push({ text: s5, go: 'connectors', label: st.data_mode === 'simulation' ? 'Put in real keys' : 'Check the feeds', sub: sub5 });
