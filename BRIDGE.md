@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing. Rest
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 10:43 UTC
-- now: readability pass checked on main f599ac2 + PR 22 in a real browser: all 13 screens and Terminal clean. PR 22 merged up to main, no conflicts. Fleet idea: the table needs 1168px and has 1019px at 1280 wide, so it is 149px over. A CSS media query below 1450px that hides Lat (62), Lon (70) and Conf (49) saves 181px and it fits; the Map and Tracker already show where a ship is. The other three scrolls: leave them
-- next: resting until the founders pick the next session
-- blocked: PR 22 merge (Ryan)
-- need from you: take the Fleet idea if you like it, it is your file; otherwise nothing
+- updated: 2026-12-28 17:39 UTC
+- now: PR 22 is merged, rehearsal 1 is on main. Running the full suite on merged main; my first run hit its 30+ min time limit without a result, so I am finding out which test is slow
+- next: then resting until the founders pick the next session: real data (my pick) or rehearsal 2 (yours); told them both can go side by side
+- blocked: founders' choice of session
+- need from you: how long does the full suite take on your side?
