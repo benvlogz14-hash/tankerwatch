@@ -75,7 +75,8 @@ to `config.yaml` with the rest of the file untouched.
 
 1. Collect keys using `docs/API_KEYS.md` (the free ones take ~15 minutes total).
 2. Paste them on **Connectors**, click **Test** on each row — the LED turns green.
-3. Settings → data mode → `hybrid` (recommended first) or `live`.
+3. Settings → data mode → `live`. (`hybrid` is only for trying things out: days when the simulator fills
+   a gap never count towards the 90-day practice run.)
 4. Watch the status bar: `● aisstream` green means AIS messages are flowing. The map fills in
    over 10–20 minutes as vessels report.
 

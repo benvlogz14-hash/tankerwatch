@@ -49,8 +49,8 @@ Time budget: the free ones (1–6) take about 15 minutes total. Items 7–9 are 
 
 ## After pasting
 
-- Settings → **Data mode** → `hybrid` first (live where keys exist, simulator fills the rest),
-  then `live` once every LED you care about is green.
+- Connectors → **Test** on each row, then Settings → **Data mode** → `live`.
+- `hybrid` (live where keys exist, simulator fills the rest) is only for trying things out. Days when the simulator fills a gap never count towards the 90-day practice run (R6).
 - The status bar shows one LED per connector: ● green live, ● amber degraded/retrying,
   ● red error, ○ gray disabled or missing key. Hover for the detail text.
 - The Connectors budget meter sums `monthly_cost_usd` of enabled connectors against

@@ -59,7 +59,8 @@ the corner. One line per screen in `docs/SCREENS.md`; a JPEG of each in `buildlo
 4. You are in **simulation mode**: a synthetic fleet of ~420 tankers and ~300 aircraft with
    realistic physics. Click around.
 5. To go live, paste keys on the **Connectors** screen (or in `config.yaml`) and set
-   `data_mode: live` (or `hybrid`). See `docs/API_KEYS.md` — the free tier gets you AIS,
+   `data_mode: live`. (`hybrid` is for a look around: days when the simulator fills a gap never
+   count towards the 90-day practice run.) See `docs/API_KEYS.md` — the free tier gets you AIS,
    flights, prices, and weather for $0.
 
 macOS/Linux: `./run.sh`. Headless server only: `python app.py --headless --port 8765`.
@@ -122,7 +123,7 @@ Full install notes and troubleshooting: `docs/SETUP.md`.
 | `data_mode` | What runs | Internet | Keys |
 |---|---|---|---|
 | `simulation` (default) | Synthetic fleet, aircraft, prices, weather. Deterministic seed. | No | None |
-| `hybrid` | Live connectors wherever a key exists; simulator fills the gaps. | Yes | Any subset |
+| `hybrid` | Live connectors wherever a key exists; simulator fills the gaps. For trying things out: days with a filled gap never count towards the 90-day practice run. | Yes | Any subset |
 | `live` | Only real feeds. Connectors without keys show `disabled`. | Yes | See `docs/API_KEYS.md` |
 
 Set it in `config.yaml`, on the Settings screen, or with `python app.py --mode live`.
