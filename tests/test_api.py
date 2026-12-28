@@ -478,3 +478,25 @@ def test_replay_clock_caps_vessel_detail_legs_and_equity(client):
     assert client.get(f"/api/vessels/{mmsi}").json()["static"]["eta"] == "2099-01-01 00:00"      # back on the wall clock
     assert len(client.get("/api/trading/equity?account=bot").json()) >= 11
     assert len([o for o in client.get("/api/trading/orders?account=bot").json() if o["id"].startswith("blind-")]) == 2
+
+
+def test_finished_replay_ledger_is_readable_by_replay_id(client):
+    """Jeffrey's rehearsal 1: a replay's fills live in their own partition, so once the replay handed the clock
+    back ``/api/trading/fills?account=jeffrey`` was empty. ``replay_id=`` reads that book; the default stays the
+    active (practice) book."""
+    from datetime import datetime, timezone
+    from tankerwatch.models import Fill, Order
+    from tankerwatch.trading.broker import new_order_id
+    db = client.app.state.db
+    ts = datetime(2026, 11, 12, 23, 59, 59, tzinfo=timezone.utc)
+    rid = "rp-ledger-test"
+    o = Order(id=new_order_id(), ts=ts, symbol="USO", side="buy", qty=600, account="jeffrey", replay_id=rid)
+    client.portal.call(db.upsert_order, o)
+    client.portal.call(db.add_fill, Fill(order_id=o.id, ts=ts, symbol="USO", side="buy", qty=600, price=80.66,
+                                         commission=0.0, account="jeffrey", replay_id=rid))
+    assert client.get("/api/trading/fills?account=jeffrey").json() == []
+    fills = client.get(f"/api/trading/fills?account=jeffrey&replay_id={rid}").json()
+    assert [(f["qty"], f["price"]) for f in fills] == [(600, 80.66)]
+    orders = client.get(f"/api/trading/orders?account=jeffrey&replay_id={rid}").json()
+    assert [x["id"] for x in orders] == [o.id]
+    assert client.get("/api/trading/fills?account=jeffrey&replay_id=bad%20id").status_code == 422

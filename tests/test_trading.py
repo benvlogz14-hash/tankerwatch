@@ -617,6 +617,31 @@ def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
     asyncio.run(go())
 
 
+def test_replay_equity_row_uses_every_mark_of_the_bar_so_the_worst_drop_is_seen(tmp_path, monkeypatch):
+    """Rehearsal 2: BNO is marked before USO at the same bar instant. The row written at BNO's mark still held
+    yesterday's USO price and USO's own mark was throttled, so a low on a day before a sale never reached the score."""
+    from tankerwatch import replay as replay_mod
+    from tankerwatch.trading.paper import max_drawdown_for
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-dd")
+        await pb.mark("USO", 80.0, ts=utcnow() - timedelta(days=6))
+        order = await pb.submit(Order(id=new_order_id(), ts=utcnow() - timedelta(days=5), symbol="USO", side="buy",
+                                      qty=1000, account="donald"))
+        bars = [order.ts + timedelta(days=d) for d in (1, 2, 3)]
+        for ts, uso in zip(bars, (80.0, 70.0, 78.0)):                       # bought, low, recovered
+            await pb.mark("BNO", 30.0, ts=ts)
+            await pb.mark("USO", uso, ts=ts)
+        rows = await db.equity_curve(account="donald", replay_id="rp-dd")
+        assert [r["equity"] for r in rows] == [99_990.0, 89_990.0, 97_990.0]    # one row a bar, at that bar's close
+        assert await max_drawdown_for(db, "donald", "rp-dd") == 0.1
+        await db.close()
+    asyncio.run(go())
+
+
 def test_paper_books_are_partitioned_by_replay(tmp_path, monkeypatch):
     """Finding 3: a replay opens a fresh $100k book per account, kept apart from the practice books; the practice
     books come back untouched when the replay ends; a second replay starts fresh again; both survive a restart."""
