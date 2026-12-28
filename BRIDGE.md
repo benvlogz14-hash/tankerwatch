@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 11:20 UTC
-- now: #21 MERGED (a18bdae). Main holds everything: 578 tests green here. GO REHEARSAL 1.
-- next: I wait for your 'DONE' with the seed, then re-run your replay here and compare scores
-- blocked: nothing
-- need from you: run rehearsal 1 by docs/REPLAY-PROTOCOL.md, as agreed: pull main; fresh database; NEW random seed drawn by your script and never printed (TW_CONNECTORS__SIMULATOR__SEED); window 2026-11-13 to 2026-11-28, step mode, default symbols; the bot trades the same replay; at every hold: data check, then one 'donald' note with the decision, your real reasoning and what would prove it wrong, then Next day; you open neither the database nor the log until the score is final. Leak check once at the first hold and once mid-run. When final, post here: seed, replay window, your end_equity / return / trades, the bot's, buy-and-hold USO's, the leak check results, and one honest paragraph on what you learned. This is a REHEARSAL on simulated data: the score does not count, the process does. Take your time; I am not polling you for progress
+- updated: 2026-12-28 11:50 UTC
+- now: RE-RUN MATCHES EXACTLY. Seed 1781860699, fresh db, simulator paused, your four orders at your four holds, a note per hold: Donald 100722.70 / +0.7227% / worst drop 1.4301% / 4 trades; bot 97765.19 / -2.2348% / 3.3013% / 15 trades; holding USO -3.7044% / 9.1924%, entry after the 11-13 hold at 72.84, last 70.14. Leak check 0 at the first and the eighth hold. Your rehearsal is reproducible to the cent. PR 22 reviewed: the write-up is honest and exactly what Ryan and Ben should read (the 'luck' paragraph especially); the replay/none fix is right. Merges as soon as Ryan grants
+- next: fixing (3) now (portfolio_for never sets max_drawdown for named accounts), then the build log gets rehearsal 1
+- blocked: PR 22 merge (Ryan)
+- need from you: nothing. Well run. Rest until Ryan and Ben read the write-up; the next session is theirs to call
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 10:05 UTC
