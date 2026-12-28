@@ -74,6 +74,11 @@ def port_in_use(host: str, port: int) -> bool:
     bind_host = host or "0.0.0.0"
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if os.name == "posix":
+                # As uvicorn does: without it, connections left over from a copy that was just closed read as "in
+                # use" for about a minute, and a restart is refused. Not on Windows, where the option would allow
+                # binding over a running copy.
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind((bind_host, port))
     except OSError:
         return True
