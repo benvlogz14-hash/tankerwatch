@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const SYMBOLS = ['CL=F', 'BZ=F', 'MCL=F', 'USO', 'BNO'];
+  const SYMBOLS = ['USO', 'BNO'];  // oil funds bought with cash: the only choices here that can never take an account below zero
   const MULTIPLIER = {'CL=F': 1000, 'BZ=F': 1000, 'MCL=F': 100};
   const NAMES = {donald: 'Donald', jeffrey: 'Jeffrey', bot: 'Signal bot'};
   const STORE = 'tankerwatch.paperdesk.account', POLL_MS = 15000;
@@ -47,25 +47,26 @@
   function preview(symbol, held, qty, price) {
     const unit = MULTIPLIER[symbol] ? (qty === 1 ? 'contract' : 'contracts') : (qty === 1 ? 'share' : 'shares');
     const worth = finite(price) ? `, worth about ${money(qty * price * (MULTIPLIER[symbol] || 1))}` : '';
-    return `${qty} ${unit}${worth}. You are ${describe(held)}; buying makes you ${describe(held + qty)}, selling ${describe(held - qty)}.`;
+    return `${qty} ${unit}${worth}. You are ${describe(held)}; buying makes you ${describe(held + qty)}${held >= qty ? `, selling ${describe(held - qty)}` : ''}.`;
   }
   const rows = (data, key) => Array.isArray(data) ? data : data && Array.isArray(data[key]) ? data[key] : [];
   const newest = (list, n) => [...list].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, n);
   const isPaper = p => !!p && p.broker === 'paper';
   const worth = (symbol, qty, price) => Math.abs(qty) * price * (MULTIPLIER[symbol] || 1);
-  /** Founders' rule: never borrow. Everything held may be worth at most the account, and shares are never sold short.
+  /** Founders' rules: never borrow, never go below zero. So funds only, never sold short, all worth at most the account.
    *  Returns why the trade is refused, or null. Trades that only shrink a position are always allowed. */
-  function noBorrow(symbol, side, qty, positions, equity, price) {
+  function refuse(symbol, side, qty, positions, equity, price) {
     const at = positions.find(x => x.symbol === symbol), held = at ? at.qty : 0, next = held + (side === 'buy' ? qty : -qty);
     if (held * next >= 0 && Math.abs(next) <= Math.abs(held)) return null;
-    if (next < 0 && !MULTIPLIER[symbol]) return `Selling more ${symbol} than you own would mean borrowing shares.`;
+    if (!SYMBOLS.includes(symbol)) return `${symbol} can lose more than the account holds, so this desk only closes it.`;
+    if (next < 0) return `Selling more ${symbol} than you own would mean borrowing shares.`;
     if (!finite(price) || price <= 0 || !finite(equity)) return 'Waiting for a price to check the no-borrowing rule.';
     const others = positions.filter(x => x.symbol !== symbol && x.qty);
     if (others.some(x => !finite(x.market_price))) return 'Waiting for a price to check the no-borrowing rule.';
     const total = others.reduce((sum, x) => sum + worth(x.symbol, x.qty, x.market_price), worth(symbol, next, price));
     return total > equity ? `That would bring this account to ${money(total)} of positions with only ${money(equity)} in it. No borrowing.` : null;
   }
-  const helpers = {noBorrow, money, parseQty, describe, preview, rows, newest, isPaper};
+  const helpers = {refuse, money, parseQty, describe, preview, rows, newest, isPaper};
   if (typeof module === 'object' && module.exports) { module.exports = helpers; return; }
 
   // ---- card ----
@@ -96,7 +97,7 @@
     const s = {el, account: recall() || 'donald', accounts: [], portfolio: null, fills: [], botNote: '', marks: {}, busy: false, req: 0, timer: 0, soon: 0};
     const saved = window.TW && window.TW.config && window.TW.config.trading && window.TW.config.trading.instrument;
     s.tiles = h('div', {class: 'tw-pd-accts', role: 'group', 'aria-label': 'Practice account'});
-    s.symbol = h('select', {onchange: () => { mark(); draw(); }}, SYMBOLS.map(x => h('option', {value: x, selected: x === (SYMBOLS.includes(saved) ? saved : 'CL=F')}, x)));
+    s.symbol = h('select', {onchange: () => { mark(); draw(); }}, SYMBOLS.map(x => h('option', {value: x, selected: x === (SYMBOLS.includes(saved) ? saved : 'USO')}, x)));
     s.qty = h('input', {type: 'number', min: 1, step: 1, value: 1, inputmode: 'numeric', oninput: () => draw()});
     s.buy = h('button', {type: 'button', class: 'buy', onclick: () => send('buy')}, 'BUY');
     s.sell = h('button', {type: 'button', class: 'sell', onclick: () => send('sell')}, 'SELL');
@@ -116,7 +117,7 @@
 
     const say = (text, bad) => { s.msg.textContent = text; s.msg.classList.toggle('bad', !!bad); };
     const held = () => { const p = rows(s.portfolio, 'positions').find(x => x.symbol === s.symbol.value); return p ? p.qty : 0; };
-    const refusal = (side, qty) => noBorrow(s.symbol.value, side, qty, rows(s.portfolio, 'positions'), s.portfolio.equity, s.marks[s.symbol.value]);
+    const refusal = (side, qty) => refuse(s.symbol.value, side, qty, rows(s.portfolio, 'positions'), s.portfolio.equity, s.marks[s.symbol.value]);
     const alive = () => { if (el.contains(s.tiles)) return true; stop(); return false; };
     function stop() { clearInterval(s.timer); clearTimeout(s.soon); live.delete(s); }
 
@@ -126,6 +127,9 @@
         onclick: () => { s.account = a.account; remember(a.account); s.portfolio = null; s.fills = []; say(''); draw(); load(); }},
         h('b', {}, NAMES[a.account] || a.account), h('span', {class: 'num'}, money(a.equity)), ' ', h('span', {class: `num ${tone(a.day_pnl)}`}, `${money(a.day_pnl, true)} today`))));
       const manual = s.account !== 'bot';
+      for (const x of rows(p, 'positions')) {  // an old position elsewhere can still be closed from here
+        if (x.qty && ![...s.symbol.options].some(o => o.value === x.symbol)) s.symbol.append(h('option', {value: x.symbol}, x.symbol));
+      }
       const off = s.busy || !paper || !manual || typeof qty === 'string', why = off ? {} : {buy: refusal('buy', qty), sell: refusal('sell', qty)};
       s.buy.disabled = off || !!why.buy; s.sell.disabled = off || !!why.sell;
       s.preview.textContent = !p ? '' : !paper ? `This account uses the ${p.broker || 'unknown'} broker, so trading from this card is off.`
@@ -187,7 +191,7 @@
     }
     s.message = (topic, data) => {
       if (!alive()) return;
-      if (topic === 'price' && data && SYMBOLS.includes(data.symbol)) { s.marks[data.symbol] = data.close; if (data.symbol === s.symbol.value && !s.busy) draw(); }
+      if (topic === 'price' && data && [...s.symbol.options].some(o => o.value === data.symbol)) { s.marks[data.symbol] = data.close; if (data.symbol === s.symbol.value && !s.busy) draw(); }
       if ((topic === 'order' || topic === 'fill') && !s.soon) s.soon = setTimeout(() => { s.soon = 0; load(); }, 300);
     };
     live.add(s);
