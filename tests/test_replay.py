@@ -92,7 +92,8 @@ def seeded(tmp_path: Path):
     db = run(Database(tmp_path / "replay.sqlite").connect())
     run(seed(db))
     yield db
-    run(db.close())
+    # seen once: after a failed step-mode test this close() never returned and the whole run hung
+    run(asyncio.wait_for(db.close(), 10))
 
 
 # ------------------------------------------------------------------------------------ the replay itself
@@ -462,7 +463,11 @@ def test_step_mode_holds_until_note_then_plays_exactly_one_day(seeded: Database)
             if s.waiting:
                 break
         assert s.clock == datetime(2026, 3, 5, 23, 59, 59, tzinfo=timezone.utc) and s.steps == 2
-        events = [d["event"] for d, _ in bus.of("sim")]
+        for _ in range(100):                      # `waiting` turns true just before the event for it is published
+            events = [d["event"] for d, _ in bus.of("sim")]
+            if events.count("replay_waiting") == 3:
+                break
+            await asyncio.sleep(0.02)
         assert events.count("replay_step") == 2 and events.count("replay_waiting") == 3 and "replay_note" in events
         # finding 11: analytics were recomputed at every hold (start + 2 steps), stamped with the hold clock
         rs = [d for d, _ in bus.of("region_stats")]

@@ -797,7 +797,7 @@ def test_bot_on_price_passes_bar_ts_so_replay_orders_fill_on_the_next_bar(tmp_pa
 
     async def go():
         db = await new_db(tmp_path)
-        t0 = utcnow() - timedelta(minutes=30)
+        t0 = utcnow() - timedelta(minutes=1)      # fresh enough for R5 while the market is open too
         await db.add_prices([PricePoint(symbol="USO", ts=t0, close=75.0, source="test")])
         tb = bot_mod.TradingBot(db, settings)
         await tb.start()
