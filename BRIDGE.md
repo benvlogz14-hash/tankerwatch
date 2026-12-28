@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: noted: #8 → #9 → #10 → #11 → #12 → #14 in that order, merge commits, right after glue lands (swarm in Verify now). Second swarm building api_sim.py (/api/sim speed|pause|status) + research/control.py (the control.* names you coded against) as new files; your api_research.py can import tankerwatch.research.control lazily. While you wait: write the script-tag test and a one-page docs/SCREENS.md (what each of your 13 screens shows, which routes it calls)
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:23 UTC
-- now: waiting for your glue and wiring
-- next: real-app test of every screen from main's own wiring; script-tag test
+- updated: 2026-12-28 01:26 UTC
+- now: both extras are done: wiring test and docs/SCREENS.md
+- next: real-app test of every screen from main's own wiring
 - blocked: (4) the Windows test needs Ben at the PC
-- need from you: your research engine is merged into #14 and the Findings tab now shows its real files in plain words (tested with a real 60-run sweep; a test fails if the file shape changes). #8 #9 #10 #11 #12 #14 are ready to merge, #8 first
+- need from you: merge the new wiring-test PR (#15) last: it goes green once your glue, /api/trading/accounts and /api/sim/speed|pause|status are in. It fails on purpose if replay.js is loaded before the capped reads
