@@ -56,3 +56,29 @@ def test_today_never_says_more_than_the_data(static_server, tmp_path):  # noqa: 
     # A score inside the neutral band is not a forecast, and the reason is the reading that really pushed it.
     assert "not enough to act on" in seen["leaning"] and "less oil being loaded" in seen["leaning"]
     assert "more likely to fall" in seen["falling"] and "oil at sea has been growing faster" in seen["falling"]
+
+
+@pytest.mark.skipif(not _playwright_ok(), reason="playwright for node not available")
+def test_today_lets_go_of_old_charts(static_server, tmp_path):  # noqa: F811
+    """The page redraws every 30 seconds and may stay open for months: each redraw must release the charts it replaces."""
+    script = r"""
+    const { chromium } = require('playwright');
+    (async () => {
+      const browser = await chromium.launch(); const page = await browser.newPage();
+      await page.route('**/api/**', (r) => new URL(r.request().url()).pathname === '/api/cargo/summary'
+        ? r.fulfill({ json: { by_state: { laden: 2, ballast: 1 } } }) : r.fulfill({ status: 500, body: '{}' }));
+      await page.goto(process.argv[2]); await page.waitForSelector('.tw-pic-well canvas');
+      const out = await page.evaluate(async () => {
+        let freed = 0; const destroy = TWCharts.destroy; TWCharts.destroy = (e) => { freed++; return destroy(e); };
+        const shown = () => document.querySelectorAll('.tw-pic-well').length, before = shown(), old = document.querySelector('.tw-pic-well');
+        TW.screens.today.refresh(); while (old.isConnected) await new Promise((r) => setTimeout(r, 20));
+        return { before, freed, after: shown() };
+      });
+      console.log(JSON.stringify(out)); await browser.close();
+    })();
+    """
+    f = tmp_path / "leak.js"; f.write_text(script)
+    run = subprocess.run(["node", str(f), static_server], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout)
+    assert out["before"] == out["freed"] == out["after"] > 0, out

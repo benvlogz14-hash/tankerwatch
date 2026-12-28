@@ -160,7 +160,7 @@
       fact('Full ships are moving at', f.avg_laden_speed_kn != null ? fmt.fixed(f.avg_laden_speed_kn, 1) + ' knots' : '—', 'about ' + (f.avg_laden_speed_kn ? Math.round(f.avg_laden_speed_kn * 1.15) : '?') + ' mph; a full tanker that slows right down is usually parking or waiting'),
       fact('Busiest area', f.busiest_region || '—', 'where the most oil is on the water right now'),
       top.length ? P('Most oil at sea by area: ' + top.map((r) => `${r.region} (${bbl(r.laden_bbl)} barrels on ${fmt.int(r.laden_vessels)} full ships)`).join(', ') + '.') : null,
-      picture('Full ships in red, empty in teal, part full in amber: the same colours as the map. Longer bar = more ships.', (w) => CH.bars(w, [
+      !d.cargo ? null : picture('Full ships in red, empty in teal, part full in amber: the same colours as the map. Longer bar = more ships.', (w) => CH.bars(w, [
         { label: 'Full (laden)', value: Number(by.laden) || 0, color: COLORS.laden }, { label: 'Empty (ballast)', value: Number(by.ballast) || 0, color: COLORS.ballast },
         { label: 'Part full', value: Number(by.partial) || 0, color: COLORS.partial }, { label: 'Not sure', value: Number(by.unknown) || 0, color: COLORS.unknown }].filter((x) => x.value > 0 || x.label === 'Full (laden)' || x.label === 'Empty (ballast)')), 'short'),
       fact('How sure we are', c.avg_confidence != null ? Math.round(c.avg_confidence * 100) + '%' : '—', 'we guess each ship\'s load from how deep it sits in the water and how fast it goes; this is the average confidence of those guesses'),
@@ -175,8 +175,8 @@
       fact('Parked full ships', bbl(f.floating_storage_bbl) + ' barrels', chg(f.floating_storage_change_24h) + 'Called "floating storage": full tankers sitting still, usually waiting for a better price.'),
       fact('Going onto ships', f.loadings_bbl_per_day != null ? bbl(f.loadings_bbl_per_day) + ' barrels a day' : '—', 'being loaded at export ports. More loading means more supply is on its way.'),
       fact('Coming off ships', f.discharges_bbl_per_day != null ? bbl(f.discharges_bbl_per_day) + ' barrels a day' : '—', 'being unloaded where oil is used. More unloading means buyers are hungry.'),
-      oil.length > 4 ? picture('Oil on the water, last 60 days, in millions of barrels. Line going up = more oil at sea = more supply coming.', (w) => CH.line(w, [{ name: 'Oil on the water (M bbl)', points: oil, color: COLORS.navy }], { yLabel: 'M bbl' })) : null,
-      parked.length > 4 ? picture('Oil on parked ships, last 60 days, in millions of barrels. A rising line means sellers are waiting.', (w) => CH.line(w, [{ name: 'Parked ships (M bbl)', points: parked, color: COLORS.ballast }], { yLabel: 'M bbl' }), 'short') : null,
+      oil.length > 4 ? picture(`Oil on the water, last ${oil.length} days with data, in millions of barrels. Line going up = more oil at sea = more supply coming.`, (w) => CH.line(w, [{ name: 'Oil on the water (M bbl)', points: oil, color: COLORS.navy }], { yLabel: 'M bbl' })) : null,
+      parked.length > 4 ? picture(`Oil on parked ships, last ${parked.length} days with data, in millions of barrels. A rising line usually means sellers are waiting.`, (w) => CH.line(w, [{ name: 'Parked ships (M bbl)', points: parked, color: COLORS.ballast }], { yLabel: 'M bbl' }), 'short') : null,
       fact('Net', f.net_flow_bbl_per_day != null ? (f.net_flow_bbl_per_day >= 0 ? 'more oil going on than coming off' : 'more oil coming off than going on') : '—', f.net_flow_bbl_per_day != null ? `by ${bbl(Math.abs(f.net_flow_bbl_per_day))} barrels a day` : ''),
       why('when more oil is being loaded than unloaded, supply is building and prices tend to fall later. The other way round, prices tend to rise.'));
   }
@@ -187,17 +187,17 @@
       const push = con === null || Math.abs(con) < 0.02 ? 'barely moves the score' : `pushes the score ${con > 0 ? 'up' : 'down'} by ${Math.abs(con).toFixed(2)}`;
       return el('div', { class: 'tw-tp-fact' }, el('b', {}, w[0]), el('span', { class: 'v' }, zWords(z)), el('span', { class: 'm' }, `${w[1]}. Right now it ${push}. Rule of thumb: ${w[2]}.`)); });
     const lean = sig.direction === 'short' ? 'bearish: prices more likely to fall' : sig.direction === 'long' ? 'bullish: prices more likely to rise' : 'neutral: not clear enough to act on';
-    const hist = daySeries(d.days, 'signal'); const strength = n2(sig.strength);
-    const gv = v === null ? 0 : (sig.direction === 'short' ? -1 : sig.direction === 'long' ? 1 : 0) * (strength !== null ? Math.max(0.05, Math.min(1, strength)) : Math.min(1, Math.abs(v) / 2));
+    const hist = daySeries(d.days, 'signal'); const top = Math.ceil(Math.max(1, ...hist.map((q) => Math.abs(q[1]))));
+    const gv = v === null ? 0 : Math.max(-1, Math.min(1, v));
     const barItems = Object.keys(COMPONENT_WORDS).filter((k) => comps[k] && n2(comps[k].contribution) !== null).map((k) => ({ label: COMPONENT_WORDS[k][0], value: Number(Number(comps[k].contribution).toFixed(2)), color: Number(comps[k].contribution) >= 0 ? COLORS.green : COLORS.red }));
     return panel('What the ships say (the signal)', 'signals', 'Signals',
-      picture('The needle. Lit to the left = prices more likely to fall (SHORT). Lit to the right = more likely to rise (LONG). Nothing lit = no clear view.', (w) => CH.gauge(w, gv, v === null ? 'no signal' : 'score ' + fmt.signed(v, 2)), 'short'),
+      picture('The needle. Past -0.25 on the left = prices more likely to fall (SHORT). Past +0.25 on the right = more likely to rise (LONG). In between = no clear view.', (w) => CH.gauge(w, gv, v === null ? 'no signal' : 'score'), 'short'),
       P(`The signal is one number from about -2 to +2. Below -0.25 it says prices are more likely to fall, above +0.25 more likely to rise, and in between it has no clear view. Right now it is `, el('b', {}, v === null ? '—' : fmt.signed(v, 2)), `, which is ${lean}.`),
       sig.explanation ? P(el('i', {}, String(sig.explanation))) : null,
       P('It is built from six measurements. Each one is compared with its own last 60 days, so "normal" means normal for that measurement:'),
       barItems.length ? picture('What pushed the score where. Green bars push it up (prices more likely to rise), red bars push it down. Longer = pushed harder.', (w) => CH.bars(w, barItems)) : null,
       ...rows,
-      hist.length > 4 ? picture('The signal over the last 60 days. Above the middle = bullish, below = bearish. The bot buys when it is clearly above, sells back to cash when it is not.', (w) => CH.line(w, [{ name: 'Signal', points: hist, color: COLORS.navy }, { name: 'Zero', points: [[hist[0][0], 0], [hist[hist.length - 1][0], 0]], color: COLORS.grey }], { yLabel: 'score', yMin: -1, yMax: 1 })) : null,
+      hist.length > 4 ? picture(`The signal over the last ${hist.length} days with data. Above the green line it says prices are more likely to rise, below the red line more likely to fall, and in between it has no clear view.`, (w) => CH.line(w, [{ name: 'Signal', points: hist, color: COLORS.navy }, { name: 'Rise', points: [[hist[0][0], 0.25], [hist[hist.length - 1][0], 0.25]], color: COLORS.green }, { name: 'Fall', points: [[hist[0][0], -0.25], [hist[hist.length - 1][0], -0.25]], color: COLORS.red }], { yLabel: 'score', yMin: -top, yMax: top })) : null,
       why('this decides which way the bot trades. If the signal is wrong, the bot is wrong. News never touches it, by rule.'));
   }
   function pricesPanel(d) {
@@ -286,6 +286,7 @@
     frag.append(el('h3', { class: 'tw-today-h' }, 'The words'));
     frag.append(el('div', { class: 'tw-tp' }, el('div', { class: 'tw-tp-body' }, ...WORDS.map(([w, m]) => fact(w, '', m)))));
     frag.append(el('p', { class: 'tw-today-foot' }, `This page only reads. It cannot place, suggest or change a trade. Updated ${when(new Date().toISOString())}; it refreshes itself every 30 seconds.`));
+    if (CH) body.querySelectorAll('.tw-pic-well').forEach((w) => CH.destroy(w));   // or every refresh would keep the old charts in memory
     body.innerHTML = ''; body.append(frag);
     drawPending();
   }
