@@ -41,10 +41,15 @@ Deliberately **not capped**:
 
 - `vessels` statics (`get_vessel`, `list_vessels`): reference data with no history to hide. During a replay the
   statics carry a recent `updated_at`; capping them would blank every vessel's dimensions and class, which the
-  cargo physics and the briefing need to interpret the replayed positions.
-- the trading ledger (`orders`, `fills`, `equity_curve`): the paper broker rebuilds every account's book from
-  *all* stored fills at connect; hiding "future" fills would corrupt cash and positions. Replay scoring filters
-  by `replay_id`, not by time.
+  cargo physics and the briefing need to interpret the replayed positions. The API hides what *is* voyage data,
+  though: while the app clock is behind real time `GET /api/vessels` and `/api/vessels/{mmsi}` answer `destination`
+  and `eta` as `null` and `updated_at` no later than the clock (`api.py::_blind_statics`).
+- the trading ledger (`orders`, `fills`): the paper broker rebuilds every account's book from *all* stored fills
+  at connect; hiding "future" fills would corrupt cash and positions. Replay scoring filters by `replay_id`, not by
+  time. **Display reads are capped anyway:** `GET /api/trading/orders` and `/fills` pass `upto=read_cap()` to
+  `db.orders` / `db.fills` while the app clock is behind real time (a replay), and `db.equity_curve()` (the Paper
+  Desk's curve, nothing else reads it) is always `ts <= read_cap()`; the broker's rebuild and `equity_between`
+  (scoring) never use those paths.
 - `price_span()` (MIN/MAX timestamps, no values) and `price_bars_between(..., uncapped=True)`, which exist for
   the replay driver only: it must pre-load the bars it is about to play. Nothing else may use them.
 - `kv`.
@@ -193,3 +198,71 @@ publishes nothing, and `kv sim:clock` keeps the simulator's own time, so a repla
 Everything a trader sees during a replay is `read_cap()`-filtered, prices are re-published only as the clock
 passes them, and `realnow_capped()` exists for the news reader. What the code cannot enforce: a replay Donald
 trades must use dates **after** his model's training cutoff, or the score means little.
+
+## Leak check (docs/REPLAY-PROTOCOL.md, "Before the start", step 3)
+
+> With the clock set to the start, Jeffrey confirms that prices, charts, ships, signals, news, the briefing and
+> Findings hold nothing later than the clock. One leak means no session.
+
+`tankerwatch/leakcheck.py` does that confirmation mechanically. `run(db, clock)` probes the database **through the
+same code paths the screens use** (never raw SQL alone) and reports every timestamp a read handed back that is later
+than the replay clock:
+
+| check | what is read |
+|---|---|
+| `ships.latest_positions`, `ships.track`, `ships.cargo` | `db.latest_positions`, `db.track` for a few MMSIs (`newest=True`), `db.latest_cargo` |
+| `ships.statics` *(info)* | `db.list_vessels`: reference data, deliberately uncapped (see "The read cap"); reported, never a leak |
+| `markets.latest_price`, `markets.daily_closes` | `db.latest_price` / `db.daily_closes` for USO, BNO, CL=F, BZ=F |
+| `markets.screen.quotes`, `markets.screen.price_range`, `markets.screen.daily_closes` | the Markets screen's own reads in `analytics/markets.py` (watchlist, the 1w and 3m charts incl. signal bands, the sparkline closes) |
+| `signals.latest`, `signals.region_stats` | `db.signals`, `db.region_stats` |
+| `signals.compare_days` | the Compare screen: `analytics.compare.list_days` plus `load_metrics` over the last 60 days; an hourly bucket that *starts* after the clock is a leak |
+| `news.recent` | `ingest.news.recent(db, 48)`; the detail also says when stories from the 48 h *before* the clock are missing |
+| `briefing` | `analytics.briefing.build(db, "USO")` and, behind it, every `_Reader` source's own `ts` (`positions`, `cargo`, `regions`, `aircraft`, `weather`, the three prices, `signal`, `eia`, `news` + headlines) |
+| `research.summary` *(info)*, `research.runs` | `research.knowledge.summary` / `recent_runs` (the Findings tab). A run's `ts`/`generated_at` is when the engine ran, not market data: informational. A run whose **`window.end` is later than the clock** is a leak (its metrics are a backtest over prices the trader has not seen) |
+| `aircraft.latest`, `aircraft.count_history` | `db.list_aircraft`, `db.aircraft_count_history` |
+| `http.*` (only with `app_client=`) | `GET /api/signals`, `/api/aircraft`, `/api/news`, `/api/markets/*`, `/api/compare/days`, `/api/briefing`, `/api/research/runs`: every timestamp-shaped value in the JSON |
+| `cap.<table>` | raw-SQL cross-check: rows with `ts > clock` in `positions`, `cargo`, `prices`, `signals`, `region_stats`, `news`, `aircraft` that the capped reads hid, reported as `hidden_by_cap` (not a leak; proof the cap is doing work) |
+| `clock.in_force` | only when the process clock is **not** within a minute of the requested clock: then every read is capped somewhere else and the report cannot describe the replay, so this counts as a leak |
+
+Report: `{clock, clock_in_force, in_force, ok, leaks, errors, checked_at_real, checks: [{name, kind: read|info|cap,
+status: ok|leak|error|info, ok, newest_ts, count_after_clock, detail, after_clock?, hidden_by_cap?}]}`. A check
+leaks when any returned row/timestamp is later than the clock (while the clock is in force, later than
+`max(clock, read_cap())`, so a free-running replay that moved on during the check is not a false positive). A probe
+that raises is an `error` and also makes `ok` false: an unverifiable check is not a pass. `ok` is true only with no
+leaks and no errors.
+
+- **API:** `GET /api/sim/replay/{id}/leakcheck` runs the check at the session's clock (`run(db, session.clock,
+  symbols=session.symbols)`) and returns the report plus `replay_id` and `replay_status`; 404 with detail
+  `"no replay with id <id>"` for an unknown id. Use it on a **running** replay (step mode, while `waiting`): on a
+  finished session the process clock is elsewhere and the report says so with `clock.in_force`.
+- **CLI:** `python -m tankerwatch.leakcheck --at 2026-11-28` (or `python -m tankerwatch.replay_cli leakcheck --at ...`)
+  sets the clock offset to the start of that UTC day (an ISO datetime works too), opens the configured data mode's
+  database **read-only** (`ReadOnlyDatabase`: SQLite URI `mode=ro`, no schema script, no migration; `--db PATH`,
+  `--mode live`, `--data-dir` to point elsewhere), prints one line per check (`--json` for the whole report), restores
+  the clock and exits **1 on leaks or errors**, 0 when clean, 2 on a bad date or a missing file.
+- Tests: `tests/test_leakcheck.py` seeds rows before and after a clock in every table, expects every capped read
+  clean and `hidden_by_cap > 0` per table, bypasses `Database.latest_price` and expects that one check to leak,
+  checks the research `window.end` rule, the clock-not-in-force case, the CLI (exit code, untouched file, restored
+  clock) and the route on a running step-mode replay in a `TestClient`.
+
+What the check found on this branch, all fixed in the same change set:
+
+- the Compare screen (`analytics/compare.py`) built its day spans to **midnight after the clock's day** (`_since()` /
+  `_only()` with `ts < end`) in raw SQL over `region_stats`, `signals` and the `aircount:` kv rows, so on the clock's
+  own day the hourly buckets after the clock were drawn. Every span end is now clamped by `_cap_end()` to one
+  microsecond past `read_cap()`, and `markets.latest_signal_name()` carries `ts <= read_cap()`
+  (`tests/test_compare.py::test_replay_clock_hides_the_rest_of_the_day`);
+- `analytics/markets.py` admitted bars up to `utcnow() + 5 min` (feed slack): `_upto()` is exactly the clock while
+  the app clock is behind real time (`tests/test_markets.py::test_replay_clock_has_no_five_minute_grace`). The
+  briefing's `FUTURE_SLACK` is removed during a replay by `_Reader.cap`;
+- found by curling every screen route during a live step replay: `GET /api/vessels/{mmsi}` read the vessel's newest
+  position with raw, uncapped SQL (`position.ts` from the trader's future); `analytics/voyages.py::_rows` (the
+  Tracker's legs: `points[].t`, `legs[].departed/arrived`) had no upper bound; the vessel list's `eta`/`destination`
+  and `updated_at` were today's; `/api/trading/equity`, `/orders` and `/fills` showed ledger rows after the clock.
+  All four are capped now as described under "Deliberately not capped"
+  (`tests/test_api.py::test_replay_clock_caps_vessel_detail_legs_and_equity`).
+
+Still visible by design, none of it market data: `real_ts`, `scheduler.started_at` and the connectors'
+`last_message_at` in `/api/status` and `/api/connectors` (wall-clock housekeeping), `practice.started_at`, and the
+replay's own `end`, `started_real` and `history.latest` in `/api/sim/replay/status` (Jeffrey's chosen window and how
+far the stored history goes).

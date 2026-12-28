@@ -16,7 +16,7 @@ from typing import Any, Iterable, Optional
 from ..bus import bus
 from ..config import settings
 from ..db import Database, _dt, _iso
-from ..models import PricePoint, utcnow
+from ..models import PricePoint, clock_offset, read_cap, utcnow
 
 OIL = "CL=F"
 FUTURES = {"CL=F", "BZ=F"}
@@ -93,6 +93,13 @@ def set_watchlist(symbols: Iterable[Any]) -> list[str]:
 
 
 # ---- reading bars ----
+def _upto() -> datetime:
+    """Upper bound of every read: five minutes of feed slack, except while the app clock is behind real time (a
+    replay, docs/REPLAY.md): then exactly the clock, so no bar after the replay clock is ever shown."""
+    now = utcnow()
+    return now if clock_offset() < timedelta(0) else now + timedelta(minutes=5)
+
+
 def bar_seconds(source: str | None) -> int | None:
     """Bar size from the tag; 0 for a single tick, None when untagged."""
     m = _TAG_RE.search(source or "")
@@ -189,7 +196,7 @@ async def price_range(db: Database, symbol: str, range_: str) -> dict[str, Any]:
     mode = settings.data_mode
     now = utcnow()
     # One extra week covers a market that has been shut over a long weekend.
-    rows = _pick_sources(await _rows(db, symbol, now - window - timedelta(days=7), now + timedelta(minutes=5)), mode)
+    rows = _pick_sources(await _rows(db, symbol, now - window - timedelta(days=7), _upto()), mode)
     bars = build_bars(rows, seconds)
     if bars:
         cutoff = bars[-1]["t"] - window.total_seconds() * 1000
@@ -227,7 +234,8 @@ async def signal_bands(db: Database, start_ms: int, end_ms: int) -> list[dict[st
 
 
 async def latest_signal_name(db: Database) -> str | None:
-    cur = await db.conn.execute("SELECT name FROM signals ORDER BY ts DESC, id DESC LIMIT 1")
+    """Name of the newest signal as of the (replay) clock: a name, not a value, but capped like every other read."""
+    cur = await db.conn.execute("SELECT name FROM signals WHERE ts<=? ORDER BY ts DESC, id DESC LIMIT 1", (_iso(read_cap()),))
     r = await cur.fetchone()
     return r["name"] if r else None
 
@@ -238,7 +246,7 @@ async def daily_closes(db: Database, symbol: str, days: int) -> list[tuple[str, 
     cur = await db.conn.execute(
         """SELECT substr(ts,1,10) AS day, source, MAX(ts) AS ts, close, COUNT(*) AS n FROM prices
            WHERE symbol=? AND ts>=? AND ts<=? GROUP BY day, source ORDER BY day, MAX(ts)""",
-        (symbol, _iso(utcnow() - timedelta(days=days)), _iso(utcnow() + timedelta(minutes=5))))
+        (symbol, _iso(utcnow() - timedelta(days=days)), _iso(_upto())))
     rows = _pick_sources([dict(r) for r in await cur.fetchall()], settings.data_mode)
     by_day: dict[str, list[dict]] = {}
     for r in rows:
@@ -257,8 +265,7 @@ async def quotes(db: Database, symbols: list[str] | None = None) -> list[dict[st
     out = []
     for s in symbols or watchlist():
         closes = await daily_closes(db, s, 45)
-        cur = await db.conn.execute("SELECT MAX(ts) AS ts FROM prices WHERE symbol=? AND ts<=?",
-                                    (s, _iso(utcnow() + timedelta(minutes=5))))
+        cur = await db.conn.execute("SELECT MAX(ts) AS ts FROM prices WHERE symbol=? AND ts<=?", (s, _iso(_upto())))
         ts = (await cur.fetchone())["ts"]
         last = closes[-1][1] if closes else None
         prev = closes[-2][1] if len(closes) > 1 else None

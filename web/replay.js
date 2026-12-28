@@ -114,6 +114,20 @@
     s.busy = false;
     if (S === s) draw(s);
   }
+  /** docs/REPLAY-PROTOCOL.md step 3: ask the app whether anything later than the replay clock is visible. Reads only. */
+  async function leakCheck() {
+    const s = S;
+    s.leak.disabled = true; s.leakOut.textContent = 'Checking every screen...';
+    try {
+      const r = await call(`${path(kept.id)}/leakcheck`);
+      if (S !== s) return;
+      if (r.missing) throw new Error('The leak check is not in this version of the app yet.');
+      const bad = (Array.isArray(r.checks) ? r.checks : []).filter(c => c.status === 'leak' || c.status === 'error').map(c => `${c.name} (${c.status})`);
+      s.leakOut.textContent = r.ok ? `Leak check at ${when(r.clock)}: nothing later than the clock.`
+        : `Leak check at ${when(r.clock)}: ${num(r.leaks) ?? '?'} leak(s), ${num(r.errors) ?? '?'} error(s): ${bad.join(', ')}. One leak means no session.`;
+    } catch (e) { if (S === s) s.leakOut.textContent = `The leak check did not run. ${e.message}`; }
+    if (S === s) s.leak.disabled = false;
+  }
   function mount(root) {
     unmount();
     if (!document.getElementById('tw-replay-css')) document.head.append(h('style', {id: 'tw-replay-css'}, CSS));
@@ -131,7 +145,8 @@
     s.noteSet = h('fieldset', {class: 'note', style: 'border:0;padding:0;margin:0;min-width:0'}, field('Decision', s.choice, 'choice'), field('Reason', s.reason, 'reason'), field('What would prove it wrong', s.wrong, 'wrong'),
       h('div', {class: 'bar'}, h('button', {type: 'button', onclick: saveNote}, 'Save note')));
     s.next = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/step`, {})}, 'Next day'); s.wait = h('span', {role: 'status'});
-    s.step = h('div', {class: 'box note', hidden: true}, h('h3', {}, "Today's decision"), s.noteSet, h('div', {class: 'bar'}, s.next, s.wait));
+    s.leak = h('button', {type: 'button', onclick: leakCheck}, 'Leak check'); s.leakOut = h('span', {role: 'status'});
+    s.step = h('div', {class: 'box note', hidden: true}, h('h3', {}, "Today's decision"), s.noteSet, h('div', {class: 'bar'}, s.next, s.wait), h('div', {class: 'bar'}, s.leak, s.leakOut));
     s.notes = h('ol', {tabindex: 0}); s.notesBox = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Decisions, as written at the time'), s.notes);
     s.body = h('tbody'); s.verdict = h('p', {style: 'margin-top:8px'});
     s.result = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Score of the last replay'), h('table', {}, h('thead', {}, h('tr', {}, ['Account', 'Return', 'Worst drop', 'Trades'].map(t => h('th', {scope: 'col'}, t)))), s.body), s.verdict);

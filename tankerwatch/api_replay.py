@@ -5,6 +5,7 @@
     POST /api/sim/replay/stop                             -> stop the running session
     GET  /api/sim/replay/{id}      POST /api/sim/replay/{id}/stop      GET /api/sim/replay/{id}/score
     POST /api/sim/replay/{id}/step (step mode: play one trading day)   POST /api/sim/replay/{id}/note {account, text}
+    GET  /api/sim/replay/{id}/leakcheck                  -> leak check at the session's clock (tankerwatch.leakcheck)
 """
 from __future__ import annotations
 
@@ -133,6 +134,23 @@ async def note(request: Request, replay_id: str, body: NoteBody) -> dict[str, An
         return await s.note(body.account, body.text)
     except replay.ReplayError as e:
         _raise(e)
+
+
+@router.get("/api/sim/replay/{replay_id}/leakcheck")
+async def leakcheck(request: Request, replay_id: str) -> dict[str, Any]:
+    """docs/REPLAY-PROTOCOL.md step 3: is anything later than this replay's clock visible anywhere in the app?
+
+    Probes every screen's reads at ``session.clock`` (``tankerwatch.leakcheck.run``) and returns the report
+    (``ok``, ``leaks``, ``checks``). 404 with ``"no replay with id <id>"`` for an unknown id. The replay must be
+    running for the report to describe it: on a finished session the process clock is elsewhere and the report
+    says so (``clock.in_force``).
+    """
+    s = await _session_or_404(request, replay_id)
+    from . import leakcheck as _leakcheck
+    report = await _leakcheck.run(await _db(request), s.clock, symbols=s.symbols)
+    report["replay_id"] = s.id
+    report["replay_status"] = s.status
+    return report
 
 
 __all__ = ["router", "ReplayBody"]

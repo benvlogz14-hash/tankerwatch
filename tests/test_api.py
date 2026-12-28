@@ -370,3 +370,53 @@ def test_optional_routers_are_included_lazily(monkeypatch):
     monkeypatch.setitem(sys.modules, "tankerwatch.api_voyages", None)
     app2 = api_mod.create_app()
     assert TestClient(app2).get("/api/voyages/ping").status_code == 404
+
+
+def test_replay_clock_caps_vessel_detail_legs_and_equity(client):
+    """Blind replay (docs/REPLAY.md): with the app clock behind real time nothing later than the clock is answered by
+    the Tracker's vessel detail, its voyage legs, the vessel list's voyage statics or the Paper Desk's equity curve."""
+    import tankerwatch.db as dbmod
+    from datetime import timedelta as _td
+    from tankerwatch.models import VesselStatic, set_clock_offset
+
+    now = utcnow().replace(microsecond=0)
+    clock = now - _td(days=10)
+    mmsi = 211000777
+
+    async def seed():
+        db = dbmod._db
+        await db.upsert_vessel(VesselStatic(mmsi=mmsi, name="BLIND TEST", length_m=330.0, destination="ROTTERDAM", eta="2099-01-01 00:00",
+                                            updated_at=now))
+        await db.add_positions([Position(mmsi=mmsi, ts=clock - _td(hours=h), lat=10.0, lon=50.0 + h * 0.1, sog_kn=12.0, source="simulator")
+                                for h in range(48, 0, -1)] +
+                               [Position(mmsi=mmsi, ts=clock + _td(hours=h), lat=12.0, lon=60.0 + h * 0.1, sog_kn=12.0, source="simulator")
+                                for h in range(1, 48)])
+        for d in range(-5, 6):
+            await db.add_equity(clock + _td(days=d), 100000.0 + d, 100000.0, account="bot")
+        from tankerwatch.models import Fill
+        for tag, when in (("past", clock - _td(days=1)), ("future", clock + _td(days=1))):
+            await db.upsert_order(Order(id=f"blind-{tag}", ts=when, symbol="USO", side="buy", qty=1, status="filled", account="bot"))
+            await db.add_fill(Fill(order_id=f"blind-{tag}", ts=when, symbol="USO", side="buy", qty=1, price=70.0, account="bot"))
+    client.portal.call(seed)
+    try:
+        set_clock_offset(clock - utcnow())
+        vessels = client.get("/api/vessels?max_age_hours=100").json()
+        me = [v for v in vessels if v["mmsi"] == mmsi]
+        assert len(me) == 1 and me[0]["ts"] <= clock.isoformat() and me[0]["eta"] is None and me[0]["destination"] is None
+        assert me[0]["length_m"] == 330.0                                   # dimensions stay: the cargo physics need them
+        one = client.get(f"/api/vessels/{mmsi}").json()
+        assert one["position"]["ts"][:19] == (clock - _td(hours=1)).isoformat()[:19]
+        assert one["static"]["eta"] is None and one["static"]["destination"] is None and one["static"]["updated_at"][:19] <= clock.isoformat()
+        legs = client.get(f"/api/vessels/{mmsi}/legs?hours=720").json()
+        assert legs["points"] and max(p["t"] for p in legs["points"]) <= clock.timestamp() * 1000
+        for leg in legs.get("legs") or []:
+            assert (leg.get("departed") or 0) <= clock.timestamp() * 1000 and (leg.get("arrived") or 0) <= clock.timestamp() * 1000
+        curve = client.get("/api/trading/equity?account=bot").json()
+        assert curve and all(r["ts"] <= clock.isoformat() for r in curve) and len(curve) == 6
+        assert [o["id"] for o in client.get("/api/trading/orders?account=bot").json() if o["id"].startswith("blind-")] == ["blind-past"]
+        assert [f["order_id"] for f in client.get("/api/trading/fills?account=bot").json() if f["order_id"].startswith("blind-")] == ["blind-past"]
+    finally:
+        set_clock_offset(None)
+    assert client.get(f"/api/vessels/{mmsi}").json()["static"]["eta"] == "2099-01-01 00:00"      # back on the wall clock
+    assert len(client.get("/api/trading/equity?account=bot").json()) >= 11
+    assert len([o for o in client.get("/api/trading/orders?account=bot").json() if o["id"].startswith("blind-")]) == 2

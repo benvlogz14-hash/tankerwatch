@@ -15,7 +15,8 @@ from tankerwatch import api_news
 from tankerwatch.config import settings
 from tankerwatch.db import Database
 from tankerwatch.ingest import news
-from tankerwatch.models import realnow
+from tankerwatch import replay
+from tankerwatch.models import clock_offset, realnow, set_clock_offset, utcnow
 
 NOW = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
 RSS = """<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>
@@ -95,6 +96,87 @@ def test_store_poll_and_route(tmp_path, monkeypatch):
             async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))) as c:
                 with pytest.raises(RuntimeError):
                     await news.NewsConnector().poll(c)
+        finally:
+            await db.close()
+    asyncio.run(go())
+
+
+def test_replay_hides_later_news(tmp_path, monkeypatch):
+    """With the clock set back 10 days, the route and recent() show only the story from 12 days ago, never the later ones."""
+    async def go():
+        db = await Database(tmp_path / "t.sqlite").connect()
+
+        async def fake_db():
+            return db
+        monkeypatch.setattr(api_news, "get_db", fake_db)
+        try:
+            rows = [story("https://e.com/12", "Oil tanker seized twelve days ago", 24 * 12), story("https://e.com/5", "OPEC cuts oil output five days ago", 24 * 5),
+                    story("https://e.com/0", "Brent crude rises today", 1)]
+            assert await news.store(db, rows) == 3
+            await db.set_kv("news:checked", news._stamp(realnow()))
+            before = await api_news.get_news(hours=24 * 14, topic=None, q="")
+            assert len(before["stories"]) == 3 and not before["stale"] and not before["replay"]
+            set_clock_offset(timedelta(days=-10))
+            try:
+                clock = utcnow()
+                out = await api_news.get_news(hours=24 * 3, topic=None, q="")
+                assert [s["title"] for s in out["stories"]] == ["Oil tanker seized twelve days ago"]
+                assert all(datetime.fromisoformat(s["ts"]) <= clock for s in out["stories"])
+                assert datetime.fromisoformat(out["checked"]) <= clock + timedelta(seconds=1) and not out["stale"]   # shown as of the replay clock
+                assert datetime.fromisoformat(out["clock"]) <= clock + timedelta(seconds=1)
+                assert len((await api_news.get_news(hours=24 * 30, topic=None, q=""))["stories"]) == 1  # the widest window: still nothing later
+                assert len(await news.recent(db, 24 * 365)) == 1 and await news.recent(db, 24) == []   # windows end at the replay clock
+            finally:
+                set_clock_offset(None)
+            assert len((await api_news.get_news(hours=24 * 14, topic=None, q=""))["stories"]) == 3    # the clock is back: all visible again
+        finally:
+            await db.close()
+    asyncio.run(go())
+    assert clock_offset() == timedelta(0)
+
+
+def test_connector_does_not_poll_during_replay(tmp_path, monkeypatch, caplog):
+    asked = []
+
+    def answer(req):
+        asked.append(req.url.host)
+        return httpx.Response(503)
+
+    async def go():
+        db = await Database(tmp_path / "t.sqlite").connect()
+
+        async def fake_db():
+            return db
+        monkeypatch.setattr(news, "get_db", fake_db)
+        try:
+            monkeypatch.setattr(replay, "current_id", lambda: "rp-test")
+            assert news.replay_active()
+            caplog.set_level("INFO", logger="tankerwatch.news")
+            async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+                conn = news.NewsConnector()
+                assert await conn.poll(c) == 0 and conn._held and "replay" in conn.status.detail
+            assert asked == [] and await db.get_kv("news:checked") is None and "replay active" in caplog.text
+            monkeypatch.setattr(replay, "current_id", lambda: None)
+            async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+                with pytest.raises(RuntimeError):      # back to normal: the sources are asked again (all fail in this test)
+                    await conn.poll(c)
+            assert asked and not conn._held
+        finally:
+            await db.close()
+    asyncio.run(go())
+
+
+def test_no_pruning_during_replay(tmp_path, monkeypatch):
+    async def go():
+        db = await Database(tmp_path / "t.sqlite").connect()
+        try:
+            monkeypatch.setattr(replay, "current_id", lambda: "rp-test")
+            assert await news.store(db, [story("https://e.com/old", "Oil in the old days", 24 * 40)]) == 1
+            assert await news.store(db, [story("https://e.com/new", "Oil today", 1)]) == 1
+            assert len(await news.recent(db, 24 * 365)) == 2                  # the 40-day-old row survived two stores
+            monkeypatch.setattr(replay, "current_id", lambda: None)
+            await news.store(db, [])
+            assert [r["title"] for r in await news.recent(db, 24 * 365)] == ["Oil today"]   # pruned once the replay is over
         finally:
             await db.close()
     asyncio.run(go())

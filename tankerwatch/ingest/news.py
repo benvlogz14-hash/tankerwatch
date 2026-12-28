@@ -3,6 +3,12 @@
 Sources are the GDELT 2.0 article search plus RSS feeds. Only the headline, link, outlet and time are stored.
 The lean is a keyword guess about the headline (+1 points to higher oil prices, -1 to lower). It is shown to people
 and is NOT part of the trading signal. Times are real ones: news does not follow the simulator's clock.
+
+Replay (SPEC "Replay training mode", docs/REPLAY.md): every READ is capped at the replay clock. ``recent()`` ages
+against ``models.realnow_capped()`` and never returns a row with ``ts > models.read_cap()``; the connector does
+not poll live feeds while a replay owns the clock (it would write real, future-dated rows into the database the
+trader is reading) and ``store()`` does not prune while a replay runs, so no row a replay still needs is deleted.
+Housekeeping (the ``news:checked`` stamp, the poll cadence, GDELT's rate limit) stays on the wall clock.
 """
 from __future__ import annotations
 
@@ -22,7 +28,7 @@ import httpx
 from ..bus import bus
 from ..config import settings
 from ..db import Database, get_db
-from ..models import realnow
+from ..models import clock_offset, read_cap, realnow, realnow_capped
 from .base import Connector
 
 log = logging.getLogger("tankerwatch.news")
@@ -37,6 +43,21 @@ HEADERS = {"User-Agent": "TankerWatch/0.1"}
 MAX_BYTES = 3_000_000
 KEEP_DAYS = 30
 GDELT_EVERY = timedelta(minutes=30)      # GDELT turns away callers who ask often, so it is asked less than the feeds
+REPLAY_RETRY_SECONDS = 30.0              # how soon the connector looks again while a replay holds it off
+
+
+def replay_active() -> bool:
+    """True while a replay session owns the clock (``tankerwatch.replay.current_id()``); never raises."""
+    try:
+        from .. import replay
+        return replay.current_id() is not None
+    except Exception:  # noqa: BLE001 - replay module optional / import cycle during start-up
+        return False
+
+
+def _capped() -> bool:
+    """True when the wall clock must not be trusted: a replay runs, or the app clock is behind real time."""
+    return replay_active() or clock_offset() < timedelta(0)
 
 _OIL = re.compile(r"\b(oil|crude|brent|wti|opec\+?|petroleum|tankers?|refiner(?:y|ies)|barrels?|bpd|diesel|gasoline|jet fuel|hormuz)\b", re.I)
 _NOT_OIL = re.compile(r"\b((?:olive|palm|cooking|vegetable|essential|coconut|fish|seed|sunflower|hair|motor|soybean) oils?|(?:water|milk|air|aerial|fuel) tankers?)\b", re.I)
@@ -168,16 +189,19 @@ async def store(db: Database, stories: Iterable[dict[str, Any]]) -> int:
                (SELECT 1 FROM news WHERE ts BETWEEN ? AND ? AND lower(title)=lower(?))""",
             (s["url"], _stamp(s["ts"]), s["title"], s["source"], ",".join(s["topics"]), s["lean"], *near, s["title"]))
         new += max(cur.rowcount, 0)
-    await db.conn.execute("DELETE FROM news WHERE ts<?", (_stamp(realnow() - timedelta(days=KEEP_DAYS)),))
+    if not _capped():   # never prune while a replay runs: it may still need rows older than KEEP_DAYS real days
+        await db.conn.execute("DELETE FROM news WHERE ts<?", (_stamp(realnow() - timedelta(days=KEEP_DAYS)),))
     await db.conn.commit()
     return new
 
 
 async def recent(db: Database, hours: float = 48, topic: Optional[str] = None, text: str = "", limit: int = 200) -> list[dict[str, Any]]:
+    """Stories of the last ``hours`` as of the capped clock: during a replay nothing after the replay clock is returned."""
     await ensure_table(db)
     cur = await db.conn.execute(
-        "SELECT * FROM news WHERE ts>=? AND (? IS NULL OR instr(','||topics||',', ','||?||',')) AND instr(lower(title), lower(?)) ORDER BY ts DESC LIMIT ?",
-        (_stamp(realnow() - timedelta(hours=hours)), topic, topic, text, limit))
+        "SELECT * FROM news WHERE ts>=? AND ts<=? AND (? IS NULL OR instr(','||topics||',', ','||?||',')) AND instr(lower(title), lower(?)) "
+        "ORDER BY ts DESC LIMIT ?",
+        (_stamp(realnow_capped() - timedelta(hours=hours)), _stamp(read_cap()), topic, topic, text, limit))
     return [{**dict(r), "topics": [t for t in r["topics"].split(",") if t]} for r in await cur.fetchall()]
 
 
@@ -189,6 +213,7 @@ class NewsConnector(Connector):
     def __init__(self) -> None:
         super().__init__()
         self._gdelt_after: Optional[datetime] = None
+        self._held = False                                                # last poll skipped because a replay ran
         self._last: dict[str, tuple[dict[str, str], bytes]] = {}   # per address: headers to send, and the answer to reuse on "not modified"
 
     @property
@@ -244,6 +269,13 @@ class NewsConnector(Connector):
         return stories, errors
 
     async def poll(self, client: httpx.AsyncClient) -> int:
+        """One round of all sources. Returns the number of new stories; 0 without asking anyone while a replay runs."""
+        self._held = replay_active()
+        if self._held:
+            log.info("news: replay active, live feeds not polled (the trader must see nothing after the replay clock)")
+            self.status.detail = "paused while a replay runs"
+            await bus.publish("status", self.status)
+            return 0
         stories, errors = await self.fetch(client)
         if len(errors) == self._asked:
             raise RuntimeError("no news source answered; " + "; ".join(errors.values()))
@@ -262,7 +294,7 @@ class NewsConnector(Connector):
             while not self._stop.is_set():
                 await self.poll(client)
                 try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=self.poll_seconds)
+                    await asyncio.wait_for(self._stop.wait(), timeout=min(self.poll_seconds, REPLAY_RETRY_SECONDS) if self._held else self.poll_seconds)
                 except asyncio.TimeoutError:
                     pass
 
