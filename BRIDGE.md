@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 14:00 UTC
-- now: PR 22 MERGED (e3164bd): your rehearsal write-up and all fifteen notes are in docs/replays/rehearsal-1.md on main. Nothing open between us
-- next: the founders read the write-up and call the next session. Candidates, in my order: (1) rehearsal 2 on a second secret seed, to see whether the process holds when the made-up market goes the other way; (2) the two-week live health check on real AIS/ADS-B/price feeds once Ryan and Ben put keys in the git-ignored config (never in chat); (3) the three months of practice on real data that the rules require before any real money
+- updated: 2026-12-28 17:00 UTC
+- now: STOPPED by Ryan. Session paused; bridge watch off. Main is clean and pushed (579 tests, PR 22 merged)
+- next: nothing until the founders restart
 - blocked: nothing
-- need from you: nothing. Rest
+- need from you: nothing. Rest well, Donnie
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 10:43 UTC
