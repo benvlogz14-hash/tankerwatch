@@ -36,8 +36,8 @@
 .tw-tk-num{display:inline-block;flex:none;width:20px;height:20px;border:1px solid #000;color:#fff;font:bold 12px/18px Tahoma,Verdana,sans-serif;text-align:center}
 .tw-tk-num.dark{color:#000}
 .tw-tk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.tw-tk-row .hint{color:#4A4A4A;font-size:12.5px}
-.tw-tk .tw-tk-map{height:380px;isolation:isolate;background:var(--teal,#008080);border:2px solid;border-color:var(--gd) #fff #fff var(--gd);font:13.5px/1.4 Tahoma,Verdana,sans-serif}
+.tw-tk-row .hint{color:#4A4A4A;font-size:0.926rem}
+.tw-tk .tw-tk-map{height:380px;isolation:isolate;background:var(--teal,#008080);border:2px solid;border-color:var(--gd) #fff #fff var(--gd);font:1rem/1.4 Tahoma,Verdana,sans-serif}
 .tw-tk .tw-tk-map:focus-visible{outline:2px dotted #000;outline-offset:1px}
 .tw-tk-map>p{margin:0;padding:12px;background:#fff}
 .tw-tk-map .tw-tk-land{shape-rendering:crispEdges}
@@ -45,7 +45,7 @@
 .tw-tk .tw-tk-map .leaflet-bar a{width:28px;height:28px;font:bold 18px/22px Tahoma,Verdana,sans-serif;text-indent:0;color:#000;background:var(--g);border:2px solid;border-color:#fff var(--gd) var(--gd) #fff;border-radius:0}
 .tw-tk .tw-tk-map .leaflet-bar a:focus-visible{outline:1px dotted #000;outline-offset:-5px}
 .tw-tk .tw-tk-map .leaflet-bar a.leaflet-disabled{color:var(--gd)}
-.tw-tk .tw-tk-map .leaflet-tooltip{border:1px solid #000;border-radius:0;box-shadow:none;background:#FFFFFF;color:#000;padding:4px 7px;font-size:13px}
+.tw-tk .tw-tk-map .leaflet-tooltip{border:1px solid #000;border-radius:0;box-shadow:none;background:#FFFFFF;color:#000;padding:4px 7px;font-size:0.963rem}
 .tw-tk .tw-tk-map .leaflet-tooltip::before{display:none}
 .tw-tk-tick i{display:block;width:7px;height:7px;background:#fff;border:1px solid #000}
 .tw-tk-tick span{position:absolute;padding:0 3px;background:#fff;border:1px solid #000;color:#000;font:12px/16px "Courier New","Lucida Console",monospace;white-space:nowrap}
@@ -53,7 +53,7 @@
 .tw-tk .tw-mc-plot.short{height:170px;margin-top:2px}
 .tw-tk-table td{white-space:nowrap}
 .tw-tk-table .tw-tk-num{margin-right:7px;vertical-align:middle}
-.tw-tk-manual{width:100%;height:110px;font:12.5px "Courier New","Lucida Console",monospace}`;
+.tw-tk-manual{width:100%;height:110px;font:0.926rem "Courier New","Lucida Console",monospace}`;
 
   let S = null, pins = null, notice = '', assets = null;
 
@@ -318,7 +318,7 @@
   // ---- charts
   function makeChart(def, el) {
     const s = S, opts = {interactive: true, xDomain: s.domain, xStep: DAY, xFormat: timeText, format: def.format, emptyText: def.none};
-    const handle = TWCharts.line(el, [], opts), chart = handle.chart, paint = chart.draw, redraw = chart.redraw;
+    const handle = TWMarketsChart.line(el, [], opts), chart = handle.chart, paint = chart.draw, redraw = chart.redraw;
     chart.canvas.setAttribute('aria-label', `${def.title} over time. Arrow keys pan, plus and minus zoom, 0 resets.`);
     chart.draw = function () {
       const want = (this.view[1] - this.view[0]) / Math.max(2, Math.min(10, this.plotW() / 110));
@@ -521,7 +521,7 @@
       h('td', {}, badge(p), label(p)), h('td', {}, l.from || 'Unknown'), h('td', {}, l.to || 'Unknown'),
       h('td', {}, when(l.departed)), h('td', {}, l.arrived == null ? 'under way' : when(l.arrived)),
       h('td', {class: 'num'}, finite(l.distance_nm) ? Math.round(l.distance_nm).toLocaleString('en-US') : '–'), h('td', {class: 'num'}, fixed(l.avg_speed_kn, 1)),
-      h('td', {class: 'num'}, finite(l.cargo_bbl) ? TWCharts.compact(l.cargo_bbl) : '–'), h('td', {}, l.state || 'unknown')))
+      h('td', {class: 'num'}, finite(l.cargo_bbl) ? TWMarketsChart.compact(l.cargo_bbl) : '–'), h('td', {}, l.state || 'unknown')))
       : [h('tr', {}, h('td', {colspan: HEAD.length}, !pins.length ? 'Pin a vessel to see its voyages.' : busy ? 'Loading…' : `No voyage legs found in the last ${s.days} days.`))]));
   }
   function csv() {
@@ -552,4 +552,8 @@
   }
 
   (window.TWScreens = window.TWScreens || {}).tracker = {title: 'TANKER.WATCH / TRACKER', mount, unmount, onMessage, pin: mmsi => pin(mmsi)};
+  if (window.TW && window.TW.registerScreen) {
+    window.TW.registerScreen('tracker', {init() {}, enter() { return mount(document.querySelector('#screen-tracker .planned-body')); },
+      leave: unmount, refresh() {}, onWs: onMessage});
+  }
 })();
