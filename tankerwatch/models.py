@@ -1,7 +1,7 @@
 """Shared data models used by every TankerWatch module. Extend, never rename."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Literal, Optional
 
@@ -41,26 +41,61 @@ def clock_offset() -> timedelta:
     return _CLOCK_OFFSET
 
 
+_READ_CAP_PIN: "datetime | None" = None
+
+
+def set_read_cap_pin(ts: "datetime | None") -> None:
+    """Pin :func:`read_cap` at ``ts`` (``None`` unpins). A step-mode replay pins the cap at its hold point: the
+    offset clock keeps drifting forward in real time between the driver's ticks (milliseconds), so without the
+    pin a row stamped a few ms after the hold (a fill's equity snapshot, a scheduler snapshot) would be readable
+    at a clock that officially holds at 23:59:59 (Donald's PR #20 finding 8)."""
+    global _READ_CAP_PIN
+    _READ_CAP_PIN = ts
+
+
+def read_cap_pin() -> "datetime | None":
+    """The pinned read cap (a step-mode replay's hold clock) or ``None``."""
+    return _READ_CAP_PIN
+
+
 def read_cap() -> datetime:
-    """Newest timestamp a *read* may return: the simulated/replay clock (:func:`utcnow`).
+    """Newest timestamp a *read* may return: the simulated/replay clock (:func:`utcnow`), never past a pinned
+    hold point (:func:`set_read_cap_pin`).
 
     ``db.py`` applies it to every "latest" query (``ts <= read_cap()``) so a simulator or a replay that
     has already written rows *ahead* of the clock (or a database holding history past a replay's clock)
     can never leak the future to analytics, the bot, the briefing or the UI. One cheap call per query.
     """
-    return datetime.now(timezone.utc) + _CLOCK_OFFSET
+    now = datetime.now(timezone.utc) + _CLOCK_OFFSET
+    pin = _READ_CAP_PIN
+    return pin if pin is not None and pin < now else now
 
 
 def realnow_capped() -> datetime:
-    """``min(realnow(), utcnow())``: the wall clock, but never past the simulated/replay clock.
+    """``min(realnow(), read_cap())``: the wall clock, but never past the simulated/replay clock (or a pinned hold).
 
     Consumers of :func:`realnow` that decide *what the user may see* (the news reader's "latest items",
     "as of" stamps, freshness checks against the wall clock) should use this instead, so a replay running
     in the past hides everything after its clock. Uptime, rate limits and log stamps keep :func:`realnow`.
     """
     real = datetime.now(timezone.utc)
-    sim = real + _CLOCK_OFFSET
+    sim = read_cap()
     return sim if sim < real else real
+
+
+def end_of_day(ts: "datetime | date") -> datetime:
+    """23:59:59 UTC of the calendar day ``ts`` falls in (a ``date``, or a datetime read in its own time zone).
+
+    Daily price bars are stored at the END of their trading day (Donald's PR #20 finding 4a): a bar labelled
+    ``D`` holds D's close, which exists only once D is over, so under the clock cap (``read_cap()``) it becomes
+    visible at ``D 23:59:59`` and never 14 hours early. A tz-aware datetime keeps its own calendar date (the
+    exchange's local trading date for Yahoo/yfinance bars); a naive one is taken as UTC.
+    """
+    if isinstance(ts, datetime):
+        day = ts.date()
+    else:
+        day = ts
+    return datetime(day.year, day.month, day.day, 23, 59, 59, tzinfo=timezone.utc)
 
 
 class VesselClass(str, Enum):

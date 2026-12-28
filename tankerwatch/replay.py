@@ -15,11 +15,28 @@ construction (R1-R4 live in the risk engine); ``db.upsert_order`` / ``db.add_fil
 active ``replay_id`` (:func:`current_id`) so :meth:`ReplaySession.score` can score each account against
 buy-and-hold USO over the replayed window.
 
-**Step mode** (Donald's #19, SPEC 02:25 UTC): ``mode="step"`` holds the clock (``waiting``) until
-``POST /api/sim/replay/{id}/step``, which plays exactly one trading day (to the end of the next day that has a
-stored bar) and holds again; a step is refused (409) while the current day has no ``donald`` note.
-``POST /api/sim/replay/{id}/note {account, text}`` appends to ``replay_notes`` stamped with the replay clock
-(never editable); ``/score`` returns the notes.
+**Step mode** (Donald's #19, SPEC 02:25 UTC; hold points per Donald's PR #20 finding 4b): ``mode="step"``
+holds the clock (``waiting``) at **end-of-day points**: the start hold is 23:59:59 UTC of the start day, and
+``POST /api/sim/replay/{id}/step`` plays to 23:59:59 of the next day that has a stored bar (days without a bar
+are skipped) and holds again. Daily bars are stamped at the end of their day, so a hold point shows that day's
+close and an order placed at a hold fills at the next day's bar. A step is refused (409) until a ``donald``
+note stamped with the *current hold clock* (exact instant, finding 6) exists. ``POST /api/sim/replay/{id}/note
+{account, text}`` appends to ``replay_notes`` stamped with the replay clock (never editable); ``/score`` returns
+the notes.
+
+**Analytics at the clock** (finding 11): at every hold point (the start included) and in free mode at least once
+per simulated day, the session recomputes ``analytics.fleet.compute_region_stats(db, now=clock)`` and
+``analytics.signals.compute_signal(db)`` *before* ``waiting`` turns true, so the briefing (R5) is ready at the
+hold instead of depending on the scheduler's real-time timers.
+
+**Scoring** (findings 1-3): ``score()`` only uses bars with ``ts <= clock`` (benchmark, marks, equity), so a
+running replay gets a "so far" score (``final: false``) and a replay stopped early is marked at the clock, never
+at the planned end (``window.end`` is the plan, ``window.ended_at`` the actual). Every account starts a replay
+with a fresh book at ``trading.starting_cash``; only fills and equity rows carrying this ``replay_id`` count.
+
+**Replay end** (finding 10): every order of this replay still resting when the replay ends is cancelled
+(``status 'cancelled'``, note ``replay ended``) through :func:`register_end_hook` callbacks (the paper broker
+registers one) and, as a fallback, directly in the ``orders`` table.
 
 Clock hand-over: if the simulator connector is running it is told to :meth:`release_clock` (speed 0, no
 offset writes) for the duration and gets the clock back (its own persisted ``sim_time``) and its speed when
@@ -28,17 +45,18 @@ the replay ends or is stopped. Without a simulator the offset that was in force 
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import logging
 import math
 import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Iterable, Optional
+from typing import Any, Awaitable, Callable, Iterable, Optional
 
 from .bus import bus as _default_bus
 from .config import settings
-from .models import PricePoint, clock_offset, realnow, set_clock_offset
+from .models import PricePoint, clock_offset, realnow, set_clock_offset, set_read_cap_pin
 
 log = logging.getLogger("tankerwatch.replay")
 
@@ -58,7 +76,51 @@ STEP_SPEED = 600.0
 BENCHMARK_SYMBOL = "USO"
 #: Accounts always present in a score (others appear when they have fills in the replay).
 SCORE_ACCOUNTS: tuple[str, ...] = ("donald", "bot", "jeffrey")
+#: Order statuses that count as "still resting" when a replay ends (finding 10).
+RESTING_STATUSES: tuple[str, ...] = ("new", "submitted", "partial")
+REPLAY_ENDED_NOTE = "replay ended"
 _KEEP_SESSIONS = 20
+
+#: Callbacks ``async fn(session)`` run when a replay ends (done, stopped or error), before the clock is handed
+#: back. The paper broker registers one that cancels its resting orders with this ``replay_id`` (builder B);
+#: the session also cancels them in the ``orders`` table itself, so the hook is belt and braces.
+_end_hooks: list[Callable[["ReplaySession"], Awaitable[Any]]] = []
+
+
+def register_end_hook(fn: Callable[["ReplaySession"], Awaitable[Any]]) -> Callable[[], None]:
+    """Register ``fn(session)`` to run at replay end; returns an unregister function. Idempotent per callable."""
+    if fn not in _end_hooks:
+        _end_hooks.append(fn)
+
+    def _unregister() -> None:
+        try:
+            _end_hooks.remove(fn)
+        except ValueError:
+            pass
+    return _unregister
+
+
+try:  # the shared helper (finding 4a, models.py); the local copy keeps this module importable on an older tree
+    from .models import end_of_day as _models_end_of_day
+except ImportError:  # pragma: no cover
+    _models_end_of_day = None
+
+
+def end_of_day(d: datetime | date) -> datetime:
+    """23:59:59 UTC of the day ``d`` falls in (the hold point of a step-mode trading day; same stamp as a daily bar)."""
+    if _models_end_of_day is not None:
+        return _models_end_of_day(d)
+    day = d.date() if isinstance(d, datetime) else d
+    return datetime.combine(day, datetime.max.time(), tzinfo=timezone.utc).replace(microsecond=0)
+
+
+def _parse_exact(value: Any) -> datetime:
+    """ISO datetime as stored in the kv record, microseconds kept (a free-mode clock has them)."""
+    text = str(value).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    d = datetime.fromisoformat(text)
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
 
 
 class ReplayError(Exception):
@@ -172,7 +234,19 @@ class ReplaySession:
         self.publish_positions = publish_positions
         self.publish_signals = publish_signals
         self.status = "new"                     # new | running | stopped | done | error
-        self.clock: datetime = self.start
+        #: Step mode holds at end-of-day points (finding 4b): the start hold is 23:59:59 of the start day.
+        self.clock: datetime = end_of_day(self.start) if self.mode == "step" else self.start
+        #: The clock of the current (or last) hold point in step mode; ``None`` in free mode.
+        self.hold_clock: datetime | None = self.clock if self.mode == "step" else None
+        #: Replay clock when the session ended (done or stopped): the score is marked here, never at ``end``.
+        self.ended_at: datetime | None = None
+        #: Why it ended ("end of window reached", "stopped by user", "halted: zero", ...); ``None`` while running.
+        self.ended_reason: str | None = None
+        #: True when a rule tripped inside the replay ended it (:meth:`halt`, e.g. R4 in a replay book).
+        self.halted = False
+        self._last_analytics_day: date | None = None
+        #: ts of the signals this session computed itself (published once, never re-published as stored history)
+        self._own_signal_ts: set[datetime] = set()
         self.started_real: datetime | None = None
         self.finished_real: datetime | None = None
         self.error: str = ""
@@ -206,6 +280,10 @@ class ReplaySession:
                 self.end = self.start + timedelta(days=1)
         if self.end <= self.start:
             raise ReplayError(f"end {self.end.isoformat()} must be after start {self.start.isoformat()}")
+        if self.mode == "step" and self.end < self.clock:
+            # the start hold is the end of the start day; a shorter window has nothing to step through
+            self.clock = self.end
+            self.hold_clock = self.end
         self.bars = await self.db.price_bars_between(self.symbols, self.start, self.end, uncapped=True)
         if not self.bars:
             raise ReplayUncovered(
@@ -234,10 +312,25 @@ class ReplaySession:
                 self._sim_released = True
             except Exception as e:  # noqa: BLE001
                 log.warning("replay: could not pause the simulator: %s", e)
-        self.clock = self.start
+        self.clock = end_of_day(self.start) if self.mode == "step" else self.start
+        if self.mode == "step" and self.end is not None and self.end < self.clock:
+            self.clock = self.end
         set_clock_offset(self.clock - realnow())
         self.status = "running"
         self.started_real = realnow()
+        # This session owns the clock from here on: ``current_id()`` must name it BEFORE anything is published
+        # (the start-hold signal below makes the bot trade; the paper broker, db.py and prices.py all key the
+        # book, the marks and the ledger rows on ``current_id()``). Registering it after the start-hold work
+        # let the bot sell the PRACTICE book at the replay's price (verifier, PR #20 finding 3).
+        _register_active(self)
+        if self.mode == "step":
+            # finding 11: the start is a hold point; the fleet totals and the score must be as-of the clock
+            # before the trader is told the clock holds (waiting is true in the very first status).
+            self.hold_clock = self.clock
+            self.waiting = False
+            set_read_cap_pin(self.clock)       # the hold is exact: nothing stamped after 23:59:59 is readable (finding 8)
+            await self._recompute_analytics("start hold")
+            self.waiting = True
         await self._write_kv()
         log.warning("replay %s started: %s -> %s at x%g (%d bars, %s)", self.id, self.start.isoformat(),
                     self.end.isoformat() if self.end else "?", self.speed, len(self.bars), ", ".join(self.symbols))
@@ -258,6 +351,16 @@ class ReplaySession:
             await self._finish("stopped", reason)
         return self.status_dict()
 
+    async def halt(self, reason: str = "zero") -> dict[str, Any]:
+        """Stop the replay because a rule tripped inside it (the paper broker's R4 zero halt in a replay book).
+
+        Same end as :meth:`stop` (status ``stopped``, resting orders cancelled, clock handed back) but the record
+        says why: ``halted: true`` and ``ended_reason: "halted: <reason>"`` in the status and the score. The status
+        value itself stays ``stopped`` (the Replay tab knows ``running | done | stopped``).
+        """
+        self.halted = True
+        return await self.stop(f"halted: {reason}")
+
     async def wait(self, timeout: float | None = None) -> None:
         """Wait for the driver task to end (tests)."""
         if self._task is not None:
@@ -273,8 +376,12 @@ class ReplaySession:
         last = loop.time()
         prev_clock = self.clock
         try:
-            # bars stamped exactly at ``start`` belong to the first tick
-            await self._publish_due(prev_clock - timedelta(microseconds=1))
+            # bars stamped exactly at ``start`` belong to the first tick (in step mode: the whole start day)
+            await self._publish_due(self.start - timedelta(microseconds=1))
+            if self.mode == "step":
+                await self._publish_sim("replay_waiting")
+            else:
+                await self._daily_analytics()            # finding 11: free mode, at least once per simulated day
             while True:
                 await asyncio.sleep(self.tick_real_seconds)
                 now = loop.time()
@@ -295,11 +402,17 @@ class ReplaySession:
                 await self._publish_sim("replay_tick")
                 if time.monotonic() - self._last_kv >= 2.0:
                     await self._write_kv()
+                if self.mode != "step":
+                    await self._daily_analytics()
                 if self.clock >= self.end:
                     await self._finish("done", "end of window reached")
                     return
                 if self.step_target is not None and self.clock >= self.step_target:
+                    # a hold point: analytics as-of the clock first, then the clock holds (finding 11)
                     self.step_target = None
+                    self.hold_clock = self.clock
+                    set_read_cap_pin(self.clock)   # exact hold (finding 8): the offset clock drifts by ms between ticks
+                    await self._recompute_analytics("hold")
                     self.waiting = True
                     await self._write_kv()
                     await self._publish_sim("replay_waiting")
@@ -353,15 +466,111 @@ class ReplaySession:
             log.debug("replay: signals read failed: %s", e)
             return
         for s in sigs:
-            if prev_clock < s.ts <= self.clock:
+            if prev_clock < s.ts <= self.clock and s.ts not in self._own_signal_ts:
                 await self.bus.publish("signal", s)
                 self.signals_published += 1
+
+    # ------------------------------------------------------------------ analytics at the clock (finding 11)
+    async def _daily_analytics(self) -> None:
+        """Free mode: recompute once per simulated day (the first time at the start)."""
+        day = self.clock.date()
+        if self._last_analytics_day == day:
+            return
+        self._last_analytics_day = day
+        await self._recompute_analytics(f"day {day.isoformat()}")
+
+    async def _recompute_analytics(self, why: str) -> dict[str, Any]:
+        """Fleet totals then the composite score, both as-of the replay clock; published on the bus.
+
+        ``analytics.fleet.compute_region_stats(db, now=clock)`` stamps its rows with the clock and reads
+        positions through the capped ``db`` reads; ``analytics.signals.compute_signal(db)`` reads the capped
+        region statistics and closes and stamps the signal ``utcnow()`` (== the clock while the replay owns it).
+        Never raises: a failing analytics module is logged and the replay goes on (the briefing will say why).
+        """
+        out: dict[str, Any] = {"region_stats": 0, "signal": None}
+        self._last_analytics_day = self.clock.date()
+        set_clock_offset(self.clock - realnow())
+        try:
+            fleet = importlib.import_module("tankerwatch.analytics.fleet")
+            rows = await fleet.compute_region_stats(self.db, now=self.clock)
+            rows = list(rows or [])
+            out["region_stats"] = len(rows)
+            if rows:
+                await self.bus.publish("region_stats", rows)
+        except ModuleNotFoundError as e:
+            log.debug("replay %s: region stats skipped (%s)", self.id, e)
+        except Exception as e:  # noqa: BLE001
+            log.warning("replay %s: region stats at %s failed: %s: %s", self.id, self.clock.isoformat(), type(e).__name__, e)
+        try:
+            signals = importlib.import_module("tankerwatch.analytics.signals")
+            try:
+                # stamped exactly at the hold clock (never a few ms ahead of it, which the capped reads would hide)
+                sig = await signals.compute_signal(self.db, now=self.clock)
+            except TypeError:                                # older signals.py without ``now``: utcnow() == clock
+                set_clock_offset(self.clock - realnow())
+                sig = await signals.compute_signal(self.db)  # stores + publishes 'signal' on the process bus
+            out["signal"] = sig
+            if sig is not None:
+                self._own_signal_ts.add(sig.ts)
+                self.signals_published += 1
+                if self.bus is not _default_bus:
+                    await self.bus.publish("signal", sig)
+        except ModuleNotFoundError as e:
+            log.debug("replay %s: signal skipped (%s)", self.id, e)
+        except Exception as e:  # noqa: BLE001
+            log.warning("replay %s: signal at %s failed: %s: %s", self.id, self.clock.isoformat(), type(e).__name__, e)
+        log.info("replay %s: analytics at %s (%s): %d region rows, signal %s", self.id, self.clock.isoformat(), why,
+                 out["region_stats"], "ok" if out["signal"] is not None else "none")
+        return out
+
+    # ------------------------------------------------------------------ replay end (finding 10)
+    async def _cancel_resting_orders(self) -> int:
+        """Cancel every order of this replay still resting: the broker's hooks first, then the ``orders`` table."""
+        for hook in list(_end_hooks):
+            try:
+                await hook(self)
+            except Exception as e:  # noqa: BLE001
+                log.warning("replay %s: end hook %s failed: %s", self.id, getattr(hook, "__name__", hook), e)
+        reader = getattr(self.db, "orders", None)
+        writer = getattr(self.db, "upsert_order", None)
+        if reader is None or writer is None:
+            return 0
+        try:
+            rows = await reader(limit=100_000, account=None, replay_id=self.id)
+        except TypeError:
+            rows = [o for o in await reader(limit=100_000, account=None) if getattr(o, "replay_id", None) == self.id]
+        except Exception as e:  # noqa: BLE001
+            log.warning("replay %s: could not read resting orders: %s", self.id, e)
+            return 0
+        n = 0
+        for o in rows:
+            if getattr(o, "status", None) not in RESTING_STATUSES:
+                continue
+            try:
+                o.status = "cancelled"
+                o.note = (o.note + " | " if o.note else "") + REPLAY_ENDED_NOTE
+                await writer(o)
+                await self.bus.publish("order", o)
+                n += 1
+            except Exception as e:  # noqa: BLE001
+                log.warning("replay %s: could not cancel order %s: %s", self.id, getattr(o, "id", "?"), e)
+        if n:
+            log.warning("replay %s: cancelled %d resting order(s) (replay ended)", self.id, n)
+        return n
 
     async def _finish(self, status: str, reason: str) -> None:
         if self.status != "running":
             return
         self.status = status
+        self.ended_at = self.clock
+        self.ended_reason = reason
         self.finished_real = realnow()
+        self.waiting = False
+        self.step_target = None
+        try:
+            await self._cancel_resting_orders()
+        except Exception as e:  # noqa: BLE001
+            log.warning("replay %s: cancelling resting orders failed: %s", self.id, e)
         self._restore_clock()
         await self._write_kv()
         log.warning("replay %s %s (%s): clock %s, %d/%d bars, %d positions, %d signals", self.id, status, reason,
@@ -372,6 +581,7 @@ class ReplaySession:
 
     def _restore_clock(self) -> None:
         """Give the clock back: the simulator's own time (and speed) if it runs, else the prior offset."""
+        set_read_cap_pin(None)
         sim = self.simulator
         restored = False
         if sim is not None and self._sim_released:
@@ -398,11 +608,12 @@ class ReplaySession:
         return self.clock.date()
 
     def next_day_end(self) -> datetime:
-        """End (23:59:59) of the next day after the clock that has a stored bar; ``end`` when there is none."""
+        """Hold point of the next trading day: 23:59:59 of the first day after the clock that has a stored bar
+        (days without a bar are skipped); ``end`` when there is none."""
         assert self.end is not None
         for b in self.bars[self._bar_idx:]:
             if b.ts > self.clock:
-                return min(self.end, datetime.combine(b.ts.date(), datetime.max.time(), tzinfo=timezone.utc).replace(microsecond=0))
+                return min(self.end, end_of_day(b.ts))
         return self.end
 
     async def notes(self) -> list[dict[str, Any]]:
@@ -416,12 +627,26 @@ class ReplaySession:
             return []
         return [{"ts": r.get("ts"), "account": r.get("account"), "text": r.get("text")} for r in rows]
 
-    async def has_note_today(self, account: str = "donald") -> bool:
-        day = self.current_day().isoformat()
+    async def has_note_at_hold(self, account: str = "donald") -> bool:
+        """True when ``account`` wrote a note stamped with the CURRENT hold clock (exact instant, finding 6).
+
+        Notes are stamped with the replay clock, which does not move while the clock holds, so a note written
+        at this hold carries exactly ``self.clock``. Matching on the date would count a note twice when two
+        holds share a date (Donald's #6)."""
+        at = self.clock.replace(microsecond=0)
         for n in await self.notes():
-            if n.get("account") == account and str(n.get("ts", "")).startswith(day):
-                return True
+            if n.get("account") != account:
+                continue
+            try:
+                if parse_when(n.get("ts")) == at:
+                    return True
+            except ReplayError:
+                continue
         return False
+
+    async def has_note_today(self, account: str = "donald") -> bool:
+        """Old name of :meth:`has_note_at_hold` (kept for callers; same exact-instant rule)."""
+        return await self.has_note_at_hold(account)
 
     async def note(self, account: str, text: str) -> dict[str, Any]:
         """Append a decision note stamped with the REPLAY clock. Refused when the replay is not running."""
@@ -448,11 +673,12 @@ class ReplaySession:
             raise ReplayRefused("this replay runs freely at x%g; only a step-mode replay has days to step" % self.speed)
         if not self.waiting:
             raise ReplayRefused("the day is still playing; wait for the clock to hold")
-        if not await self.has_note_today("donald"):
-            raise ReplayRefused(f"no decision note from donald for {self.current_day().isoformat()} yet; "
-                                "write the decision down before the clock moves")
+        if not await self.has_note_at_hold("donald"):
+            raise ReplayRefused(f"no decision note from donald for {self.current_day().isoformat()} "
+                                f"(hold clock {self.clock.isoformat()}) yet; write the decision down before the clock moves")
         self.step_target = self.next_day_end()
         self.waiting = False
+        set_read_cap_pin(None)                 # the clock moves again
         self.steps += 1
         await self._write_kv()
         await self._publish_sim("replay_step", step_target=self.step_target.isoformat())
@@ -465,12 +691,20 @@ class ReplaySession:
             return 0.0
         return round(min(100.0, max(0.0, (self.clock - self.start) / (self.end - self.start) * 100.0)), 2)
 
+    @property
+    def final(self) -> bool:
+        """True once the replay is over (done, stopped or error): the score will not change any more."""
+        return self.status in ("done", "stopped", "error")
+
     def status_dict(self) -> dict[str, Any]:
         return {
-            "replay_id": self.id, "status": self.status, "running": self.running,
+            "replay_id": self.id, "status": self.status, "running": self.running, "final": self.final,
             "start": self.start.isoformat(), "end": self.end.isoformat() if self.end else None,
+            "ended_at": self.ended_at.isoformat() if self.ended_at else None,
+            "ended_reason": self.ended_reason, "halted": bool(self.halted),
             "speed": self.speed, "clock": self.clock.isoformat(), "pct": self.pct,
             "mode": self.mode, "waiting": bool(self.mode == "step" and self.running and self.waiting),
+            "hold_clock": self.hold_clock.isoformat() if self.hold_clock else None,
             "step_target": self.step_target.isoformat() if self.step_target else None, "steps": self.steps,
             "day": self.current_day().isoformat(),
             "symbols": list(self.symbols), "bars_total": len(self.bars), "bars_published": self.bars_published,
@@ -515,22 +749,23 @@ class ReplaySession:
         """
         start_cash = float(settings.get("trading.starting_cash", 100_000.0) or 100_000.0)
         assert self.end is not None
-        bars = self.bars or await self.db.price_bars_between(self.symbols, self.start, self.end, uncapped=True)
+        # Findings 1 + 2: only what the trader could have seen counts. ``as_of`` is the replay clock: while
+        # running, the score is "so far"; after a stop it is the stop clock, never the planned end.
+        as_of = self.ended_at if (self.final and self.ended_at is not None) else self.clock
+        all_bars = self.bars or await self.db.price_bars_between(self.symbols, self.start, self.end, uncapped=True)
+        bars = [b for b in all_bars if b.ts <= as_of]
         closes: dict[str, list[tuple[datetime, float]]] = {}
         for b in sorted(bars, key=lambda b: (b.ts, b.symbol)):
             closes.setdefault(b.symbol, []).append((b.ts, float(b.close)))
         last_close = {sym: pts[-1][1] for sym, pts in closes.items() if pts}
 
         accounts = list(SCORE_ACCOUNTS)
-        try:
-            for f in await self.db.fills(limit=1_000_000, account=None, replay_id=self.id):
-                if f.account and f.account not in accounts:
-                    accounts.append(f.account)
-        except TypeError:  # db without replay_id filter support
-            pass
+        for f in await self._replay_fills(None):
+            if f.account and f.account not in accounts:
+                accounts.append(f.account)
         out_accounts: dict[str, Any] = {}
         for acct in accounts:
-            out_accounts[acct] = await self._score_account(acct, start_cash, last_close)
+            out_accounts[acct] = await self._score_account(acct, start_cash, last_close, as_of)
 
         bench: dict[str, Any] = {"symbol": BENCHMARK_SYMBOL, "return_pct": 0.0, "max_drawdown_pct": 0.0, "shares": 0,
                                  "start_equity": start_cash, "end_equity": start_cash, "first_close": None,
@@ -552,37 +787,79 @@ class ReplaySession:
             diff = round(float(a.get("return_pct", 0.0)) - float(bench["return_pct"]), 2)
             return f"{name}: {'beat' if diff > 0 else 'did not beat'} buy-and-hold USO by {diff:+.2f} pts"
         verdict = "; ".join(_beat(n) for n in ("donald", "bot"))
-        return {"replay_id": self.id, "status": self.status, "mode": self.mode,
-                "window": {"start": self.start.isoformat(), "end": self.end.isoformat(), "clock": self.clock.isoformat(),
-                           "bars": len(bars), "symbols": list(self.symbols)},
+        if not self.final:
+            verdict += " (so far, to " + as_of.isoformat() + ")"
+        return {"replay_id": self.id, "status": self.status, "mode": self.mode, "final": self.final,
+                "ended_at": self.ended_at.isoformat() if self.ended_at else None,
+                "ended_reason": self.ended_reason, "halted": bool(self.halted),
+                "hold_clock": self.hold_clock.isoformat() if self.hold_clock else None,
+                "window": {"start": self.start.isoformat(), "end": self.end.isoformat(),
+                           "ended_at": self.ended_at.isoformat() if self.ended_at else None,
+                           "clock": self.clock.isoformat(), "as_of": as_of.isoformat(),
+                           "bars": len(bars), "bars_total": len(all_bars), "symbols": list(self.symbols)},
                 "accounts": out_accounts, "benchmark_uso": bench, "verdict": verdict,
                 "notes": await self.notes(),
                 # SPEC's short keys, so both shapes work for the Simulation screen
                 "donald": out_accounts.get("donald"), "bot": out_accounts.get("bot")}
 
-    async def _score_account(self, acct: str, start_cash: float, last_close: dict[str, float]) -> dict[str, Any]:
-        assert self.end is not None
+    async def _replay_fills(self, acct: str | None) -> list[Any]:
+        """Fills of this replay only (``db.fills(replay_id=...)``, builder B's filter; else filtered here)."""
         try:
             fills = await self.db.fills(limit=1_000_000, account=acct, replay_id=self.id)
         except TypeError:
             fills = [f for f in await self.db.fills(limit=1_000_000, account=acct)
                      if getattr(f, "replay_id", None) == self.id]
+        return [f for f in fills if getattr(f, "replay_id", None) in (None, self.id)]
+
+    async def _replay_equity_rows(self, acct: str, as_of: datetime) -> list[dict[str, Any]]:
+        """Equity rows of ``acct`` written during this replay with ``ts <= as_of`` (finding 8: never the present).
+
+        Prefers ``db.equity_between(start, as_of, acct, replay_id=...)`` / ``db.equity_curve(replay_id=...)``
+        (builder B); without the filter, rows carrying another ``replay_id`` (or none, i.e. the practice book)
+        are dropped when the column is there, else the time window alone bounds them.
+        """
         rows: list[dict[str, Any]] = []
-        getter = getattr(self.db, "equity_between", None)
-        if getter is not None:
+        between = getattr(self.db, "equity_between", None)
+        curve = getattr(self.db, "equity_curve", None)
+        filtered = False
+        try:
+            if between is not None:
+                try:
+                    rows = await between(self.start, as_of, acct, replay_id=self.id)
+                    filtered = True
+                except TypeError:
+                    rows = await between(self.start, as_of, acct)
+            elif curve is not None:
+                try:
+                    rows = await curve(limit=100_000, account=acct, replay_id=self.id)
+                    filtered = True
+                except TypeError:
+                    rows = await curve(limit=100_000, account=acct)
+        except Exception as e:  # noqa: BLE001
+            log.debug("replay %s: equity rows unavailable for %s: %s", self.id, acct, e)
+            rows = []
+        out: list[dict[str, Any]] = []
+        for r in rows:
             try:
-                rows = await getter(self.start, self.end, acct)
-            except Exception:  # noqa: BLE001
-                rows = []
-        start_equity: float | None = None
-        before = getattr(self.db, "equity_before", None)
-        if before is not None:
-            try:
-                start_equity = await before(self.start, acct)
-            except Exception:  # noqa: BLE001
-                start_equity = None
-        if start_equity is None:          # no equity history before the window: the account opened at starting_cash
-            start_equity = start_cash
+                ts = parse_when(r["ts"])
+            except (KeyError, ReplayError):
+                continue
+            if ts < self.start or ts > as_of:
+                continue
+            if not filtered and "replay_id" in r and r.get("replay_id") != self.id:
+                continue
+            out.append(r)
+        return out
+
+    async def _score_account(self, acct: str, start_cash: float, last_close: dict[str, float],
+                             as_of: datetime | None = None) -> dict[str, Any]:
+        assert self.end is not None
+        as_of = as_of or self.clock
+        fills = [f for f in await self._replay_fills(acct) if f.ts <= as_of + timedelta(seconds=1)]
+        rows = await self._replay_equity_rows(acct, as_of)
+        # Finding 3: every account trades a fresh replay book opened at starting_cash; no carry-over from
+        # the practice book or from an earlier replay, so the start equity is always starting_cash.
+        start_equity = start_cash
         cash = float(start_equity)
         pos: dict[str, float] = {}
         cost: dict[str, float] = {}      # average cost per unit per symbol (hit rate on round trips)
@@ -661,6 +938,14 @@ def _retire(session: ReplaySession) -> None:
         _active = None
 
 
+def _register_active(session: ReplaySession) -> None:
+    """Make ``session`` the one :func:`current_id` / :func:`active` answer for (called by ``start_session`` the
+    moment the session takes the clock, before its first publish)."""
+    global _active
+    _active = session
+    _sessions[session.id] = session
+
+
 async def start_replay(db: Any, start: Any, end: Any = None, speed: Any = None,
                        symbols: Optional[Iterable[str]] = None, *, simulator: Any = None, bus: Any = None,
                        **kwargs: Any) -> ReplaySession:
@@ -671,9 +956,8 @@ async def start_replay(db: Any, start: Any, end: Any = None, speed: Any = None,
     if active() is not None:
         raise ReplayRefused(f"replay {_active.id} is already running; stop it first")  # type: ignore[union-attr]
     session = ReplaySession(db, start, end, speed, symbols, bus=bus, simulator=simulator, **kwargs)
-    await session.start_session()
-    _active = session
-    _sessions[session.id] = session
+    await session.start_session()          # registers itself as active before its first publish
+    _register_active(session)
     if len(_sessions) > _KEEP_SESSIONS:
         for sid in sorted(_sessions, key=lambda k: _sessions[k].started_real or datetime.min.replace(tzinfo=timezone.utc))[:-_KEEP_SESSIONS]:
             if _sessions[sid] is not _active:
@@ -706,7 +990,12 @@ async def load_from_kv(db: Any, replay_id: str, *, bus: Any = None) -> Optional[
         s.waiting = False
         s.steps = int(rec.get("steps", 0) or 0)
         if rec.get("clock"):
-            s.clock = parse_when(rec["clock"])
+            s.clock = _parse_exact(rec["clock"])
+        # a record left 'running' by a crash/restart ended where its clock last was (finding 2)
+        s.ended_at = _parse_exact(rec["ended_at"]) if rec.get("ended_at") else s.clock
+        s.ended_reason = rec.get("ended_reason") or ("interrupted (process restart)" if rec.get("status") == "running" else None)
+        s.halted = bool(rec.get("halted", False))
+        s.hold_clock = _parse_exact(rec["hold_clock"]) if rec.get("hold_clock") else (s.clock if s.mode == "step" else None)
         s.bars_published = int(rec.get("bars_published", 0) or 0)
         s.started_real = parse_when(rec["started_real"]) if rec.get("started_real") else None
         s.finished_real = parse_when(rec["finished_real"]) if rec.get("finished_real") else None
@@ -719,4 +1008,5 @@ async def load_from_kv(db: Any, replay_id: str, *, bus: Any = None) -> Optional[
 
 __all__ = ["ReplaySession", "ReplayError", "ReplayRefused", "ReplayUncovered", "start_replay", "stop_active",
            "current_id", "active", "get", "last", "load_from_kv", "parse_when", "clamp_speed", "max_drawdown_pct",
-           "DEFAULT_SYMBOLS", "KV_KEY", "MIN_SPEED", "MAX_SPEED", "STEP_SPEED"]
+           "register_end_hook", "end_of_day", "DEFAULT_SYMBOLS", "KV_KEY", "MIN_SPEED", "MAX_SPEED", "STEP_SPEED",
+           "RESTING_STATUSES", "REPLAY_ENDED_NOTE"]

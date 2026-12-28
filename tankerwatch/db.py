@@ -8,9 +8,14 @@ the shared instance (``app.state.db``, the scheduler, the bot, :func:`get_db`) f
 
 **Clock-capped reads** (finding 2): every time-series "latest" read ignores rows with ``ts > models.read_cap()``
 (the simulated/replay clock), so a simulator or replay that wrote ahead can never leak the future to analytics,
-the bot, the briefing or the UI. Reference data (``vessels`` statics) and the trading ledger (orders, fills,
-equity) are *not* capped: statics have no history to hide and the paper broker must rebuild its books from
-every stored fill. Writes are never capped.
+the bot, the briefing or the UI. Reference data (``vessels`` statics) and the order/fill ledger are *not*
+capped: statics have no history to hide and the paper broker must rebuild its books from every stored fill.
+``equity_curve`` reads *are* capped (Donald's finding 8). Writes are never capped.
+
+**Books partitioned by replay** (finding 3): ``orders``, ``fills`` and ``equity_curve`` carry ``replay_id``
+(``NULL`` = the practice book). The ledger reads take ``replay_id`` with the default :data:`ACTIVE_REPLAY` (the
+running replay's book, else the practice book), ``None`` for the practice book explicitly and :data:`ANY_REPLAY`
+to lift the partition (admin, the broker's rebuild at connect).
 """
 from __future__ import annotations
 
@@ -68,7 +73,7 @@ CREATE TABLE IF NOT EXISTS replay_notes (
   id INTEGER PRIMARY KEY AUTOINCREMENT, replay_id TEXT NOT NULL, ts TEXT NOT NULL, account TEXT NOT NULL, text TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_replay_notes ON replay_notes(replay_id, ts);
 CREATE TABLE IF NOT EXISTS equity_curve (
-  account TEXT NOT NULL DEFAULT 'bot', ts TEXT, equity REAL, cash REAL, PRIMARY KEY(account, ts));
+  account TEXT NOT NULL DEFAULT 'bot', ts TEXT, equity REAL, cash REAL, replay_id TEXT, PRIMARY KEY(account, ts));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -84,6 +89,7 @@ MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("orders", "kind", "TEXT"),              # 'signal' | 'trim' | 'manual' | 'flatten'
     ("fills", "replay_id", "TEXT"),
     ("fills", "bar_ts", "TEXT"),             # the bar a replay fill was taken at (first bar after the decision)
+    ("equity_curve", "replay_id", "TEXT"),   # finding 3: one equity curve per (account, replay); NULL = practice book
 )
 
 #: Data modes that get their own database file (``data_mode`` in config).
@@ -145,6 +151,33 @@ def _active_replay_id() -> str | None:
         return current_id()
     except Exception:  # noqa: BLE001 - replay module optional / import cycle during start-up
         return None
+
+
+#: ``replay_id`` argument of the trading-ledger reads/writes (finding 3: books are partitioned by replay).
+#: ``ACTIVE_REPLAY`` (the default) means "the book that is active right now": the running replay's id, or the
+#: practice book (``NULL``) when no replay runs. ``None`` is the practice book explicitly. ``ANY_REPLAY`` lifts the
+#: partition (admin / the paper broker rebuilding every book at connect). A real id selects that replay's book.
+ACTIVE_REPLAY = "active"
+ANY_REPLAY = "any"
+
+
+def resolve_replay_id(replay_id: str | None) -> str | None:
+    """Turn the ``replay_id`` argument into a concrete partition: ``ACTIVE_REPLAY`` -> the running replay's id
+    (``None`` outside a replay); anything else unchanged (``ANY_REPLAY`` is handled by the query builders)."""
+    if replay_id == ACTIVE_REPLAY:
+        return _active_replay_id()
+    return replay_id
+
+
+def _replay_where(replay_id: str | None, column: str = "replay_id") -> tuple[list[str], list[Any]]:
+    """``(where_clauses, params)`` selecting one replay partition (``None`` -> ``IS NULL``; ``ANY_REPLAY`` -> none)."""
+    rid = resolve_replay_id(replay_id)
+    if rid == ANY_REPLAY:
+        return [], []
+    if rid is None:
+        return [f"{column} IS NULL"], []
+    return [f"{column}=?"], [rid]
+
 
 #: Price rows whose ``source`` ends with one of these are intraday ticks/bars (pruned after a few days).
 INTRADAY_SOURCE_SUFFIXES: tuple[str, ...] = (":5m", ":1m", ":15m", ":tick")
@@ -236,10 +269,6 @@ class Database:
         * ``equity_curve`` used to be keyed by ``ts`` alone; it is recreated with ``PRIMARY KEY(account, ts)``
           and the old rows are copied over as account ``'bot'``.
         """
-        for table, column, ddl in MIGRATIONS:
-            cols = {c["name"] for c in await self._columns(table)}
-            if column not in cols:
-                await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
         for table in ("orders", "fills"):
             cols = {c["name"] for c in await self._columns(table)}
             if "account" not in cols:
@@ -258,7 +287,49 @@ class Database:
                 f"SELECT {acct_expr}, ts, equity, cash FROM equity_curve")
             await self.conn.execute("DROP TABLE equity_curve")
             await self.conn.execute("ALTER TABLE equity_curve_new RENAME TO equity_curve")
+        # generic column adds run last so a just-recreated equity_curve gets its replay_id column too
+        for table, column, ddl in MIGRATIONS:
+            cols = {c["name"] for c in await self._columns(table)}
+            if column not in cols:
+                await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
         await self.conn.commit()
+        await self._restamp_daily_bars()
+
+    async def _restamp_daily_bars(self) -> int:
+        """One-time re-stamp of daily price bars to the END of their day (Donald's PR #20 finding 4a).
+
+        Daily bars (``source`` ending ``:1d``: ``yahoo:1d``, ``yfinance:1d``, ``simulator:1d``, ``sim:1d``) used to
+        be stored at ``D 00:00:00`` while holding D's close, so under the clock cap a day's close was visible 14+
+        hours before the day was over. Every such row whose time is not already ``23:59:59`` is moved to
+        ``D 23:59:59+00:00`` of its (UTC) calendar day; the label (the date) is unchanged, so the chart, compare
+        and markets code that groups by date sees the same days. The primary key is ``(symbol, ts)``: when a row
+        already sits at the target instant, a daily bar already there is the newer ingest and wins (the old
+        midnight row is dropped); an intraday tick there gives way to the daily bar. Idempotent (keyed on the
+        time of day and the ``:1d`` tag) and logged once, only when rows were moved. Returns the number moved.
+        """
+        cur = await self.conn.execute(
+            "SELECT symbol, ts, source FROM prices WHERE source LIKE '%:1d' AND time(ts) <> '23:59:59' ORDER BY ts")
+        rows = [dict(r) for r in await cur.fetchall()]
+        if not rows:
+            return 0
+        moved = dropped = 0
+        for r in rows:
+            target = f"{r['ts'][:10]}T23:59:59+00:00"
+            cur = await self.conn.execute("SELECT source FROM prices WHERE symbol=? AND ts=?", (r["symbol"], target))
+            hit = await cur.fetchone()
+            if hit is not None and str(hit["source"] or "").endswith(":1d"):
+                # a daily bar already stamped at the end of the day: keep that newer row, drop the midnight one
+                await self.conn.execute("DELETE FROM prices WHERE symbol=? AND ts=?", (r["symbol"], r["ts"]))
+                dropped += 1
+                continue
+            if hit is not None:
+                await self.conn.execute("DELETE FROM prices WHERE symbol=? AND ts=?", (r["symbol"], target))
+            await self.conn.execute("UPDATE prices SET ts=? WHERE symbol=? AND ts=?", (target, r["symbol"], r["ts"]))
+            moved += 1
+        await self.conn.commit()
+        log.warning("prices: re-stamped %d daily bars (source *:1d) to 23:59:59 of their day%s (finding 4a, one-time)",
+                    moved, f", dropped {dropped} superseded by a bar already at the end of day" if dropped else "")
+        return moved
 
     async def close(self) -> None:
         if self._conn:
@@ -558,15 +629,13 @@ class Database:
         return Order(**d)
 
     async def orders(self, limit: int = 500, account: str | None = DEFAULT_ACCOUNT,
-                     replay_id: str | None = None, upto: datetime | None = None) -> list[Order]:
-        """Newest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session; ``upto``
-        hides orders after that time (the Paper Desk during a replay). The ledger itself is never capped (the paper
-        broker rebuilds every book from all of it), so ``upto`` is opt-in for display reads only."""
-        where, params = [], []
+                     replay_id: str | None = ACTIVE_REPLAY, upto: datetime | None = None) -> list[Order]:
+        """Newest first. ``account=None`` = every account. ``replay_id``: the active book by default (the running
+        replay's, else the practice book), ``None`` = practice rows only, ``ANY_REPLAY`` = every partition. ``upto`` hides rows after that time (display reads during a
+        replay); the ledger itself is never capped for the broker rebuild."""
+        where, params = _replay_where(replay_id)
         if account is not None:
             where.append("account=?"); params.append(account)
-        if replay_id is not None:
-            where.append("replay_id=?"); params.append(replay_id)
         if upto is not None:
             where.append("ts<=?"); params.append(_iso(upto))
         sql = "SELECT * FROM orders" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts DESC LIMIT ?"
@@ -589,14 +658,12 @@ class Database:
                 pass
 
     async def fills(self, limit: int = 2000, account: str | None = DEFAULT_ACCOUNT,
-                    replay_id: str | None = None, upto: datetime | None = None) -> list[Fill]:
-        """Oldest first. ``account=None`` = every account; ``replay_id`` restricts to one replay session; ``upto``
-        hides fills after that time (display reads during a replay; see :meth:`orders`)."""
-        where, params = [], []
+                    replay_id: str | None = ACTIVE_REPLAY, upto: datetime | None = None) -> list[Fill]:
+        """Oldest first. ``account=None`` = every account. ``replay_id`` as in :meth:`orders` (active book by default,
+        ``None`` = practice, ``ANY_REPLAY`` = all); ``upto`` as in :meth:`orders`."""
+        where, params = _replay_where(replay_id)
         if account is not None:
             where.append("account=?"); params.append(account)
-        if replay_id is not None:
-            where.append("replay_id=?"); params.append(replay_id)
         if upto is not None:
             where.append("ts<=?"); params.append(_iso(upto))
         sql = "SELECT * FROM fills" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts ASC, id ASC LIMIT ?"
@@ -621,38 +688,65 @@ class Database:
             "SELECT * FROM replay_notes WHERE replay_id=? ORDER BY ts ASC, id ASC LIMIT ?", (replay_id, limit))
         return [dict(r) for r in await cur.fetchall()]
 
-    async def add_equity(self, ts: datetime, equity: float, cash: float, account: str = DEFAULT_ACCOUNT) -> None:
-        await self.conn.execute("INSERT OR REPLACE INTO equity_curve (account, ts, equity, cash) VALUES (?,?,?,?)",
-                                (account or DEFAULT_ACCOUNT, _iso(ts), equity, cash))
+    async def add_equity(self, ts: datetime, equity: float, cash: float, account: str = DEFAULT_ACCOUNT,
+                         replay_id: str | None = ACTIVE_REPLAY) -> None:
+        """Store an equity snapshot. ``replay_id`` defaults to the running replay's id (``NULL`` outside a replay),
+        so a snapshot taken during a replay belongs to that replay's book (finding 3)."""
+        rid = resolve_replay_id(replay_id)
+        if rid == ANY_REPLAY:
+            rid = None
+        await self.conn.execute(
+            "INSERT OR REPLACE INTO equity_curve (account, ts, equity, cash, replay_id) VALUES (?,?,?,?,?)",
+            (account or DEFAULT_ACCOUNT, _iso(ts), equity, cash, rid))
         await self.conn.commit()
 
-    async def equity_curve(self, limit: int = 5000, account: str | None = DEFAULT_ACCOUNT) -> list[dict[str, Any]]:
-        """Equity snapshots, oldest first, never after :func:`read_cap`: the Paper Desk's curve during a replay must
-        not draw the account's equity over days the trader has not seen. (The broker rebuilds books from *fills*,
-        which stay uncapped; replay scoring uses :meth:`equity_between`.)"""
-        if account is None:
-            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE ts<=? ORDER BY ts DESC LIMIT ?", (_cap(), limit))
-        else:
-            cur = await self.conn.execute("SELECT * FROM equity_curve WHERE account=? AND ts<=? ORDER BY ts DESC LIMIT ?",
-                                          (account, _cap(), limit))
+    async def equity_curve(self, limit: int = 5000, account: str | None = DEFAULT_ACCOUNT,
+                           replay_id: str | None = ACTIVE_REPLAY) -> list[dict[str, Any]]:
+        """Newest ``limit`` rows at or before :func:`read_cap` (finding 8: never a row from the real present during
+        a replay), oldest first, from one replay partition (:meth:`orders` semantics for ``replay_id``)."""
+        where, params = _replay_where(replay_id)
+        where.append("ts<=?"); params.append(_cap())
+        if account is not None:
+            where.append("account=?"); params.append(account)
+        sql = "SELECT * FROM equity_curve WHERE " + " AND ".join(where) + " ORDER BY ts DESC LIMIT ?"
+        cur = await self.conn.execute(sql, (*params, limit))
         rows = [dict(r) for r in await cur.fetchall()]
         rows.reverse()
         return rows
 
     async def equity_between(self, start: datetime, end: datetime, account: str = DEFAULT_ACCOUNT,
-                             limit: int = 100_000) -> list[dict[str, Any]]:
-        """Equity rows of ``account`` with ``start <= ts <= end``, oldest first (replay scoring)."""
+                             limit: int = 100_000, replay_id: str | None = ACTIVE_REPLAY) -> list[dict[str, Any]]:
+        """Equity rows of ``account`` with ``start <= ts <= min(end, read_cap)``, oldest first (replay scoring:
+        pass ``replay_id=<the replay's id>`` so a finished replay is scored from its own rows)."""
+        where, params = _replay_where(replay_id)
+        where += ["account=?", "ts>=?", "ts<=?"]
+        params += [account, _iso(start), min(_iso(end), _cap())]
         cur = await self.conn.execute(
-            "SELECT * FROM equity_curve WHERE account=? AND ts>=? AND ts<=? ORDER BY ts ASC LIMIT ?",
-            (account, _iso(start), _iso(end), limit))
+            "SELECT * FROM equity_curve WHERE " + " AND ".join(where) + " ORDER BY ts ASC LIMIT ?", (*params, limit))
         return [dict(r) for r in await cur.fetchall()]
 
-    async def equity_before(self, ts: datetime, account: str = DEFAULT_ACCOUNT) -> float | None:
-        """Last recorded equity strictly before ``ts`` for ``account`` (None when there is no history)."""
+    async def equity_before(self, ts: datetime, account: str = DEFAULT_ACCOUNT,
+                            replay_id: str | None = ACTIVE_REPLAY) -> float | None:
+        """Last recorded equity strictly before ``ts`` (and at or before :func:`read_cap`) for ``account`` in one
+        replay partition; ``None`` when there is no history (a replay book always starts at ``starting_cash``)."""
+        where, params = _replay_where(replay_id)
+        where += ["account=?", "ts<?"]
+        params += [account, min(_iso(ts), _cap())]
         cur = await self.conn.execute(
-            "SELECT equity FROM equity_curve WHERE account=? AND ts<? ORDER BY ts DESC LIMIT 1", (account, _iso(ts)))
+            "SELECT equity FROM equity_curve WHERE " + " AND ".join(where) + " ORDER BY ts DESC LIMIT 1", params)
         r = await cur.fetchone()
         return float(r["equity"]) if r else None
+
+    async def cancel_replay_orders(self, replay_id: str, note: str = "replay ended") -> int:
+        """Finding 10: mark every order of ``replay_id`` that is still resting (``new``/``submitted``/``partial``)
+        ``cancelled`` with ``note`` appended. Returns the number of rows changed. Idempotent."""
+        if not replay_id:
+            return 0
+        cur = await self.conn.execute(
+            "UPDATE orders SET status='cancelled', note=CASE WHEN note IS NULL OR note='' THEN ? ELSE note || ' | ' || ? END "
+            "WHERE replay_id=? AND status IN ('new','submitted','partial')", (note, note, replay_id))
+        await self.conn.commit()
+        return max(cur.rowcount or 0, 0)
 
     async def trading_accounts(self) -> list[str]:
         """Distinct account names that have any order, fill or equity row."""
@@ -724,4 +818,5 @@ async def get_db() -> Database:
 
 
 __all__ = ["Database", "get_db", "DEFAULT_ACCOUNT", "DB_MODES", "LEGACY_DB_NAME", "MIGRATIONS", "SCHEMA",
+           "ACTIVE_REPLAY", "ANY_REPLAY", "resolve_replay_id",
            "db_path_for_mode", "legacy_db_path", "migrate_legacy_db", "normalise_mode", "current_mode"]

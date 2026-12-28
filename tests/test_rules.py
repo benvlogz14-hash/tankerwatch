@@ -286,7 +286,11 @@ def test_r4_zero_equity_halts_everything_until_reset(tmp_path, ready_briefing):
 
 
 # ============================================================================= R5 briefing
-def test_r5_briefing_not_ready_blocks_orders_and_publishes(tmp_path):
+def test_r5_briefing_not_ready_blocks_orders_and_publishes(tmp_path, monkeypatch):
+    # Donald's briefing wants the news read outside simulation; pin the mode so another file's leak cannot change
+    # which sources this test needs (seed_briefing_data seeds the simulation set)
+    monkeypatch.setitem(settings.data, "data_mode", "simulation")
+
     async def go():
         db = await Database(tmp_path / "r5.sqlite").connect()
         s = mk_settings(tmp_path)
@@ -478,9 +482,16 @@ def client():
     bot_mod._bot = None
 
 
-def test_api_rules_apply_to_every_account(client):
+def test_api_rules_apply_to_every_account(client, monkeypatch):
     db = client.app.state.db
     client.portal.call(db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    # R5 binds EVERY account (Donald's finding 5): with the ships not read yet, a donald order is refused with the
+    # blockers as text, and nothing is stored
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 100, "account": "donald",
+                                                "origin": "dashboard"})
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"].startswith("briefing not ready (R5): ") and len(r.json()["detail"]) > len("briefing not ready (R5): ")
+    assert client.get("/api/trading/orders?account=donald").json() == []
     for account in ("bot", "jeffrey", "donald"):
         r = client.post("/api/trading/order", json={"symbol": "CL=F", "side": "buy", "qty": 1, "account": account})
         assert r.status_code == 422 and r.json()["detail"] == "futures are not tradable (R1: never borrow)", account
@@ -489,7 +500,14 @@ def test_api_rules_apply_to_every_account(client):
         assert r.status_code == 422
         r = client.post("/api/trading/order", json={"symbol": "XOM", "side": "buy", "qty": 1, "account": account})
         assert r.status_code == 422 and "R2" in r.json()["detail"]
-    # founders' desks: borrow and short attempts are refused, the account never goes negative
+    # the bot's book without a briefing: R5 refuses too (ships not read yet)
+    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
+    assert r.status_code == 422 and "R5" in r.text
+    # with the briefing ready the desks trade; borrow and short attempts are refused, the account never goes negative
+    async def _ready(db, symbol):
+        return {"ready": True, "blockers": [], "sources": {}, "simulated": True, "summary": "stub", "symbol": symbol,
+                "implementation": "test"}
+    monkeypatch.setattr(bot_mod, "build_briefing", _ready)
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 5000, "account": "jeffrey"})
     assert r.status_code == 422 and "R1" in r.text
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "sell", "qty": 1, "account": "donald"})
@@ -497,13 +515,11 @@ def test_api_rules_apply_to_every_account(client):
     r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 100, "account": "donald"})
     assert r.status_code == 200 and r.json()["status"] == "filled"
     pf = client.get("/api/trading/portfolio?account=donald").json()
-    assert pf["cash"] == pytest.approx(100_000 - 100 * 75.01) and pf["zero_halted"] is False
-    # the bot's book without a briefing: R5 refuses (ships not read yet)
-    r = client.post("/api/trading/order", json={"symbol": "USO", "side": "buy", "qty": 1})
-    assert r.status_code == 422 and "R5" in r.text
-    # orders carry kind / trim / has_briefing
+    assert pf["cash"] == pytest.approx(100_000 - 100 * 75.01) and pf["zero_halted"] is False and pf["replay_id"] is None
+    # orders carry kind / trim / has_briefing; the briefing is stored with a desk order too (finding 5)
     rows = client.get("/api/trading/orders?account=donald").json()
-    assert rows and rows[0]["kind"] == "manual" and rows[0]["trim"] is False and "has_briefing" in rows[0]
+    assert rows and rows[0]["kind"] == "manual" and rows[0]["trim"] is False and rows[0]["has_briefing"] is True
+    assert json.loads(rows[0]["briefing_json"])["ready"] is True
 
 
 def test_api_briefing_and_practice_endpoints(client):
@@ -519,7 +535,7 @@ def test_api_briefing_and_practice_endpoints(client):
     assert p["verdict"] in ("health-check", "running", "eligible")
 
 
-def test_api_zero_halt_and_reset(client):
+def test_api_zero_halt_and_reset(client, ready_briefing):
     db = client.app.state.db
     client.portal.call(plant_legacy_short, db, "jeffrey", 2000, 75.0)
     bot = client.app.state.scheduler.bot

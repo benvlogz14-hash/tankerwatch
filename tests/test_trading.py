@@ -25,7 +25,7 @@ import pytest  # noqa: E402
 from tankerwatch.bus import bus  # noqa: E402
 from tankerwatch.config import Settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import Order, Portfolio, PricePoint, Signal, TradingPosition, utcnow  # noqa: E402
+from tankerwatch.models import Fill, Order, Portfolio, PricePoint, Signal, TradingPosition, utcnow  # noqa: E402
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
 from tankerwatch.trading.alpaca import PAPER_URL, AlpacaBroker  # noqa: E402
 from tankerwatch.trading.broker import (CONTRACT_MULTIPLIER, ETF_PROXY, FUTURES_REJECT_MSG, PROXY_OF,  # noqa: E402
@@ -565,15 +565,18 @@ def test_paper_accounts_bookkeeping(tmp_path):
 def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
     """During a replay a market order fills at the first bar strictly after the decision (never a price already
     shown), the fill records that bar (``Fill.bar_ts``) and both rows carry the replay id."""
+    from tankerwatch import replay as replay_mod
     from tankerwatch.trading import paper as paper_mod
 
     async def go():
         db = await new_db(tmp_path)
         pb = PaperBroker(db, 100_000)
         await pb.connect()
+        await pb.mark("USO", 99.00)                              # today's price: the practice market
         t0 = utcnow() - timedelta(minutes=30)
-        await pb.mark("USO", 75.00, ts=t0)                       # the bar the trader has seen
-        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: "rp-test")
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-test")
+        await pb.mark("USO", 75.00, ts=t0)                       # the replayed bar the trader has seen
+        assert pb.marks == {"USO": 75.0} and pb.marks_for(None) == {"USO": 99.0}   # marks are partitioned (finding 3)
         order = await pb.submit(mk_order(symbol="USO", qty=100))
         assert order.status == "submitted" and order.replay_id == "rp-test"
         assert "awaiting next replay bar" in (order.note or "")
@@ -593,17 +596,203 @@ def test_paper_replay_order_rests_until_the_next_bar(tmp_path, monkeypatch):
         assert round(await pb.cash(), 2) == round(100_000 - 100 * 76.01, 2)
         stored = (await db.orders(replay_id="rp-test"))[0]
         assert stored.status == "filled" and stored.replay_id == "rp-test"
-        # outside a replay the behaviour is unchanged: a market order fills at the current mark
-        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: None)
+        # the practice book never saw any of it (finding 3)
+        assert await pb.cash("bot", replay_id=None) == 100_000 and await db.fills(replay_id=None) == []
+        # outside a replay the behaviour is unchanged: a market order fills at the current (practice) mark
+        monkeypatch.setattr(replay_mod, "current_id", lambda: None)
         o2 = await pb.submit(mk_order(symbol="USO", qty=10))
         assert o2.status == "filled" and o2.replay_id is None
+        assert (await db.fills())[-1].price == 99.01 and await pb.cash() == pytest.approx(100_000 - 10 * 99.01)
         await db.close()
+    asyncio.run(go())
+
+
+def test_paper_books_are_partitioned_by_replay(tmp_path, monkeypatch):
+    """Finding 3: a replay opens a fresh $100k book per account, kept apart from the practice books; the practice
+    books come back untouched when the replay ends; a second replay starts fresh again; both survive a restart."""
+    from tankerwatch import replay as replay_mod
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 80.0)
+        d = Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="buy", qty=100, account="donald")
+        assert (await pb.submit(d)).status == "filled"                      # practice: donald holds 100 USO
+        assert await pb.cash("donald") == pytest.approx(100_000 - 100 * 80.01)
+        # --- replay 1 starts: every account trades a fresh book -------------------------------------------------
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-1")
+        rows = {r["account"]: r for r in await pb.accounts()}
+        assert set(rows) >= {"bot", "jeffrey", "donald"}
+        assert all(r["replay_id"] == "rp-1" and r["equity"] == 100_000 and r["cash"] == 100_000
+                   and r["positions_count"] == 0 and r["day_pnl"] == 0 for r in rows.values())
+        assert await pb.positions("donald") == [] and await pb.exposure("USO", "donald") == 0
+        # the leftover 100 USO cannot be sold in the replay (R2 on the fresh book), so no phantom +19.8 %
+        with pytest.raises(OrderRejected) as ei:
+            await pb.submit(Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="sell", qty=100, account="donald"))
+        assert "R2" in str(ei.value)
+        t = utcnow() - timedelta(days=10)
+        await pb.mark("USO", 50.0, ts=t)                                       # a replayed bar
+        o = await pb.submit(Order(id=new_order_id(), ts=t, symbol="USO", side="buy", qty=200, account="donald"))
+        await pb.mark("USO", 52.0, ts=t + timedelta(days=1))                   # next bar: the replay order fills
+        assert (await pb.order_status(o.id)).status == "filled"
+        assert await pb.cash("donald") == pytest.approx(100_000 - 200 * 52.01)
+        assert (await pb.positions("donald"))[0].qty == 200
+        # explicit books: the practice book is untouched and still valued at its own (practice) mark
+        pf = await pb.portfolio_for("donald", None)
+        assert pf.positions[0].qty == 100 and pf.cash == pytest.approx(100_000 - 100 * 80.01)
+        assert pf.positions[0].market_price == 80.0
+        assert (await pb.portfolio_for("donald", "rp-1")).positions[0].qty == 200
+        assert (await pb.portfolio_for("jeffrey", "rp-1")).cash == 100_000
+        # ledger partitions
+        assert len(await db.fills(account="donald")) == 1 and (await db.fills(account="donald"))[0].replay_id == "rp-1"
+        assert len(await db.fills(account="donald", replay_id=None)) == 1 and (await db.fills(account="donald", replay_id=None))[0].price == 80.01
+        assert len(await db.fills(account="donald", replay_id="any")) == 2
+        eq = await db.equity_curve(account="donald")
+        assert eq and all(r["replay_id"] == "rp-1" for r in eq)
+        assert all(r["replay_id"] is None for r in await db.equity_curve(account="donald", replay_id=None))
+        # module-level rebuild from the ledger alone (replay scoring after a restart)
+        rebuilt = await paper_mod.portfolio_for(db, "donald", "rp-1", marks={"USO": 52.0})
+        assert rebuilt.positions[0].qty == 200 and rebuilt.cash == pytest.approx(100_000 - 200 * 52.01)
+        assert rebuilt.equity == pytest.approx(100_000 - 200 * 52.01 + 200 * 52.0)
+        # --- replay 1 ends: the practice books come back untouched ------------------------------------------------
+        monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+        rows = {r["account"]: r for r in await pb.accounts()}
+        assert rows["donald"]["replay_id"] is None and rows["donald"]["positions_count"] == 1
+        assert rows["donald"]["cash"] == pytest.approx(100_000 - 100 * 80.01)
+        assert (await pb.positions("donald"))[0].qty == 100 and await pb.equity("jeffrey") == 100_000
+        assert (await db.orders(account="donald"))[0].id == d.id             # the practice ledger only
+        # --- replay 2 starts fresh again (nothing carried over from replay 1 either) ----------------------------
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-2")
+        assert await pb.positions("donald") == [] and await pb.cash("donald") == 100_000
+        assert await db.fills(account="donald") == [] and await db.orders(account="donald") == []
+        # --- restart: every book is rebuilt into its own partition -------------------------------------------------
+        monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+        pb2 = PaperBroker(db, 100_000)
+        await pb2.connect()
+        assert (await pb2.portfolio_for("donald", None)).positions[0].qty == 100
+        assert (await pb2.portfolio_for("donald", "rp-1")).positions[0].qty == 200
+        assert (await pb2.portfolio_for("donald", "rp-2")).cash == 100_000
+        await db.close()
+    asyncio.run(go())
+
+
+def test_paper_never_fills_a_foreign_replay_order(tmp_path, monkeypatch):
+    """Finding 10 (broker side): an order resting from a replay that has ended is cancelled ('replay ended'), never
+    filled at a practice price; a practice limit order waits out a replay instead of filling at a replayed price;
+    ``cancel_replay_orders`` / ``on_replay_end`` cancel eagerly; a stamped foreign order is refused at submit."""
+    from tankerwatch import replay as replay_mod
+    from tankerwatch.trading import paper as paper_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 80.0)
+        # a practice limit buy resting at 60
+        lim = await pb.submit(mk_order(symbol="USO", qty=10, type_="limit", limit=60.0))
+        assert lim.status == "submitted" and [o.id for o in pb.pending_orders] == [lim.id]
+        # replay: a decision rests for the next bar; a replayed bar at 55 must NOT fill the practice limit
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-x")
+        t = utcnow() - timedelta(days=5)
+        await pb.mark("USO", 56.0, ts=t)
+        rp_order = await pb.submit(Order(id=new_order_id(), ts=t, symbol="USO", side="buy", qty=50, account="donald"))
+        assert rp_order.status == "submitted" and rp_order.replay_id == "rp-x"
+        await pb.mark("USO", 55.0, ts=t + timedelta(hours=1))                  # fills the replay order only
+        assert (await pb.order_status(rp_order.id)).status == "filled"
+        assert (await pb.order_status(lim.id)).status == "submitted"           # the practice limit waited
+        assert await pb.cash("bot", replay_id=None) == 100_000
+        # a second replay decision left resting when the replay ends
+        rp_rest = await pb.submit(Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="buy", qty=5, account="donald"))
+        assert rp_rest.status == "submitted"
+        # a stamped order of another replay is refused outright
+        with pytest.raises(OrderRejected) as ei:
+            await pb.submit(Order(id=new_order_id(), ts=utcnow(), symbol="USO", side="buy", qty=1, replay_id="rp-old"))
+        assert "rp-old" in str(ei.value)
+        # the replay ends: the next practice mark cancels the leftover instead of filling it at today's price
+        monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+        await pb.mark("USO", 81.0)
+        left = await pb.order_status(rp_rest.id)
+        assert left.status == "cancelled" and "replay ended" in (left.note or "")
+        assert len(await db.fills(account="donald", replay_id="rp-x")) == 1    # no practice-price fill
+        assert (await pb.order_status(lim.id)).status == "submitted"           # practice limit still resting (81 > 60)
+        await pb.mark("USO", 59.0)
+        assert (await pb.order_status(lim.id)).status == "filled"              # ...and fills on its own market
+        # eager cancellation at replay end (the hook the replay engine calls)
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-y")
+        await pb.mark("USO", 40.0, ts=t)
+        r1 = await pb.submit(Order(id=new_order_id(), ts=t, symbol="USO", side="buy", qty=3, account="jeffrey"))
+        # a resting row of the same replay that only the ledger knows about (another process / before a restart)
+        await db.upsert_order(Order(id="ghost-1", ts=t, symbol="USO", side="buy", qty=1, status="submitted",
+                                    broker="paper", account="donald", replay_id="rp-y"))
+        n = await paper_mod.on_replay_end(db, "rp-y")
+        assert n >= 2
+        assert (await pb.order_status(r1.id)).status == "cancelled" and pb.pending_orders == []
+        ghost = [o for o in await db.orders(account="donald", replay_id="rp-y") if o.id == "ghost-1"][0]
+        assert ghost.status == "cancelled" and "replay ended" in ghost.note
+        assert await paper_mod.on_replay_end(db, "rp-y") == 0                  # idempotent
+        await db.close()
+    asyncio.run(go())
+
+
+def test_paper_zero_in_a_replay_book_halts_the_replay_not_the_practice_account(tmp_path, monkeypatch):
+    """R4 inside a replay: the replay is stopped with reason 'zero' and its resting orders are cancelled; kv
+    ``trading:halted`` stays clear and the practice books keep trading."""
+    from tankerwatch import replay as replay_mod
+    from tankerwatch.trading import paper as paper_mod
+    from tankerwatch.trading.risk import ZERO_HALT_KEY
+
+    class FakeSession:
+        id = "rp-z"
+        stopped: list = []
+
+        async def stop(self, reason="stopped"):
+            self.stopped.append(reason)
+
+    session = FakeSession()
+
+    async def go():
+        db = await new_db(tmp_path)
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        halts: list = []
+        unsub = bus.subscribe("halt", lambda t, d: halts.append(d))
+        try:
+            monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-z")
+            monkeypatch.setattr(replay_mod, "active", lambda: session)
+            # a legacy short row in the replay book (the kind of bad row R4 exists for)
+            t = utcnow() - timedelta(days=3)
+            await db.upsert_order(Order(id="short-z", ts=t, symbol="USO", side="sell", qty=2000, status="filled",
+                                        broker="paper", account="donald", replay_id="rp-z"))
+            await db.add_fill(Fill(order_id="short-z", ts=t, symbol="USO", side="sell", qty=2000, price=75.0,
+                                   account="donald", replay_id="rp-z"))
+            await pb.connect()
+            assert await pb.cash("donald") == pytest.approx(250_000)
+            await pb.mark("USO", 75.0, ts=t)
+            resting = await pb.submit(Order(id=new_order_id(), ts=t, symbol="USO", side="buy", qty=1, type="limit",
+                                            limit_price=50.0, account="jeffrey"))
+            await pb.mark("USO", 130.0, ts=t + timedelta(hours=1))       # donald: 250k - 2000 x 130 < 0
+            await asyncio.sleep(0)                                        # the scheduled stop runs
+            assert session.stopped == ["zero"]
+            assert halts and halts[-1]["reason"] == "zero" and halts[-1]["replay_id"] == "rp-z"
+            assert (await db.get_kv(ZERO_HALT_KEY) or "") == "" and not pb.zero_halted
+            assert (await pb.order_status(resting.id)).status == "cancelled"
+            # the practice accounts are untouched and still trade
+            monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+            await pb.mark("USO", 80.0)
+            o = await pb.submit(mk_order(symbol="USO", qty=1))
+            assert o.status == "filled" and await pb.cash("donald") == 100_000
+        finally:
+            unsub()
+            await db.close()
     asyncio.run(go())
 
 
 def test_bot_on_price_passes_bar_ts_so_replay_orders_fill_on_the_next_bar(tmp_path, settings, ready_briefing, monkeypatch):
     """Replay rule end to end through the bot: ``on_price`` hands ``PricePoint.ts`` to the paper broker, so an
     order decided during a replay rests past the bar already shown and fills on the first later bar."""
+    from tankerwatch import replay as replay_mod
     from tankerwatch.trading import paper as paper_mod
 
     async def go():
@@ -622,7 +811,7 @@ def test_bot_on_price_passes_bar_ts_so_replay_orders_fill_on_the_next_bar(tmp_pa
         monkeypatch.setattr(tb.broker, "mark", spy)
         await tb.on_price("price", PricePoint(symbol="USO", ts=t0, close=75.0, source="test"))
         assert seen == [("USO", 75.0, t0)]                                 # the bar's own timestamp, not "now"
-        monkeypatch.setattr(paper_mod, "active_replay_id", lambda: "rp-bot")
+        monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-bot")
         order = await tb.submit(Order(id="", ts=utcnow(), symbol="USO", side="buy", qty=10))
         assert order.status == "submitted" and order.replay_id == "rp-bot"  # rests: the 75.00 mark was already seen
         assert await db.fills() == []
@@ -682,3 +871,61 @@ def test_bot_submit_checks_r1_and_the_live_lock_before_contacting_the_venue(tmp_
         assert "practice verdict" in str(ei.value) and venue.connects == 0
         await db.close()
     asyncio.run(go())
+
+
+def test_paper_replay_fill_and_equity_are_stamped_with_the_bar(tmp_path, monkeypatch):
+    """Verifier (finding 8, strictly): a replay-book fill and its forced equity snapshot are stamped with the bar
+    they were taken at (``Fill.ts == Fill.bar_ts``), not ``utcnow()``, which drifts a few ms past the hold clock
+    between driver ticks; with the read cap pinned at the hold both rows are readable, nothing later is."""
+    from tankerwatch import models as models_mod
+    from tankerwatch import replay as replay_mod
+
+    async def go():
+        db = await new_db(tmp_path)
+        try:
+            pb = PaperBroker(db, 100_000)
+            await pb.connect()
+            monkeypatch.setattr(replay_mod, "current_id", lambda: "rp-stamp")
+            models_mod.set_clock_offset(timedelta(days=-3))               # a replay: the clock sits in the past
+            t0 = utcnow()
+            await pb.mark("USO", 75.00, ts=t0)
+            order = await pb.submit(mk_order(symbol="USO", qty=10))      # decided at the (offset) clock
+            assert order.status == "submitted" and order.replay_id == "rp-stamp"
+            hold = t0 + timedelta(days=1)                                 # the next day's 23:59:59-style hold point
+            models_mod.set_clock_offset(hold - models_mod.realnow())      # the engine moves the clock to the hold ...
+            await asyncio.sleep(0.01)                                     # ... and it drifts a few ms past it
+            assert utcnow() > hold
+            await pb.mark("USO", 76.00, ts=hold)
+            fills = await db.fills(replay_id="rp-stamp")
+            assert len(fills) == 1 and fills[0].ts == hold and fills[0].bar_ts == hold      # the bar, not utcnow()
+            models_mod.set_read_cap_pin(hold)
+            try:
+                assert models_mod.read_cap() == hold
+                def stamps():
+                    return [datetime.fromisoformat(str(r["ts"])).astimezone(timezone.utc)
+                            for r in rows_cache[-1]]
+                rows_cache = [await db.equity_curve(account="bot", replay_id="rp-stamp")]
+                assert rows_cache[-1] and all(ts <= hold for ts in stamps())
+                assert hold in stamps()                                   # the fill's snapshot sits exactly on the hold
+                # a snapshot stamped after the hold (a scheduler tick a few ms later) is not readable while pinned
+                await db.add_equity(hold + timedelta(milliseconds=2), 1.0, 1.0, account="bot", replay_id="rp-stamp")
+                rows_cache.append(await db.equity_curve(account="bot", replay_id="rp-stamp"))
+                assert all(ts <= hold for ts in stamps())
+            finally:
+                models_mod.set_read_cap_pin(None)
+            assert models_mod.read_cap() > hold                           # unpinned: the (drifting) clock again
+            # a practice (non-replay) fill keeps the clock stamp
+            monkeypatch.setattr(replay_mod, "current_id", lambda: None)
+            models_mod.set_clock_offset(None)
+            await pb.mark("USO", 99.00)
+            before = utcnow()
+            o2 = await pb.submit(mk_order(symbol="USO", qty=1))
+            f2 = next(f for f in await db.fills(replay_id=None) if f.order_id == o2.id)
+            assert f2.bar_ts is None and f2.ts >= before
+        finally:
+            await db.close()
+    try:
+        asyncio.run(go())
+    finally:
+        models_mod.set_read_cap_pin(None)
+        models_mod.set_clock_offset(None)

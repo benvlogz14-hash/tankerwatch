@@ -101,7 +101,10 @@ def test_live_mode_never_shows_simulated_prices(tmp_path):
     with_db(tmp_path, go)
 
 
-def test_simulated_watchlist_every_range(tmp_path):
+def test_simulated_watchlist_every_range(tmp_path, monkeypatch):
+    # with the fleet simulator switched off nobody else prices CL=F, so the Markets module fills it in too
+    monkeypatch.setitem(settings.data["connectors"], "simulator", {**settings.data["connectors"]["simulator"], "enabled": False})
+
     async def go(db):
         assert set(await mk.ensure_simulated(db)) == {"CL=F", "XOM", "FRO"}
         assert await mk.ensure_simulated(db) == []  # only fills gaps
@@ -191,4 +194,38 @@ def test_replay_clock_has_no_five_minute_grace(tmp_path):
             assert await mk.latest_signal_name(db) == "old"
         finally:
             set_clock_offset(None)
+
+
+def test_simulator_owns_its_symbols_and_synth_daily_bars_end_their_day(tmp_path):
+    """PR #20 finding 4 (HANDOFF-C): with the fleet simulator enabled the Markets module writes no second, made-up
+    series for CL=F/BZ=F/USO/BNO (neither at fill-in nor off WTI ticks), removes an older shadow series once, and
+    stamps its own synthetic daily bars at 23:59:59 of their day."""
+    settings.data["connectors"] = {**settings.data["connectors"], "prices": {"symbols": ["CL=F", "USO", "XOM"]}}
+    assert mk.simulator_symbols() >= {"CL=F", "USO", "BNO", "BZ=F"}
+    now = utcnow()
+    oil = {(now - timedelta(days=40 - i)).date().isoformat(): 0.01 for i in range(40)}
+    daily = [b for b in mk.synth_bars("XOM", oil, now, 2) if b.source == "sim:1d"]
+    assert daily and all((b.ts.hour, b.ts.minute, b.ts.second) == (23, 59, 59) for b in daily)
+
+    async def go(db):
+        mk._shadow_series_removed = False
+        stale = now - timedelta(days=3)
+        await db.add_prices([PricePoint(symbol="USO", ts=stale, close=70.0, source="sim:1d"),
+                             PricePoint(symbol="USO", ts=stale + timedelta(hours=1), close=70.5, source="sim:5m"),
+                             PricePoint(symbol="USO", ts=stale + timedelta(hours=2), close=71.0, source="simulator:1d")])
+        assert set(await mk.ensure_simulated(db)) == {"XOM"}            # USO and CL=F are the simulator's
+        left = await db.prices("USO")
+        assert [p.source for p in left] == ["simulator:1d"]              # the shadow series is gone, the simulator's row stays
+        feed = mk.SimEquityFeed(db)
+        await feed.start()
+        seen = []
+        off = bus.subscribe("price", lambda t, p: seen.append(p))
+        try:
+            for px in (70.0, 77.0):
+                await bus.publish("price", PricePoint(symbol="CL=F", ts=now, close=px, source="simulator"))
+        finally:
+            off()
+            await feed.stop()
+        assert {p.symbol for p in seen if p.symbol != "CL=F"} == {"XOM"}  # no beta-derived USO bar
+        assert [p.source for p in await db.prices("USO")] == ["simulator:1d"]
     with_db(tmp_path, go)

@@ -339,7 +339,9 @@ def test_prices_poll_stores_and_publishes(db, monkeypatch):
         unsub()
     assert set(latest) == {"CL=F", "BZ=F", "WTI_SPOT", "BRENT_SPOT", "US_CRUDE_STOCKS_KBBL"}
     assert latest["CL=F"].close == 72.05 and bz.close == 75.25
-    assert len(cl) == 3 and len(stocks) == 2
+    daily = [p for p in cl if p.source == "yahoo:1d"]
+    assert len(cl) == 6 and len(daily) == 3 and len(stocks) == 2          # 1d bars no longer share a key with the 5m bars
+    assert all((p.ts.hour, p.ts.minute, p.ts.second) == (23, 59, 59) for p in daily)   # finding 4a: end-of-day stamps
     assert latest["WTI_SPOT"].ts == datetime(2026, 12, 24, tzinfo=timezone.utc)
     assert {p.symbol for p in published} >= {"CL=F", "BZ=F", "WTI_SPOT"}
     # second poll: history already done -> only 5m calls; EIA / AV throttled by refresh windows

@@ -17,8 +17,8 @@ book), the bot's `RiskManager` (the bot's own orders) and the manual-order route
 | **R1 Never borrow** | No margin, no leverage. A buy may never cost more than the cash in the account; a fill that would make cash negative is refused (and re-checked at fill time for resting limits). Futures — `CL=F`, `BZ=F`, `MCL=F`, anything `=F` — are signal/reference symbols only: **not tradable by the bot or by any account**. | `OrderRejected` / HTTP 422 `futures are not tradable (R1: never borrow)`; `... (R1: never borrow)` for a cash shortfall. `trading.tradable` cannot add a future. |
 | **R2 Cash oil funds, long-only** | Tradable instruments: `USO` (WTI), `BNO` (Brent); `trading.instrument` defaults to `USO`. A sell may never exceed the quantity held (no shorts). Bearish or neutral signal ⇒ the bot **sells to cash and waits**; bullish ⇒ buys up to the ceiling. The bot never profits from a fall, by design. | 422 `... (R2: long only, no short selling)`; `... (R2: cash oil funds only: USO, BNO)`. |
 | **R3 100 % ceiling with auto-trim** | Gross exposure (shares × mark) ≤ `trading.max_gross_pct` × equity after every fill, default 1.0 and **hard-clamped to 1.0** wherever it is read (a config value of 1.5 behaves as 1.0 and logs a warning). `trading.max_notional_pct` is the same ceiling per instrument (default 1.0, clamped). When marks push the **bot's** book above the ceiling the bot places a `trim` sell back under it on the next price tick (also while the drawdown kill switch is on). Manual desks are never trimmed; `GET /api/trading/accounts` flags them with `over_cap: true`. | 422 `... (R3: whole-account ceiling)`; orders with `kind: "trim"` in `GET /api/trading/orders`. |
-| **R4 Never negative, full stop at zero** | With R1+R2 equity cannot go below zero by construction. Belt and braces: if any paper account's equity ≤ 0 or cash < 0 (bug, bad fill, legacy short row) the paper broker cancels every resting order, sets kv `trading:halted = zero`, publishes bus topic `halt`, the bot stops itself and **every** new order in every account is refused (422) until a founder calls `POST /api/trading/reset_halt` (paper only; 422 while `live_enabled`). The bot stays stopped after the reset until started again. | `Portfolio.zero_halted`, `/api/trading/accounts[].zero_halted`. |
-| **R5 Briefing before any trade** | Before the bot submits **any** order — signal, trim, flatten, manual order on its own book — it builds the pre-trade briefing (`tankerwatch.analytics.briefing.build(db, symbol)` when Donald's module is installed, else `tankerwatch.analytics.briefing_fallback`): AIS positions ≤ 30 min old and ≥ 50 live vessels in the last hour, the instrument's price ≤ 30 min old in market hours (≤ 1 day otherwise), signal ≤ 24 h, region stats ≤ 12 h — all measured on the simulated clock in simulation. Not ready ⇒ **no order**, blockers logged as `briefing_failed`, bus topic `briefing` `{ready: false, blockers, symbol}`. The briefing is stored with the order (`orders.briefing_json`) as the "why". The bot also refuses to trade on a cached price older than the same threshold. | `GET /api/trading/briefing?symbol=USO` → the briefing plus `implementation: donald | fallback`. |
+| **R4 Never negative, full stop at zero** | With R1+R2 equity cannot go below zero by construction. Belt and braces: if any paper account's equity ≤ 0 or cash < 0 (bug, bad fill, legacy short row) the paper broker cancels every resting order, sets kv `trading:halted = zero`, publishes bus topic `halt`, the bot stops itself and **every** new order in every account is refused (422) until a founder calls `POST /api/trading/reset_halt` (paper only; 422 while `live_enabled`). The bot stays stopped after the reset until started again. The same condition in a **replay book** halts the **replay** instead (its resting orders are cancelled, `halt` carries the `replay_id` and `scope: "replay"`, the session is stopped with reason `zero`); the practice accounts and the kv flag are left alone. | `Portfolio.zero_halted`, `/api/trading/accounts[].zero_halted`. |
+| **R5 Briefing before any trade** | **Binds every account** (Donald's finding 5: the founders' rule is "read all the data before any trade"). Before the bot submits **any** order — signal, trim, flatten, manual order on its own book — it builds the pre-trade briefing, and `POST /api/trading/order` builds the same briefing for every other book (`jeffrey`, `donald`, the dashboard, any name): not ready ⇒ **422** with `detail` = `briefing not ready (R5): <blockers joined by "; ">` as plain text, no order stored; ready ⇒ the briefing is stored in `orders.briefing_json` of the desk order too. The briefing itself (`tankerwatch.analytics.briefing.build(db, symbol)` when Donald's module is installed, else `tankerwatch.analytics.briefing_fallback`): AIS positions ≤ 30 min old and ≥ 50 live vessels in the last hour, the instrument's price ≤ 30 min old in market hours (≤ 1 day otherwise), signal ≤ 24 h, region stats ≤ 12 h — all measured on the simulated clock in simulation. Not ready ⇒ **no order**, blockers logged as `briefing_failed`, bus topic `briefing` `{ready: false, blockers, symbol}`. The briefing is stored with the order (`orders.briefing_json`) as the "why". The bot also refuses to trade on a cached price older than the same threshold. | `GET /api/trading/briefing?symbol=USO` → the briefing plus `implementation: donald | fallback`. |
 | **R6 Practice protocol** | kv `practice:started_at` is set on the bot's first paper trade. Weeks 1–2 are a health check (every rule followed, every decision explained; P&L too early to judge). Then ≥ 90 days on **real** data (kv `practice:real_days`, maintained by the scheduler; simulated days never count) against buy-and-hold USO. | `GET /api/trading/practice` → `{started_at, days_elapsed, real_days, bot_return_pct, buy_and_hold_uso_return_pct, verdict: health-check | running | eligible, message}`. |
 | **R7 Real money stays OFF** | A non-paper order needs `trading.live_enabled: true` **and** `trading.live_ack: "I UNDERSTAND"` **and** a practice verdict of `eligible` (≥ 90 real days and bot ≥ benchmark). The refusal names the exact missing condition. If the practice report says the bot did not beat holding USO, the app says plainly: *do not use real money*. R1–R5 apply live too. Ryan set the ceiling at 100 % of the account; Jeffrey's warning stands: 100 % in one instrument means every oil move hits the whole account. | 422 `live-trading lock (R7): trading.live_enabled is false` / `... trading.live_ack is not 'I UNDERSTAND'` / `... practice verdict is 'running', 'eligible' required ...`. |
 
@@ -37,10 +37,29 @@ book), the bot's `RiskManager` (the bot's own orders) and the manual-order route
 ## Paper accounts (founders' decision 2026-12-28)
 
 - The paper broker keeps **one independent book per named account**, each opened at
-  `trading.starting_cash` ($100k): `bot` (the signal bot), `jeffrey` and `donald` (the founders'
-  practice desks). Names come from `trading.paper_accounts`; an unknown name is created on first
-  use. Marks are shared (one market); cash, positions, fills and the equity curve are not. **The
-  founders' rules R1–R4 bind every book**: the desks cannot borrow, short or touch futures either.
+  `trading.starting_cash` ($100k; `trading.paper_start_cash` overrides it when set): `bot` (the signal bot),
+  `jeffrey` and `donald` (the founders' practice desks). Names come from `trading.paper_accounts`; an unknown
+  name is created on first use. Marks are shared (one market); cash, positions, fills and the equity curve are
+  not. **The founders' rules R1–R4 bind every book**: the desks cannot borrow, short or touch futures either.
+- **Books are partitioned by replay** (Donald's finding 3). A book is keyed by `(account, replay_id)` with
+  `replay_id = replay.current_id()` at submit / mark time (`NULL` outside a replay). While a replay runs **every**
+  account trades a fresh book with $100,000 cash and no positions; the practice books (`replay_id NULL`) are not
+  touched by replay trades, are not marked with replayed prices (marks are partitioned too) and come back
+  untouched when the replay ends. A new replay id always means a fresh book, so nothing carries over from one
+  replay to the next. `orders`, `fills` and `equity_curve` carry `replay_id`; `GET /api/trading/{portfolio,orders,
+  fills,equity,accounts}` show the **active** book (the running replay's while one runs, the practice book
+  otherwise) and carry a `replay_id` field (`null` = practice). `PaperBroker.portfolio_for(account, replay_id)`
+  and `trading.paper.portfolio_for(db, account, replay_id)` address a book explicitly (replay scoring); the db
+  reads take `replay_id` (`"active"` default, `None` = practice, `"any"` = every partition, admin only).
+  Because everything keys on `replay.current_id()`, a session registers itself as the active replay the moment it
+  takes the clock, **before** its first publish (the start-hold signal makes the bot trade): registering it
+  afterwards let the bot sell the practice book at the replay's price on a headless boot (verifier, finding 3).
+  A replay fill and its equity snapshot are stamped with the bar they were taken at (never a few ms past a hold).
+- **Replay fills (finding 10, broker side).** The broker fills a resting order only while its `replay_id` equals
+  the running replay's (`None` outside a replay): a practice limit order waits out a replay, and an order left
+  over from a replay that has ended is cancelled (`status cancelled`, note `replay ended`) instead of filling at a
+  practice price. `PaperBroker.cancel_replay_orders(replay_id)` / `trading.paper.on_replay_end(db, replay_id)`
+  do that eagerly when the replay stops or finishes (registered through `replay.register_end_hook`).
 - `orders`, `fills` and `equity_curve` carry an `account` column (default `bot`). `POST /api/trading/order`
   and `GET /api/trading/{portfolio,orders,fills,equity}` take `account` (body or `?account=`, default
   `bot`); `GET /api/trading/accounts` lists every account with equity, cash, day P&L, open position
@@ -134,6 +153,11 @@ protocol benchmarks against *holding USO*, not against spot oil).
   `Order.replay_id` and `Fill.replay_id` / `Fill.bar_ts` (replay training mode, see `docs/REPLAY.md`). The bot
   stamps them with `set_if_field()` so it also runs against an older model; `db.upsert_order` keeps stored
   values on status updates and stamps the active replay id itself.
+- **Replay hiding (findings 7 and 8).** While the read cap is earlier than the real clock (a replay, or the
+  simulated clock offset back) `GET /api/vessels` rows and `GET /api/vessels/{mmsi}` carry
+  `hidden_during_replay: true` and `destination` / `eta` (today's values on the statics row) are `null`; the
+  detail's position is the newest one at or before the clock. `GET /api/trading/equity` is capped at the clock
+  and partitioned by `replay_id` (`db.equity_curve`, `equity_between`, `equity_before`).
 - **Routes.** `GET /api/trading/briefing?symbol=USO` → the briefing plus `implementation: donald | fallback`;
   `GET /api/trading/practice` → `{started_at, days_elapsed, real_days, bot_return_pct,
   buy_and_hold_uso_return_pct, beats_benchmark, verdict, message}`; `POST /api/trading/reset_halt` →
@@ -144,8 +168,10 @@ protocol benchmarks against *holding USO*, not against spot oil).
   the scheduler's `_job_practice` (live/hybrid only, a UTC day counts once, only with a live AIS connector and
   a non-simulated price younger than a day). `GET /api/trading/practice` uses `0` real days when missing.
 - **Paper Desk (Donald).** The instrument list is `USO`/`BNO` only; the server answers 422 for any `=F` symbol
-  (`futures are not tradable (R1: never borrow)`), for a sell above the holding (`R2`) and for a buy above cash
-  (`R1`) — for every account, dashboard included. In simulation the simulator emits a price tick at least every
+  (`futures are not tradable (R1: never borrow)`), for a sell above the holding (`R2`), for a buy above cash
+  (`R1`) and, before any of the book checks, for a briefing that is not ready (`briefing not ready (R5): ...`,
+  finding 5) — for every account, dashboard included. During a replay the accounts list shows the replay books
+  (`replay_id` set, $100k fresh) and the practice books return when it ends. In simulation the simulator emits a price tick at least every
   15 simulated minutes so the R5 price-freshness rule can pass.
 
 ## Known failure modes of the signal
