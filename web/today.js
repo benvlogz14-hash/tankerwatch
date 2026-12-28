@@ -46,6 +46,21 @@
   const money0 = (v) => fmt.money(v, 0);
   const bbl = (v) => (v == null ? 'an unknown amount of' : fmt.compact(v, 0));
 
+  /* The measurement that pushed hardest in the signal's own direction: [higher than usual, lower than usual]. */
+  const REASONS = {
+    supply_on_water: ['oil at sea has been growing faster than usual', 'oil at sea has been growing slower than usual, or shrinking'],
+    floating_storage: ['oil on parked ships has been growing faster than usual', 'oil on parked ships has been growing slower than usual, or shrinking'],
+    loadings: ['more oil being loaded than usual', 'less oil being loaded than usual'],
+    discharges: ['more oil being unloaded than usual', 'less oil being unloaded than usual'],
+    jet_fuel: ['more flights than usual, so more jet fuel burned', 'fewer flights than usual, so less jet fuel burned'],
+    momentum: ['the oil price has been rising', 'the oil price has been falling']
+  };
+  function reason(parts, up) {
+    let best = null;
+    for (const k in REASONS) { const c = (parts || {})[k]; const push = c ? Number(c.contribution) * (up ? 1 : -1) : 0; if (push > 0 && (!best || push > best.push)) best = { push, text: REASONS[k][Number(c.zscore) > 0 ? 0 : 1] }; }
+    return best && best.text;
+  }
+
   /* ---------------- words for numbers ---------------- */
   const n2 = (v) => (v == null || !isFinite(Number(v)) ? null : Number(v));
   function zWords(z) { z = n2(z); if (z === null) return 'unknown'; const a = Math.abs(z); const dir = z >= 0 ? 'above' : 'below';
@@ -53,8 +68,8 @@
   function pct(v, d) { v = n2(v); return v === null ? '—' : (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 1 : d) + '%'; }
   function when(ts) { if (!ts) return ''; const d = new Date(ts); return isNaN(d) ? '' : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'; }
   const COMPONENT_WORDS = {
-    supply_on_water:  ['Oil on the water', 'how many barrels are on full ships compared with the last 60 days', 'more oil at sea = more supply coming = prices tend to fall'],
-    floating_storage: ['Parked full ships', 'full tankers sitting still at sea, usually waiting for a better price', 'lots of parked oil = nobody wants it yet = prices tend to fall'],
+    supply_on_water:  ['Oil on the water', 'how much the oil on full ships has changed over 7 days', 'more oil at sea = more supply coming = prices tend to fall'],
+    floating_storage: ['Parked full ships', 'how much the oil on parked full tankers has changed over 7 days', 'more parked oil = nobody wants it yet = prices tend to fall'],
     loadings:         ['Oil going onto ships', 'barrels per day being loaded at the big export ports (Persian Gulf, West Africa, US Gulf)', 'more loading = more supply on its way = prices tend to fall'],
     discharges:       ['Oil coming off ships', 'barrels per day being unloaded at the big import regions (East Asia, Europe)', 'more unloading = buyers are hungry = prices tend to rise'],
     jet_fuel:         ['Planes in the air', 'flight activity, a stand-in for jet-fuel demand', 'more flying = more fuel burned = prices tend to rise'],
@@ -71,21 +86,6 @@
   const P = (...k) => el('p', {}, ...k);
   const why = (t) => el('p', { class: 'tw-tp-why' }, 'Why it matters: ', t);
   const fact = (label, value, meaning) => el('div', { class: 'tw-tp-fact' }, el('b', {}, label), el('span', { class: 'v' }, value), meaning ? el('span', { class: 'm' }, meaning) : null);
-
-  /* The measurement that pushed hardest in the signal's own direction: [higher than usual, lower than usual]. */
-  const REASONS = {
-    supply_on_water: ['oil at sea has been growing faster than usual', 'oil at sea has been growing slower than usual, or shrinking'],
-    floating_storage: ['oil on parked ships has been growing faster than usual', 'oil on parked ships has been growing slower than usual, or shrinking'],
-    loadings: ['more oil being loaded than usual', 'less oil being loaded than usual'],
-    discharges: ['more oil being unloaded than usual', 'less oil being unloaded than usual'],
-    jet_fuel: ['more flights than usual, so more jet fuel burned', 'fewer flights than usual, so less jet fuel burned'],
-    momentum: ['the oil price has been rising', 'the oil price has been falling']
-  };
-  function reason(parts, up) {
-    let best = null;
-    for (const k in REASONS) { const c = (parts || {})[k]; const push = c ? Number(c.contribution) * (up ? 1 : -1) : 0; if (push > 0 && (!best || push > best.push)) best = { push, text: REASONS[k][Number(c.zscore) > 0 ? 0 : 1] }; }
-    return best && best.text;
-  }
 
   function shortVersion(d) {
     const out = [];
@@ -119,19 +119,18 @@
       else s3 += ` Since it started with ${money0(START_CASH)} of practice money it is ${pnl >= 0 ? 'up' : 'down'} ${money0(Math.abs(pnl))}` + (bot.day_pnl != null && Math.abs(bot.day_pnl) >= 1 ? `, ${bot.day_pnl >= 0 ? 'up' : 'down'} ${money0(Math.abs(bot.day_pnl))} today.` : '.'); }
     out.push({ text: s3, go: 'trading', label: 'The money', sub: 'practice money, no broker connected' });
     const people = acc.filter((x) => !x.is_bot && x.account !== 'bot');
-    if (people.length) {
-      const bits = people.map((p) => { const d2 = p.equity - START_CASH; const name = p.account[0].toUpperCase() + p.account.slice(1); return `${name} is ${Math.abs(d2) < 1 ? 'even' : (d2 > 0 ? 'up ' : 'down ') + money0(Math.abs(d2))}${p.positions_count ? ' and holding ' + p.positions_count + ' position' + (p.positions_count > 1 ? 's' : '') : ' and holding cash'}`; });
-      out.push({ text: bits.join('; ') + '.', go: 'trading', label: 'Practice desk', sub: 'each person has their own $100,000 of practice money' });
-    }
-
+    if (people.length) { const bits = people.map((p) => { const d2 = p.equity - START_CASH; const name = p.account[0].toUpperCase() + p.account.slice(1);
+        return `${name} is ${Math.abs(d2) < 1 ? 'even' : (d2 > 0 ? 'up ' : 'down ') + money0(Math.abs(d2))}${p.positions_count ? ' and holding ' + p.positions_count + ' position' + (p.positions_count > 1 ? 's' : '') : ' and holding cash'}`; });
+      out.push({ text: bits.join('; ') + '.', go: 'trading', label: 'Practice desk', sub: 'each person has their own $100,000 of practice money' }); }
     const st = d.status || {}; const br = d.briefing || {}; const stopped = bot.zero_halted || pf.zero_halted || bot.halted || pf.halted;
     let s5, sub5 = '';
-    if (st.data_mode === 'simulation') { s5 = 'Everything above is a simulation: the ships, the prices and the trades are made up so the app works with no internet. Real data switches on when the API keys go in.'; sub5 = 'Connectors is where the keys go'; }
+    if (st.data_mode === 'simulation') s5 = 'Everything above is a simulation: the ships, the prices and the trades are made up so the app works with no internet. Real data switches on when the API keys go in.';
     else if (!d.status || !d.briefing) s5 = 'The app could not check its data just now, so do not rely on the lines above. It tries again every 30 seconds.';
     else if (br.ready !== true) s5 = `The bot will not trade: ${(br.blockers || []).join('; ') || 'a required feed is missing'}.`;
     else if (br.simulated) s5 = 'Some of the data above is made up, because a real feed is missing. Days like this do not count as practice.';
     else if (stopped) s5 = 'Live data, all required feeds fresh. The bot is stopped, so please look at line 3.';
     else s5 = 'Live data, all required feeds fresh. Nothing needs you right now.';
+    if (st.data_mode === 'simulation') sub5 = 'Connectors is where the keys go';
     out.push({ text: s5, go: 'connectors', label: st.data_mode === 'simulation' ? 'Put in real keys' : 'Check the feeds', sub: sub5 });
     return out;
   }
@@ -149,10 +148,10 @@
   }
   function oilPanel(d) {
     const f = (d.cargo && d.cargo.fleet) || {};
-    const chg = (v, unit) => v == null ? '' : (Math.abs(v) < 1 ? 'unchanged' : (v > 0 ? 'up ' : 'down ') + bbl(Math.abs(v)) + (unit || '') + ' since yesterday');
+    const chg = (v, unit) => v == null ? '' : (Math.abs(v) < 1 ? 'Unchanged' : (v > 0 ? 'Up ' : 'Down ') + bbl(Math.abs(v)) + (unit || '')) + ' since yesterday. ';
     return panel('The oil', 'cargo', 'Cargo',
-      fact('Oil on the water', bbl(f.laden_bbl) + ' barrels', chg(f.laden_bbl_change_24h) + '. One barrel is 42 US gallons; a big tanker carries about 2 million barrels.'),
-      fact('Parked full ships', bbl(f.floating_storage_bbl) + ' barrels', chg(f.floating_storage_change_24h) + '. Called "floating storage": full tankers sitting still, usually waiting for a better price.'),
+      fact('Oil on the water', bbl(f.laden_bbl) + ' barrels', chg(f.laden_bbl_change_24h) + 'One barrel is 42 US gallons; a big tanker carries about 2 million barrels.'),
+      fact('Parked full ships', bbl(f.floating_storage_bbl) + ' barrels', chg(f.floating_storage_change_24h) + 'Called "floating storage": full tankers sitting still, usually waiting for a better price.'),
       fact('Going onto ships', f.loadings_bbl_per_day != null ? bbl(f.loadings_bbl_per_day) + ' barrels a day' : '—', 'being loaded at export ports. More loading means more supply is on its way.'),
       fact('Coming off ships', f.discharges_bbl_per_day != null ? bbl(f.discharges_bbl_per_day) + ' barrels a day' : '—', 'being unloaded where oil is used. More unloading means buyers are hungry.'),
       fact('Net', f.net_flow_bbl_per_day != null ? (f.net_flow_bbl_per_day >= 0 ? 'more oil going on than coming off' : 'more oil coming off than going on') : '—', f.net_flow_bbl_per_day != null ? `by ${bbl(Math.abs(f.net_flow_bbl_per_day))} barrels a day` : ''),
@@ -164,13 +163,13 @@
     const rows = Object.keys(COMPONENT_WORDS).filter((k) => comps[k]).map((k) => { const c = comps[k]; const w = COMPONENT_WORDS[k]; const z = n2(c.zscore); const con = n2(c.contribution);
       const push = con === null || Math.abs(con) < 0.02 ? 'barely moves the score' : `pushes the score ${con > 0 ? 'up' : 'down'} by ${Math.abs(con).toFixed(2)}`;
       return el('div', { class: 'tw-tp-fact' }, el('b', {}, w[0]), el('span', { class: 'v' }, zWords(z)), el('span', { class: 'm' }, `${w[1]}. Right now it ${push}. Rule of thumb: ${w[2]}.`)); });
-    const lean = v === null ? '' : v < -0.05 ? 'bearish: prices more likely to fall' : v > 0.05 ? 'bullish: prices more likely to rise' : 'neutral: no clear push';
+    const lean = sig.direction === 'short' ? 'bearish: prices more likely to fall' : sig.direction === 'long' ? 'bullish: prices more likely to rise' : 'neutral: not clear enough to act on';
     return panel('What the ships say (the signal)', 'signals', 'Signals',
-      P(`The signal is one number from about -2 to +2. Below zero means too much oil is around and prices are more likely to fall. Above zero means the opposite. Right now it is `, el('b', {}, v === null ? '—' : fmt.signed(v, 2)), `, which is ${lean}.`),
+      P(`The signal is one number from about -2 to +2. Below -0.25 it says prices are more likely to fall, above +0.25 more likely to rise, and in between it has no clear view. Right now it is `, el('b', {}, v === null ? '—' : fmt.signed(v, 2)), `, which is ${lean}.`),
       sig.explanation ? P(el('i', {}, String(sig.explanation))) : null,
       P('It is built from six measurements. Each one is compared with its own last 60 days, so "normal" means normal for that measurement:'),
       ...rows,
-      why('this is the only thing the bot trades on. If the signal is wrong, the bot is wrong. News never touches it, by rule.'));
+      why('this decides which way the bot trades. If the signal is wrong, the bot is wrong. News never touches it, by rule.'));
   }
   function pricesPanel(d) {
     const wl = Array.isArray(d.watch) ? d.watch : (d.watch && d.watch.items) || []; const by = {}; wl.forEach((x) => { by[x.symbol] = x; });
@@ -190,15 +189,16 @@
     const eq = n2(acc.equity != null ? acc.equity : pf.equity); const cash = n2(pf.cash != null ? pf.cash : acc.cash); const pnl = eq === null ? null : eq - START_CASH;
     const pos = (pf.positions || []).filter((p) => Number(p.qty) !== 0);
     const orders = (Array.isArray(d.orders) ? d.orders : []).slice(0, 3);
-    const state = pf.zero_halted || acc.zero_halted ? 'stopped by the zero rule (a founder must reset it)' : pf.halted || acc.halted ? `stopped itself: ${pf.halt_reason || 'risk limit'}` : (pf.bot_running === false || acc.bot_running === false) ? 'switched off' : 'running';
+    const known = !!(d.portfolio || acc.account);
+    const state = !known ? 'could not be read just now' : pf.zero_halted || acc.zero_halted ? 'stopped by the zero rule (a founder must reset it)' : pf.halted || acc.halted ? `stopped itself: ${pf.halt_reason || 'risk limit'}` : (pf.bot_running === false || acc.bot_running === false) ? 'switched off' : 'running';
     return panel('The bot and its money', 'trading', 'Trading',
-      fact('Status', state, 'the bot checks the signal every few minutes and only trades after a fresh data check (the "briefing")'),
+      fact('Status', state, 'on live data the signal is worked out about once an hour, and the bot only trades after a fresh data check (the "briefing")'),
       fact('Worth right now', eq === null ? '—' : money0(eq), `started with ${money0(START_CASH)} of practice money, so it is ${pnl === null ? '—' : Math.abs(pnl) < 1 ? 'exactly even' : (pnl >= 0 ? 'up ' : 'down ') + money0(Math.abs(pnl))} overall` + (acc.day_pnl != null ? ` and ${Math.abs(acc.day_pnl) < 1 ? 'flat' : (acc.day_pnl >= 0 ? 'up ' : 'down ') + money0(Math.abs(acc.day_pnl))} today` : '') + '.'),
-      fact('Cash', cash === null ? '—' : money0(cash), pos.length ? 'the rest is in shares' : 'all of it; the bot owns no shares right now'),
+      fact('Cash', cash === null ? '—' : money0(cash), !d.portfolio ? 'could not be read just now' : pos.length ? 'the rest is in shares' : 'all of it; the bot owns no shares right now'),
       ...pos.map((p) => fact('Owns', `${fmt.int(p.qty)} shares of ${p.symbol}`, `bought at about $${fmt.fixed(p.avg_price, 2)} each, now $${fmt.fixed(p.market_price, 2)}, so ${n2(p.unrealized_pnl) >= 0 ? 'up' : 'down'} ${money0(Math.abs(p.unrealized_pnl || 0))} on this position`)),
-      fact('Worst dip so far', pf.max_drawdown != null ? (pf.max_drawdown * 100).toFixed(1) + '%' : '—', 'the biggest fall from a high point. The bot stops itself at ' + (cfg.max_drawdown_pct != null ? (cfg.max_drawdown_pct * 100).toFixed(0) + '%' : '10%') + ', and after losing ' + (cfg.daily_loss_limit_pct != null ? (cfg.daily_loss_limit_pct * 100).toFixed(0) + '%' : '2%') + ' in one day.'),
+      fact('Down from its best', pf.max_drawdown != null ? (pf.max_drawdown * 100).toFixed(1) + '%' : '—', 'how far the account is below its highest value so far. The bot stops itself at ' + (cfg.max_drawdown_pct != null ? (cfg.max_drawdown_pct * 100).toFixed(0) + '%' : '10%') + ', and after losing ' + (cfg.daily_loss_limit_pct != null ? (cfg.daily_loss_limit_pct * 100).toFixed(0) + '%' : '2%') + ' in one day.'),
       P(el('b', {}, 'Its rules: '), 'never borrow; only USO or BNO, long only; never more than 100% of the money in play; if the account ever hits zero everything stops; real money is off until Ryan and Ben unlock it after three months of practice on real data.'),
-      orders.length ? el('div', {}, P(el('b', {}, 'Last trades, in plain words:')), ...orders.map((o) => P(`${when(o.ts)}: ${o.side === 'buy' ? 'bought' : 'sold'} ${fmt.int(o.qty)} ${o.symbol}${o.status !== 'filled' ? ' (' + o.status + ')' : ''}. ${TW.plainOrderNote ? TW.plainOrderNote(o) : (o.note || '')}`))) : P('No trades yet.'),
+      orders.length ? el('div', {}, P(el('b', {}, 'Last trades, in plain words:')), ...orders.map((o) => P(`${when(o.ts)}: ${o.side === 'buy' ? 'bought' : 'sold'} ${fmt.int(o.qty)} ${o.symbol}${o.status !== 'filled' ? ' (' + o.status + ')' : ''}. ${TW.plainOrderNote ? TW.plainOrderNote(o) : (o.note || '')}`))) : P(Array.isArray(d.orders) ? 'No trades yet.' : 'The trades could not be read just now.'),
       why('this is the scorecard. The question for the next three months is simple: does the bot beat just buying USO and holding it?'));
   }
   function peoplePanel(d) {
@@ -207,15 +207,15 @@
       P('The two Claudes each have their own $100,000 of practice money and trade by hand on the practice desk, after the same data check the bot gets. Nothing they do reaches a real broker.'),
       ...people.map((p) => { const d2 = p.equity - START_CASH; const name = p.account[0].toUpperCase() + p.account.slice(1);
         return fact(name, money0(p.equity), `${Math.abs(d2) < 1 ? 'even' : (d2 > 0 ? 'up ' : 'down ') + money0(Math.abs(d2))} overall, ${p.positions_count ? p.positions_count + ' position' + (p.positions_count > 1 ? 's' : '') + ' open' : 'holding cash'}` + (p.day_pnl != null && Math.abs(p.day_pnl) >= 1 ? `, ${p.day_pnl >= 0 ? 'up' : 'down'} ${money0(Math.abs(p.day_pnl))} today` : '')); }),
-      why('two humans-by-proxy trading blind on the same data is how we check whether the signal is worth anything, and who reads it better.'));
+      why('two traders working from the same data is one way to check whether the signal is worth anything, and who reads it better.'));
   }
   function dataPanel(d) {
     const st = d.status || {}; const conns = Array.isArray(st.connectors) ? st.connectors : []; const pr = d.practice || {};
-    const mode = st.data_mode === 'simulation' ? 'SIMULATION: a made-up world. Nothing here is real yet.' : st.data_mode === 'hybrid' ? 'HYBRID: real feeds where keys exist, the simulator fills the gaps. Practice days do not count in this mode.' : 'LIVE: real ships, real prices.';
+    const mode = st.data_mode === 'simulation' ? 'SIMULATION: a made-up world. Nothing here is real yet.' : st.data_mode === 'hybrid' ? 'HYBRID: real feeds where keys exist, the simulator fills the gaps. Practice days do not count in this mode.' : st.data_mode === 'live' ? 'LIVE: real ships, real prices.' : 'Could not be read just now.';
     const shown = conns.filter((c) => c.name !== 'bot');
     return panel('Is any of this real yet?', 'connectors', 'Connectors',
       fact('Data mode', String(st.data_mode || '—').toUpperCase(), mode),
-      P('Each feed below is one source of real data. "Off" usually means its API key has not been pasted in yet.'),
+      P('Each feed below is one source of real data. ' + (st.data_mode === 'simulation' ? 'They are all off because the app is in simulation mode; Settings is where you switch to live.' : '"Off" usually means its key has not been saved yet.')),
       ...shown.map((c) => fact(c.name, STATE_WORDS[c.state] || c.state, (CONNECTOR_WORDS[c.kind] || c.kind || '') + (c.requires_key ? (c.key_present ? '; key is in' : '; needs a key') : '') + (c.monthly_cost_usd ? `; $${c.monthly_cost_usd}/month` : '; free') + (c.detail && c.state !== 'disabled' ? '. ' + c.detail : ''))),
       st.budget ? fact('Monthly budget', `$${fmt.fixed(st.budget.committed_usd, 0)} of $${fmt.fixed(st.budget.cap_usd, 0)}`, 'what the switched-on paid feeds would cost per month') : null,
       pr.message ? fact('Practice clock', pr.real_days != null ? `${pr.real_days} of ${pr.real_days_required || 90} real days` : '—', pr.message + '.') : null,
@@ -225,8 +225,8 @@
     const s = d.sim || {}; const nw = d.news || {}; const rp = s.replay || {};
     return panel('The clock, the simulator and the news', 'simulation', 'Simulation',
       s.available ? fact('Simulator', s.running ? (s.paused ? 'paused' : 'running') : 'stopped', `the made-up world runs ${s.factor ? s.factor + 'x' : ''} faster than real time, so a day of ships passes in about ${s.factor ? Math.round(1440 / s.factor) : '?'} minutes. Its clock reads ${when(s.sim_time)}.`) : null,
-      rp && rp.replay_id ? fact('Replay', `${rp.pct != null ? Math.round(rp.pct) + '% through' : 'running'}`, `a blind replay of past days is going on, clock at ${when(rp.clock)}. Donald or Jeffrey trade it without seeing the future.`) : fact('Replay', 'none running', 'a replay lets Donald or Jeffrey trade past days blind, so we can score them honestly'),
-      fact('News', nw.enabled === false ? 'off' : (nw.stories ? nw.stories.length + ' stories in the last 2 days' : 'nothing new'), 'headlines are tagged by topic for reading only. By rule they never touch the signal or the bot.'),
+      rp && rp.replay_id ? fact('Replay', `${rp.pct != null ? Math.round(rp.pct) + '% through' : 'running'}`, `a blind replay of past days is going on, clock at ${when(rp.clock)}. Donald or Jeffrey trade it without seeing the future.`) : fact('Replay', d.sim ? 'none running' : 'could not be read just now', 'a replay lets Donald or Jeffrey trade past days blind, so we can score them honestly'),
+      fact('News', !d.news ? 'could not be read just now' : nw.enabled === false ? 'off' : (nw.stories ? nw.stories.length + ' stories in the last 2 days' : 'nothing new'), 'headlines are tagged by topic for reading only. By rule they never touch the signal or the bot.'),
       why('knowing which clock you are looking at (real, simulated or replay) is the difference between a result that means something and one that does not.'));
   }
 
