@@ -24,6 +24,10 @@ CASES = {
     "start the bot": {"do": "bot", "action": "start"}, "Stop the bot!": {"do": "bot", "action": "stop"}, "large text on": {"do": "largeText", "on": True},
     "voice off": {"do": "voice", "on": False}, "Yes.": {"do": "yes"}, "cancel": {"do": "no"}, "refresh": {"do": "refresh"}, "help": {"do": "help"}, "": {"do": "nothing"},
     "buy one contract of oil": {"do": "trade"}, "should we buy oil": {"do": "trade"}, "turn on live trading": {"do": "hands-off"}, "place a trade": {"do": "trade"},
+    "open the simulation": {"do": "open", "page": "simulation"}, "show me the research": {"do": "open", "page": "simulation"},
+    "pause the simulation": {"do": "sim", "action": "pause"}, "resume the simulation": {"do": "sim", "action": "resume"},
+    "speed up the simulation": {"do": "sim", "action": "speed", "by": 2}, "slower": {"do": "sim", "action": "speed", "by": 0.5},
+    "set the speed to 200": {"do": "sim", "action": "speed", "factor": 200}, "run the simulation at 100 times speed": {"do": "sim", "action": "speed", "factor": 100},
 }
 
 

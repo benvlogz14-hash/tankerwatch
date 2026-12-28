@@ -6,7 +6,7 @@
   'use strict';
   const PAGES = {dashboard: ['dashboard', 'home', 'main page', 'front page'], map: ['map', 'world map'], fleet: ['fleet', 'ships', 'vessels', 'tankers', 'ship list'],
     cargo: ['cargo', 'cargoes'], signals: ['signals', 'signal'], trading: ['trading', 'trades', 'trading desk'], connectors: ['connectors', 'connections', 'data feeds', 'feeds'],
-    settings: ['settings', 'options', 'preferences'], markets: ['markets', 'market', 'prices', 'charts', 'chart'], compare: ['compare', 'comparison'], tracker: ['tracker'], news: ['news', 'headlines']};
+    settings: ['settings', 'options', 'preferences'], markets: ['markets', 'market', 'prices', 'charts', 'chart'], compare: ['compare', 'comparison'], tracker: ['tracker'], news: ['news', 'headlines'], simulation: ['simulation', 'simulations', 'simulator', 'research', 'run simulation']};
   const SYMBOLS = {'CL=F': ['wti', 'crude', 'crude oil', 'oil', 'oil price', 'us oil'], 'BZ=F': ['brent'], USO: ['uso', 'oil fund'], BNO: ['bno', 'brent fund'], XOM: ['xom', 'exxon', 'exxonmobil'], CVX: ['cvx', 'chevron'],
     SHEL: ['shel', 'shell'], BP: ['bp'], TTE: ['tte', 'total', 'totalenergies'], COP: ['cop', 'conoco', 'conocophillips'], OXY: ['oxy', 'occidental'], VLO: ['vlo', 'valero'], MPC: ['mpc', 'marathon'], PSX: ['psx', 'phillips 66'],
     FRO: ['fro', 'frontline'], STNG: ['stng', 'scorpio'], DHT: ['dht'], EURN: ['eurn', 'euronav'], INSW: ['insw', 'international seaways'], TNK: ['tnk', 'teekay']};
@@ -16,7 +16,7 @@
   const METRICS = {laden_bbl: ['laden', 'oil at sea', 'barrels'], floating_storage: ['floating storage', 'storage'], loadings: ['loadings', 'loading'], laden_speed: ['speed', 'speeds'], aircraft: ['aircraft', 'planes', 'flights'], signal: ['signal']};
   const HELP = ['Open a page:       "open the map", "go to news", "settings"', 'Charts:            "chart Exxon 1 year", "show me Brent this month"', 'Ships:             "track British Moon", "find Front Altair"',
     'News:              "news about OPEC", "read the news"', 'Compare days:      "compare floating storage"', 'Ask:               "price of WTI", "what is the signal", "how much oil is at sea",', '                   "how are the accounts", "status"',
-    'Practice bot:      "start the bot", "stop the bot"', 'Other:             "refresh", "large text on", "voice on", "clear", "close"', 'I never place trades. For those, use the Paper Desk on the dashboard.'];
+    'Simulation:        "open the simulation", "speed up", "pause the simulation"',     'Practice bot:      "start the bot", "stop the bot"', 'Other:             "refresh", "large text on", "voice on", "clear", "close"', 'I never place trades. For those, use the Paper Desk on the dashboard.'];
 
   // ---- understanding (pure; tests/test_terminal.py) ----
   function tidy(text) {
@@ -55,6 +55,14 @@
     }
     if (/^(buy|sell|short|go long|go short|long)\b|\b(place|enter|make|put in) (a |an |the )?(trade|order)\b|\bshould (i|we) (buy|sell)\b/.test(t)) return {do: 'trade'};
     if (/\b(live|real) (trading|money)\b|\b(api )?keys?\b/.test(t)) return {do: 'hands-off'};
+    if (/\b(simulat\w*|speed|faster|slower)\b/.test(t) && !/\b(dont|do not|never)\b/.test(t)) {
+      if (/\b(pause|stop|freeze|halt)\b/.test(t)) return {do: 'sim', action: 'pause'};
+      if (/\b(resume|unpause|continue|carry on)\b/.test(t)) return {do: 'sim', action: 'resume'};
+      const n = t.match(/\b(\d+)\b/);
+      if (n && /\b(speed|times|faster|x)\b|\bat \d/.test(t)) return {do: 'sim', action: 'speed', factor: +n[1]};
+      if (/\b(faster|speed (\w+ ){0,2}up|speed up)\b/.test(t)) return {do: 'sim', action: 'speed', by: 2};
+      if (/\b(slower|slow (\w+ ){0,2}down)\b/.test(t)) return {do: 'sim', action: 'speed', by: 0.5};
+    }
     if (/\b(news|headlines?|stories)\b/.test(t)) {
       const about = (t.match(/\b(?:about|on|for|regarding)\b (?:the )?(.+)$/) || [])[1], topic = lookup(TOPICS, about || t);
       return {do: 'news', read: asks || /\b(read|tell)\b/.test(t), ...(topic ? {topic} : about ? {q: about} : {})};
@@ -197,6 +205,18 @@
       const ok = window.TWScreens.tracker.pin(v.mmsi, {name: v.name, cls: v.vessel_class});
       go('tracker');
       say(ok ? `Tracking ${v.name}, ${v.state === 'laden' ? 'loaded' : v.state || 'cargo unknown'}${v.destination ? `, heading for ${v.destination}` : ''}.` : 'You can track six ships at a time. Remove one on this page first.', {bad: !ok});
+    },
+    async sim(c) {
+      let s;
+      try { s = await get('/api/sim/status'); } catch (e) { return say('Simulation controls are not available in this build.', {bad: true}); }
+      go('simulation');
+      if (c.action !== 'speed') {
+        await get('/api/sim/pause', {paused: c.action === 'pause'});
+        return say(`The simulated fleet is ${c.action === 'pause' ? 'paused' : 'running'}.`);
+      }
+      const want = Math.max(1, Math.min(600, Math.round(c.factor || s.factor * c.by)));
+      await get('/api/sim/speed', {factor: want});
+      say(`The simulated fleet now runs at ${want} times real speed.`);
     },
     async bot(c) {
       const p = await get('/api/trading/portfolio');
