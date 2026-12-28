@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..db import replay_filter_for
-from ..models import CargoEstimate, Position, RegionStats, utcnow
+from ..models import CargoEstimate, Position, RegionStats, read_cap, utcnow
 from .regions import (EXPORT_REGIONS, IMPORT_REGIONS, REGIONS, port_of, port_role, region_of)
 
 log = logging.getLogger("tankerwatch.fleet")
@@ -123,6 +123,12 @@ def stationary_since(track: list[Position], sog_limit: float = FLOATING_SOG_KN,
     return since
 
 
+def _replay_id() -> str | None:
+    """Id of the running blind replay, else None."""
+    from .. import replay
+    return replay.current_id()
+
+
 async def _load_floating_kv(db: Any) -> dict[int, datetime]:
     cur = await db.conn.execute("SELECT key, value FROM kv WHERE key LIKE ?", (FLOATING_KV_PREFIX + "%",))
     out: dict[int, datetime] = {}
@@ -149,7 +155,8 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
     Side effects: memoises first-seen-stationary timestamps in kv (``floating:<mmsi>``) and
     forgets vessels that have started moving again.
     """
-    known = await _load_floating_kv(db)
+    shared = _replay_id() is None        # a replay must neither read nor rewrite the live memos
+    known = await _load_floating_kv(db) if shared else {}
     candidates: list[Position] = []
     for p in positions:
         est = cargo.get(p.mmsi)
@@ -182,19 +189,20 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
     for p in candidates:
         if p.mmsi in known:
             continue
-        if scans >= max_scans:
+        if shared and scans >= max_scans:      # a replay has no memos to pick the rest up from
             break                       # pick up the rest on the next run
         scans += 1
         since = await _scan(p)
         if since is None:
             continue
         known[p.mmsi] = since
-        await db.set_kv(f"{FLOATING_KV_PREFIX}{p.mmsi}", _iso(since))
+        if shared:
+            await db.set_kv(f"{FLOATING_KV_PREFIX}{p.mmsi}", _iso(since))
 
     min_age = timedelta(days=FLOATING_MIN_DAYS)
     # Spare budget: re-check memoised vessels that do not qualify yet (closest to 7 days first). A memo
     # written off a movement blip can only move *earlier* here, never later.
-    pending = sorted((m for m, ts in known.items() if (now - ts) < min_age), key=lambda m: known[m])
+    pending = sorted((m for m, ts in known.items() if shared and (now - ts) < min_age), key=lambda m: known[m])
     by_mmsi = {p.mmsi: p for p in candidates}
     for mmsi in pending:
         if scans >= max_scans:
@@ -213,20 +221,23 @@ async def floating_storage(db: Any, positions: list[Position], cargo: dict[int, 
 # --------------------------------------------------------------------------------------
 # Loadings / discharges
 # --------------------------------------------------------------------------------------
-async def cargo_deltas(db: Any, since: datetime) -> dict[int, tuple[float, float, float]]:
+async def cargo_deltas(db: Any, since: datetime, until: datetime | None = None) -> dict[int, tuple[float, float, float]]:
     """{mmsi: (draught_delta_m, cargo_bbl_delta, cargo_tonnes_delta)} between the first and last
-    draught-based estimate stored since ``since``.  One aggregate query, no per-vessel work. Reads the stored
+    draught-based estimate stored since ``since`` and no later than ``until`` (default and upper limit: the replay
+    clock, ``read_cap()``; without it a replay counted every loading up to the present day).
+    One aggregate query, no per-vessel work. Reads the stored
     history plus, inside a replay, that replay's own estimates (``db.replay_filter``), never another replay's."""
     part, pp = replay_filter_for(db, "replay_id", "cargo")
+    end = min(until or read_cap(), read_cap())
     cur = await db.conn.execute(
         f"""SELECT c.mmsi, c.id, c.draught_m, c.cargo_bbl, c.cargo_tonnes
              FROM cargo c
-             JOIN (SELECT mmsi, MIN(id) AS lo, MAX(id) AS hi FROM cargo WHERE ts>=? AND draught_m IS NOT NULL AND {part}
+             JOIN (SELECT mmsi, MIN(id) AS lo, MAX(id) AS hi FROM cargo WHERE ts>=? AND ts<=? AND draught_m IS NOT NULL AND {part}
                    GROUP BY mmsi) m
                ON c.mmsi=m.mmsi AND (c.id=m.lo OR c.id=m.hi)
             WHERE m.lo <> m.hi
             ORDER BY c.mmsi, c.id""",
-        (_iso(since), *pp))
+        (_iso(since), _iso(end), *pp))
     rows = await cur.fetchall()
     out: dict[int, tuple[float, float, float]] = {}
     first: dict[int, tuple[float, float, float]] = {}
@@ -271,7 +282,7 @@ async def compute_region_stats(db: Any, now: datetime | None = None) -> list[Reg
         return []
     cargo: dict[int, CargoEstimate] = await db.latest_cargo()
     floating = await floating_storage(db, positions, cargo, now)
-    deltas = await cargo_deltas(db, now - timedelta(hours=EVENT_WINDOW_HOURS))
+    deltas = await cargo_deltas(db, now - timedelta(hours=EVENT_WINDOW_HOURS), now)
 
     accs: dict[str, _Acc] = {name: _Acc() for name in REGIONS}
     glob = _Acc()
