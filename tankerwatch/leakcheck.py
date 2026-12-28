@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable, Optional
 
 from .db import Database
-from .models import clock_offset, read_cap, realnow, set_clock_offset
+from .models import clock_offset, read_cap, realnow, set_clock_offset, end_of_day
 
 log = logging.getLogger("tankerwatch.leakcheck")
 
@@ -432,6 +432,63 @@ async def _probe_aircraft(db: Any, rep: _Report, hours: float) -> None:
     await rep.probe("aircraft.count_history", "read", history)
 
 
+async def _probe_daily_bars(db: Any, rep: _Report, days: int = 14) -> None:
+    """Donald's gap (b): a ``:1d`` bar whose trading day is not over at the clock is a leak whatever its stamp.
+
+    Daily bars are stored at 23:59:59 of their day (finding 4a); a midnight-stamped survivor dated the clock's own
+    day would pass the ``ts <= clock`` cap while holding a close from the trader's future. The stamp checked is the
+    END of the bar's day, so the ordinary "later than the clock" rule catches it."""
+    async def one() -> tuple[list[Any], str, dict[str, Any]]:
+        since = _iso(rep.limit() - timedelta(days=days))
+        cur = await db.conn.execute("SELECT symbol, ts, source FROM prices WHERE source LIKE '%:1d' AND ts<=? AND ts>=?",
+                                    (_iso(rep.limit()), since))
+        rows = await cur.fetchall()
+        ends = [end_of_day(to_ts(r["ts"])) for r in rows]
+        bad = [(r["symbol"], r["ts"], r["source"]) for r, e in zip(rows, ends) if e > rep.limit()]
+        detail = f"{len(rows)} daily bar(s) at or before the clock in the last {days} days; {len(bad)} whose day is not over."
+        if bad:
+            detail += " First: " + ", ".join(f"{sym} {ts} ({src})" for sym, ts, src in bad[:3])
+        return ends, detail, {"bars": len(rows), "day_not_over": len(bad)}
+    await rep.probe("prices.daily_bar_day_over", "read", one)
+
+
+async def _probe_score(db: Any, rep: _Report) -> None:
+    """Donald's gap (a): ``/score`` on a running replay is checked BY VALUE, since a future close carries no late
+    stamp. The benchmark's ``last_close`` must equal the last stored close of its symbol at or before the clock,
+    ``window.as_of`` must not pass the clock, and no timestamp anywhere in the payload may either."""
+    try:
+        from . import replay
+        session = replay.active()
+    except Exception:  # noqa: BLE001
+        session = None
+    if session is None:
+        rep.add("score.by_value", "info", [], "no replay is running; nothing to score.")
+        return
+
+    async def one() -> tuple[list[Any], str, dict[str, Any]]:
+        score = await session.score()
+        stamps: list[datetime] = []
+        _walk_ts(score, stamps)
+        bench = score.get("benchmark_uso") or {}
+        sym = bench.get("symbol") or "USO"
+        cur = await db.conn.execute("SELECT close, ts FROM prices WHERE symbol=? AND ts<=? ORDER BY ts DESC LIMIT 1",
+                                    (sym, _iso(rep.limit())))
+        row = await cur.fetchone()
+        expected = float(row["close"]) if row else None
+        got = bench.get("last_close")
+        extra = {"benchmark_symbol": sym, "last_close": got, "expected_last_close": expected,
+                 "final": score.get("final"), "as_of": (score.get("window") or {}).get("as_of")}
+        if got is not None and expected is not None and abs(float(got) - expected) > 1e-6:
+            # value from a bar the trader has not seen: report it as a stamp after the clock so it counts as a leak
+            cur = await db.conn.execute("SELECT ts FROM prices WHERE symbol=? AND ABS(close-?)<1e-6 AND ts>? ORDER BY ts LIMIT 1",
+                                        (sym, float(got), _iso(rep.limit())))
+            later = await cur.fetchone()
+            stamps.append(to_ts(later["ts"]) if later else rep.limit() + timedelta(seconds=1))
+            return stamps, f"benchmark last_close {got} is not the close at the clock ({expected}); it comes from a later bar.", extra
+        return stamps, f"benchmark last_close {got} equals the close at the clock; {len(stamps)} timestamps in the payload.", extra
+    await rep.probe("score.by_value", "read", one)
+
+
 async def _probe_caps(db: Any, rep: _Report) -> None:
     for table in CAP_TABLES:
         try:
@@ -490,6 +547,8 @@ async def run(db: Any, clock: datetime | str, *, app_client: Any = None, symbols
         await _probe_briefing(db, rep, next(iter(symbols), "USO"))
         await _probe_research(rep, data_dir)
         await _probe_aircraft(db, rep, hours)
+        await _probe_daily_bars(db, rep)
+        await _probe_score(db, rep)
         if app_client is not None:
             await _probe_http(rep, app_client)
         await _probe_caps(db, rep)

@@ -342,3 +342,51 @@ def test_http_leakcheck_on_a_running_step_replay(client, tmp_path: Path):
     assert report["clock"] == st["clock"] and report["in_force"] is True
     assert datetime.fromisoformat(by_name(report)["markets.latest_price"]["newest_ts"]) == datetime.fromisoformat(st["clock"]).replace(hour=23, minute=0, second=0)
     assert client.post(f"/api/sim/replay/{rid}/stop").json()["status"] == "stopped"
+
+
+# ------------------------------------------------------------------------------ Donald's gaps (PR #20 follow-up)
+def test_daily_bar_whose_day_is_not_over_is_a_leak(seeded, tmp_path: Path):
+    """Gap (b): a ':1d' bar stamped at midnight of the clock's own day passes the ts cap but holds that day's close."""
+    db, data_dir = seeded, tmp_path
+    day0 = CLOCK.replace(hour=0, minute=0, second=0)
+    run(db.add_prices([PricePoint(symbol="USO", ts=day0, close=55.5, source="yahoo:1d"),
+                       PricePoint(symbol="USO", ts=(CLOCK - timedelta(days=1)).replace(hour=23, minute=59, second=59),
+                                  close=54.0, source="yahoo:1d")]))
+    set_clock_offset(CLOCK - realnow())
+    report = run(leakcheck.run(db, CLOCK, data_dir=data_dir))
+    c = by_name(report)["prices.daily_bar_day_over"]
+    assert c["status"] == "leak" and c["day_not_over"] == 1 and "USO" in c["detail"]
+    # re-stamped at the end of its day the same bar is hidden by the cap, and the check is clean
+    run(db.conn.execute("UPDATE prices SET ts=? WHERE symbol='USO' AND close=55.5", (day0.replace(hour=23, minute=59, second=59).isoformat(),)))
+    run(db.conn.commit())
+    report = run(leakcheck.run(db, CLOCK, data_dir=data_dir))
+    c = by_name(report)["prices.daily_bar_day_over"]
+    assert c["status"] == "ok" and c["day_not_over"] == 0
+
+
+def test_score_is_checked_by_value_on_a_running_replay(client, tmp_path: Path):
+    """Gap (a): the benchmark's last_close must be the close at the clock; a value from a later bar is a leak."""
+    db = client.portal_db
+    client.portal.call(seed, db)
+    day = CLOCK.date().isoformat()
+    r = client.post("/api/sim/replay", json={"start": day, "end": (CLOCK + timedelta(days=3)).date().isoformat(),
+                                             "mode": "step", "symbols": list(SYMBOLS)})
+    rid = r.json()["replay_id"]
+    report = client.get(f"/api/sim/replay/{rid}/leakcheck").json()
+    c = by_name(report)["score.by_value"]
+    assert c["status"] == "ok" and c["last_close"] == c["expected_last_close"] and c["final"] is False, c
+    # a score that quoted a later close would be caught
+    from tankerwatch import replay as rp
+    session = rp.get(rid)
+    real_score = session.score
+
+    async def leaky_score():
+        s = await real_score()
+        s["benchmark_uso"]["last_close"] = 999.0
+        return s
+    session.score = leaky_score  # type: ignore[method-assign]
+    report = client.get(f"/api/sim/replay/{rid}/leakcheck").json()
+    c = by_name(report)["score.by_value"]
+    assert c["status"] == "leak" and "later bar" in c["detail"] and report["ok"] is False
+    session.score = real_score  # type: ignore[method-assign]
+    assert client.post(f"/api/sim/replay/{rid}/stop").json()["status"] == "stopped"

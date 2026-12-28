@@ -308,3 +308,8 @@ Still visible by design, none of it market data: `real_ts`, `scheduler.started_a
 `last_message_at` in `/api/status` and `/api/connectors` (wall-clock housekeeping), `practice.started_at`, and the
 replay's own `end`, `started_real` and `history.latest` in `/api/sim/replay/status` (Jeffrey's chosen window and how
 far the stored history goes).
+
+Two checks judge by **value**, not by stamp (Donald's gaps after PR #20): `score.by_value` (the running replay's
+`/score`: the benchmark's `last_close` must be the stored close at or before the clock, and nothing in the payload may
+be dated later) and `prices.daily_bar_day_over` (a `:1d` bar whose trading day is not over at the clock is a leak,
+whatever its stamp).
