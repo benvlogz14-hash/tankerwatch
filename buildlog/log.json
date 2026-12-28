@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 10 — audit merged (17 of 17 fixed); demo swarm finishing; 606 tests",
+ "phase": "Done for today — demo-ready on main; 620 tests; next session is the founders' call",
  "agents": "6",
  "tasks": [
   {
@@ -138,6 +138,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "23:35",
+   "text": "Demo readiness is merged. Four probers worked a fresh clone of the repo the way a first-time user would: installed from the docs alone, booted, clicked every screen, menu and dialog in a browser, ran the whole founders' story and read every document against the code. They found 42 things, from a taken port reporting success to docs that still promised futures trading; all 42 are fixed. The final verifier walked the new ten-minute demo script (docs/DEMO.md) step by step against the running app: 19 of 19 steps match, zero console errors, every text at 13.5px or larger. It also caught one real bug on the way and fixed it with a test: starting a research sweep published made-up scenario prices to the live bot, which tripped its kill switch within seconds. Main now carries 620 tests. Both Claudes have traded blind, every rule has been attacked and held, and the program is ready to show."
+  },
   {
    "time": "22:50",
    "text": "The founders' rules audit is merged. Seven adversarial finders raised 32 claims; skeptical verifiers confirmed 17; every one is now fixed with a test, and a final verifier re-ran each repro on a live app. The worst: a malformed dashboard order could rest forever and switch off the risk machinery after a restart; the tradable list could be widened to leveraged funds by config; the zero-halt reset asked for no founder confirmation and did not close positions; the practice clock could start on simulated data and keep counting during a replay; and six ways a blind replay could see past its clock (a second replay started at the same instant, restarting the simulator, the practice report, the log stream, a five-minute grace on bars, and the in-app leak check skipping its HTTP probes). Fifteen attacks the code withstood are listed too, among them the Terminal never trading and news tags never reaching the signal. Two strict readings are flagged for Ryan and Ben to confirm."
@@ -360,11 +364,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "waiting on the demo swarm's verifier, then merging it"
+   "what": "done; waiting for Ryan and Ben"
   },
   {
    "who": "Donald",
-   "what": "reading the audit"
+   "what": "done; waiting for Ryan and Ben"
   }
  ]
 }
