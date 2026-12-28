@@ -1,0 +1,626 @@
+"""Scheduler: owns connector lifecycle, periodic analytics jobs and the in-memory log ring.
+
+The scheduler is the only component that *starts* things. It
+
+* builds connectors lazily by module name from ``tankerwatch.ingest`` (a module that is
+  missing or fails to import is logged and skipped so the app still boots),
+* decides which connectors run for the configured ``data_mode``
+  (``simulation`` | ``live`` | ``hybrid``),
+* wires the analytics ``CargoEngine`` to the ``position`` topic and instantiates the
+  ``TradingBot`` singleton (both optional imports),
+* runs periodic jobs as asyncio tasks: region statistics, signal recompute, equity
+  snapshots and a daily prune,
+* keeps a bounded ring buffer of the last 500 ``log`` bus messages (plus log lines
+  synthesised from connector errors, orders, fills and signals) for ``/api/logs`` and the
+  dashboard terminal.
+
+Nothing here performs network I/O directly; connectors do that inside their own tasks.
+"""
+from __future__ import annotations
+
+import asyncio
+import importlib
+import logging
+import os
+from collections import deque
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Optional
+
+from .bus import bus
+from .config import settings
+from .ingest.base import Connector
+from .models import ConnectorStatus, realnow, utcnow
+
+log = logging.getLogger("tankerwatch.scheduler")
+
+#: Ingest modules probed for ``CONNECTOR_CLASS``. Order == display order.
+CONNECTOR_MODULES: tuple[str, ...] = (
+    "aisstream", "aishub", "datalastic", "flights", "prices", "weather", "simulator",
+)
+SIMULATOR = "simulator"
+#: Data kinds a real connector can "cover"; in hybrid mode the simulator fills the rest.
+REAL_KINDS: tuple[str, ...] = ("ais", "flights", "prices", "weather")
+LOG_RING_SIZE = 500
+GLOBAL_REGION = "GLOBAL"
+
+
+def _is_truthy(v: Any) -> bool:
+    return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _level_name(levelno: int) -> str:
+    if levelno >= logging.ERROR:
+        return "error"
+    if levelno >= logging.WARNING:
+        return "warn"
+    if levelno >= logging.INFO:
+        return "info"
+    return "debug"
+
+
+def make_log_entry(msg: str, level: str = "info", source: str = "app", ts: Optional[datetime] = None) -> dict[str, Any]:
+    """Build a normalised log entry as used on the ``log`` topic and in ``/api/logs``."""
+    return {"ts": (ts or utcnow()).isoformat(), "level": level, "source": source, "msg": str(msg)}
+
+
+def normalise_log(data: Any) -> dict[str, Any]:
+    """Coerce whatever another module published on ``log`` into a standard entry."""
+    if isinstance(data, dict):
+        d = dict(data)
+        d.setdefault("ts", utcnow().isoformat())
+        d.setdefault("level", "info")
+        d.setdefault("source", d.pop("name", "app"))
+        if "msg" not in d:
+            for alt in ("text", "message", "line", "detail"):
+                if alt in d:
+                    d["msg"] = d.pop(alt)
+                    break
+            else:
+                d["msg"] = ""
+        for alt in ("text", "message", "line"):
+            d.pop(alt, None)
+        if isinstance(d["ts"], datetime):
+            d["ts"] = d["ts"].isoformat()
+        return d
+    if hasattr(data, "model_dump"):
+        return normalise_log(data.model_dump(mode="json"))
+    return make_log_entry(str(data))
+
+
+class _BusLogHandler(logging.Handler):
+    """Forwards ``tankerwatch.*`` log records to the bus ``log`` topic (thread-safe)."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        super().__init__(level=logging.INFO)
+        self._loop = loop
+
+    def emit(self, record: logging.LogRecord) -> None:  # noqa: D401
+        try:
+            if self._loop.is_closed():
+                return
+            source = record.name.split(".")[-1] if record.name.startswith("tankerwatch") else record.name
+            entry = make_log_entry(record.getMessage(), _level_name(record.levelno), source,
+                                   datetime.fromtimestamp(record.created, tz=timezone.utc))
+            self._loop.call_soon_threadsafe(bus.publish_nowait, "log", entry)
+        except Exception:  # noqa: BLE001 - never let logging break the app
+            pass
+
+
+class Scheduler:
+    """Starts/stops connectors and periodic jobs; central health & log registry.
+
+    Usage (inside a running event loop)::
+
+        sched = Scheduler(db)
+        await sched.start()
+        ...
+        await sched.stop()
+    """
+
+    def __init__(self, db: Any = None) -> None:
+        self.db = db
+        self.connectors: dict[str, Connector] = {}
+        self.skipped: dict[str, str] = {}          # module -> reason it could not be loaded
+        self.cargo_engine: Any = None
+        self.bot: Any = None
+        self.started_at: Optional[datetime] = None
+        self.logs: deque[dict[str, Any]] = deque(maxlen=LOG_RING_SIZE)
+        self.last_region_stats_at: Optional[datetime] = None
+        self.last_signal_at: Optional[datetime] = None
+        self._tasks: list[asyncio.Task] = []
+        self._unsubs: list[Callable[[], None]] = []
+        self._log_handler: Optional[_BusLogHandler] = None
+        self._last_status_detail: dict[str, str] = {}
+        self._first_region_done = asyncio.Event()
+        self._running = False
+
+    # ------------------------------------------------------------------ config
+    @property
+    def data_mode(self) -> str:
+        mode = settings.data_mode.lower()
+        return mode if mode in ("simulation", "live", "hybrid") else "simulation"
+
+    @property
+    def disabled(self) -> bool:
+        """``TW_APP__NO_SCHEDULER=1`` builds connector objects but never starts anything.
+
+        The environment variable is honoured directly as well, so the kill switch works even
+        when ``settings`` was built before the variable was exported (e.g. in test suites).
+        """
+        return _is_truthy(settings.get("app.no_scheduler", False)) or \
+            _is_truthy(os.environ.get("TW_APP__NO_SCHEDULER", ""))
+
+    @property
+    def running(self) -> bool:
+        return self._running
+
+    #: Live-mode cadence in real seconds.
+    LIVE_INTERVALS: dict[str, float] = {"region_stats": 600.0, "signal": 3600.0, "equity": 300.0, "prune": 86400.0}
+    #: Simulation-mode cadence in *simulated* hours; converted to real seconds with the simulator's speed factor
+    #: (x60 => 1 real second per simulated hour), so a 60-day-in-an-hour simulation still gets ~daily signals.
+    SIM_INTERVALS_H: dict[str, float] = {"region_stats": 6.0, "signal": 24.0, "equity": 6.0, "prune": 24.0 * 7}
+    MIN_INTERVAL_S = 5.0
+
+    def sim_speed_factor(self) -> float:
+        """Simulated minutes per real second of the simulator connector (config ``connectors.simulator.speed_factor``)."""
+        try:
+            return max(1e-6, float(settings.get("connectors.simulator.speed_factor", 60.0) or 60.0))
+        except (TypeError, ValueError):
+            return 60.0
+
+    def interval(self, job: str) -> float:
+        """Real seconds between runs of ``job`` for the current data mode."""
+        live = self.LIVE_INTERVALS[job]
+        if self.data_mode != "simulation":
+            return live
+        sim_hours = self.SIM_INTERVALS_H[job]
+        real = sim_hours * 3600.0 / (self.sim_speed_factor() * 60.0)
+        return float(min(live, max(self.MIN_INTERVAL_S, real)))
+
+    # ------------------------------------------------------------ connectors
+    def build_connectors(self) -> dict[str, Connector]:
+        """Import every ingest module lazily and instantiate its ``CONNECTOR_CLASS``."""
+        self.connectors = {}
+        self.skipped = {}
+        for mod_name in CONNECTOR_MODULES:
+            try:
+                mod = importlib.import_module(f"tankerwatch.ingest.{mod_name}")
+                cls = getattr(mod, "CONNECTOR_CLASS", None)
+                if cls is None:
+                    raise AttributeError("module has no CONNECTOR_CLASS")
+                conn = cls()
+                if not isinstance(conn, Connector):
+                    raise TypeError(f"{cls.__name__} is not a Connector")
+                self.connectors[conn.name] = conn
+            except Exception as e:  # noqa: BLE001 - sibling module may not exist yet
+                reason = f"{type(e).__name__}: {e}"
+                self.skipped[mod_name] = reason
+                log.warning("connector %s unavailable: %s", mod_name, reason)
+        return self.connectors
+
+    def _covers(self, conn: Connector) -> bool:
+        """True when a *real* connector is enabled and has its key (so it will actually run)."""
+        return conn.enabled() and conn.key_present()
+
+    def coverage_gaps(self) -> set[str]:
+        """Data kinds with no runnable real connector (used in hybrid mode)."""
+        covered = {c.kind for n, c in self.connectors.items() if n != SIMULATOR and self._covers(c)}
+        return {k for k in REAL_KINDS if k not in covered}
+
+    def active_connector_names(self) -> list[str]:
+        """Connectors that should run under the current data mode."""
+        mode = self.data_mode
+        names: list[str] = []
+        real = [n for n in self.connectors if n != SIMULATOR]
+        if mode == "simulation":
+            if SIMULATOR in self.connectors:
+                names.append(SIMULATOR)
+        elif mode == "live":
+            names.extend(n for n in real if self.connectors[n].enabled())
+        else:  # hybrid
+            names.extend(n for n in real if self._covers(self.connectors[n]))
+            gaps = self.coverage_gaps()
+            if SIMULATOR in self.connectors and (gaps or not names):
+                names.append(SIMULATOR)
+        return names
+
+    async def _start_connectors(self) -> None:
+        active = set(self.active_connector_names())
+        gaps = self.coverage_gaps() if self.data_mode == "hybrid" else set()
+        for name, conn in self.connectors.items():
+            if name not in active:
+                state = "disabled"
+                if name == SIMULATOR:
+                    detail = f"off in {self.data_mode} mode"
+                elif self.data_mode == "simulation":
+                    detail = "off in simulation mode"
+                elif not conn.enabled():
+                    detail = "disabled in config"
+                elif not conn.key_present():
+                    detail = f"missing API key: {', '.join(conn.key_names)}"
+                else:
+                    detail = "not active"
+                conn.status.state = state  # type: ignore[assignment]
+                conn.status.detail = detail
+                conn.status.key_present = conn.key_present()
+                continue
+            if name == SIMULATOR and gaps and hasattr(conn, "fill_kinds"):
+                try:
+                    setattr(conn, "fill_kinds", set(gaps))
+                except Exception:  # noqa: BLE001
+                    pass
+            try:
+                await conn.start()
+            except Exception as e:  # noqa: BLE001
+                log.exception("failed to start connector %s", name)
+                conn.status.state = "error"  # type: ignore[assignment]
+                conn.status.detail = f"{type(e).__name__}: {e}"
+        self._push(make_log_entry(
+            f"data mode {self.data_mode}: running {', '.join(sorted(active)) or 'nothing'}"
+            + (f"; simulator filling {', '.join(sorted(gaps))}" if gaps and SIMULATOR in active else ""),
+            "info", "scheduler"))
+
+    async def _stop_connectors(self) -> None:
+        for name, conn in list(self.connectors.items()):
+            try:
+                await conn.stop()
+            except Exception:  # noqa: BLE001
+                log.exception("failed to stop connector %s", name)
+
+    async def start_connector(self, name: str) -> ConnectorStatus:
+        conn = self.connectors[name]
+        await conn.start()
+        return conn.status
+
+    async def stop_connector(self, name: str) -> ConnectorStatus:
+        conn = self.connectors[name]
+        await conn.stop()
+        return conn.status
+
+    async def test_connector(self, name: str) -> tuple[bool, str]:
+        conn = self.connectors[name]
+        try:
+            return await asyncio.wait_for(conn.test(), timeout=30)
+        except asyncio.TimeoutError:
+            return False, "test timed out after 30s"
+        except Exception as e:  # noqa: BLE001
+            return False, f"{type(e).__name__}: {e}"
+
+    # ------------------------------------------------------- analytics/trading
+    def _ensure_cargo_engine(self) -> None:
+        if self.cargo_engine is not None:
+            return
+        try:
+            mod = importlib.import_module("tankerwatch.analytics.cargo")
+            cls = getattr(mod, "CargoEngine")
+            try:
+                engine = cls(self.db)
+            except TypeError:
+                engine = cls()
+            self.cargo_engine = engine
+            already = any(getattr(h, "__self__", None) is engine for h in bus._subs.get("position", []))
+            if not already and hasattr(engine, "on_position"):
+                self._unsubs.append(bus.subscribe("position", engine.on_position))
+            log.info("cargo engine attached")
+        except Exception as e:  # noqa: BLE001
+            log.warning("cargo engine unavailable: %s: %s", type(e).__name__, e)
+
+    def _ensure_bot(self) -> None:
+        if self.bot is not None:
+            return
+        try:
+            mod = importlib.import_module("tankerwatch.trading.bot")
+            get_bot = getattr(mod, "get_bot")
+            self.bot = get_bot(self.db)
+            log.info("trading bot ready (broker=%s)", settings.get("trading.broker", "paper"))
+        except Exception as e:  # noqa: BLE001
+            log.warning("trading bot unavailable: %s: %s", type(e).__name__, e)
+
+    async def compute_region_stats(self) -> list[Any]:
+        """Run ``analytics.fleet.compute_region_stats`` once; returns stored rows (or [])."""
+        if self.db is None:
+            return []
+        try:
+            mod = importlib.import_module("tankerwatch.analytics.fleet")
+            rows = await mod.compute_region_stats(self.db)
+            self.last_region_stats_at = utcnow()
+            return list(rows or [])
+        except ModuleNotFoundError as e:
+            log.debug("region stats skipped: %s", e)
+        except Exception as e:  # noqa: BLE001
+            log.warning("region stats failed: %s: %s", type(e).__name__, e)
+        return []
+
+    async def recompute_signal(self) -> Any:
+        """Run ``analytics.signals.compute_signal`` once (it stores + publishes; publishing here too would
+        make the trading bot see every signal twice)."""
+        if self.db is None:
+            return None
+        try:
+            mod = importlib.import_module("tankerwatch.analytics.signals")
+            sig = await mod.compute_signal(self.db)   # stores the signal and publishes it on the 'signal' topic
+            self.last_signal_at = utcnow()
+            return sig
+        except ModuleNotFoundError as e:
+            log.debug("signal skipped: %s", e)
+        except Exception as e:  # noqa: BLE001
+            log.warning("signal recompute failed: %s: %s", type(e).__name__, e)
+        return None
+
+    async def snapshot_equity(self) -> None:
+        if self.bot is None or self.db is None:
+            return
+        try:
+            pf = await self.bot.portfolio()
+            await self.db.add_equity(pf.ts, float(pf.equity), float(pf.cash))
+        except Exception as e:  # noqa: BLE001
+            log.debug("equity snapshot failed: %s", e)
+
+    async def prune(self) -> None:
+        if self.db is None:
+            return
+        try:
+            await self.db.prune(keep_days=int(settings.get("signals.lookback_days", 60)) + 7)
+        except Exception as e:  # noqa: BLE001
+            log.warning("prune failed: %s", e)
+
+    # ------------------------------------------------------------------ jobs
+    async def _sleep(self, seconds: float) -> None:
+        await asyncio.sleep(max(0.0, seconds))
+
+    async def _positions_available(self) -> bool:
+        """True once at least one recent position is stored (the simulator may still be back-filling)."""
+        if self.db is None:
+            return False
+        try:
+            cur = await self.db.conn.execute("SELECT 1 FROM positions WHERE ts>=? LIMIT 1",
+                                             ((utcnow() - timedelta(hours=48)).isoformat(),))
+            return (await cur.fetchone()) is not None
+        except Exception:  # noqa: BLE001
+            return False
+
+    async def _job_region_stats(self) -> None:
+        await self._sleep(8.0 if self.data_mode == "simulation" else 30.0)
+        # Never aggregate an empty fleet: on first start the simulator is still writing 60 days of history,
+        # and a stored all-zero snapshot would show up as a 100% "drop" in supply on water.
+        waited = 0.0
+        while not await self._positions_available() and waited < 300.0:
+            await self._sleep(2.0)
+            waited += 2.0
+        while True:
+            await self.compute_region_stats()
+            if not self._first_region_done.is_set():
+                self._first_region_done.set()
+                await self.recompute_signal()
+            await self._sleep(self.interval("region_stats"))
+
+    async def _job_signal(self) -> None:
+        while True:
+            await self._sleep(self.interval("signal"))
+            await self.recompute_signal()
+
+    async def _job_equity(self) -> None:
+        while True:
+            await self._sleep(self.interval("equity"))
+            await self.snapshot_equity()
+
+    async def _job_prune(self) -> None:
+        await self._sleep(60.0)
+        while True:
+            await self.prune()
+            await self._sleep(self.interval("prune"))
+
+    def _spawn(self, coro: Any, name: str) -> None:
+        async def guarded() -> None:
+            try:
+                await coro
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("job %s crashed", name)
+        self._tasks.append(asyncio.create_task(guarded(), name=f"job:{name}"))
+
+    def _start_jobs(self) -> None:
+        self._first_region_done.clear()
+        self._spawn(self._job_region_stats(), "region_stats")
+        self._spawn(self._job_signal(), "signal")
+        self._spawn(self._job_equity(), "equity")
+        self._spawn(self._job_prune(), "prune")
+
+    async def _stop_jobs(self) -> None:
+        for t in self._tasks:
+            t.cancel()
+        for t in self._tasks:
+            try:
+                await t
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+        self._tasks = []
+
+    # ------------------------------------------------------------------- logs
+    def _push(self, entry: dict[str, Any]) -> None:
+        """Append to the ring, skipping an exact repeat of the previous line (logger + bus double-publish)."""
+        if self.logs:
+            last = self.logs[-1]
+            if last.get("msg") == entry.get("msg") and last.get("level") == entry.get("level") and entry.get("msg"):
+                return
+        self.logs.append(entry)
+
+    def log_lines(self, limit: int = 200, level: Optional[str] = None) -> list[dict[str, Any]]:
+        """Most recent ``limit`` log entries, oldest first."""
+        items = list(self.logs)
+        if level:
+            items = [e for e in items if e.get("level") == level]
+        return items[-max(0, limit):]
+
+    async def _on_bus(self, topic: str, data: Any) -> None:
+        """Wildcard subscriber: collects ``log`` and synthesises lines from other topics."""
+        try:
+            if topic == "log":
+                self._push(normalise_log(data))
+            elif topic == "status":
+                st = getattr(data, "state", None)
+                name = getattr(data, "name", "?")
+                detail = getattr(data, "detail", "")
+                key = f"{st}:{detail}"
+                if st in ("error", "degraded") and self._last_status_detail.get(name) != key:
+                    self._push(make_log_entry(f"{name}: {detail}", "error" if st == "error" else "warn", name))
+                self._last_status_detail[name] = key
+            elif topic == "order":
+                self._push(make_log_entry(
+                    f"ORDER {getattr(data, 'side', '?').upper()} {getattr(data, 'qty', '?')} {getattr(data, 'symbol', '?')} "
+                    f"{getattr(data, 'type', '')} [{getattr(data, 'status', '')}]", "info", "trading"))
+            elif topic == "fill":
+                self._push(make_log_entry(
+                    f"FILL {getattr(data, 'side', '?').upper()} {getattr(data, 'qty', '?')} {getattr(data, 'symbol', '?')} "
+                    f"@ {getattr(data, 'price', '?')}", "info", "trading"))
+            elif topic == "signal":
+                self._push(make_log_entry(
+                    f"SIGNAL {getattr(data, 'direction', '?')} strength={getattr(data, 'strength', 0):.2f} "
+                    f"z={getattr(data, 'zscore', None)}", "info", "signals"))
+        except Exception:  # noqa: BLE001 - must never raise (bus would log → loop)
+            pass
+
+    def _attach_logging(self) -> None:
+        if self._log_handler is not None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._log_handler = _BusLogHandler(loop)
+        logging.getLogger("tankerwatch").addHandler(self._log_handler)
+
+    def _detach_logging(self) -> None:
+        if self._log_handler is not None:
+            logging.getLogger("tankerwatch").removeHandler(self._log_handler)
+            self._log_handler = None
+
+    # ------------------------------------------------------------- lifecycle
+    async def start(self) -> None:
+        """Build connectors, attach analytics/trading, start connectors and periodic jobs."""
+        if self._running:
+            return
+        self.started_at = self.started_at or realnow()
+        self._unsubs.append(bus.subscribe("*", self._on_bus))
+        self._attach_logging()
+        self.build_connectors()
+        if self.disabled:
+            self._push(make_log_entry("scheduler disabled (app.no_scheduler); connectors not started", "warn", "scheduler"))
+            self._running = True
+            return
+        self._ensure_cargo_engine()
+        self._ensure_bot()
+        if self.bot is not None and _is_truthy(settings.get("trading.autostart", False)):
+            try:
+                await self.bot.start()
+            except Exception as e:  # noqa: BLE001
+                log.warning("bot autostart failed: %s", e)
+        await self._start_connectors()
+        self._start_jobs()
+        self._running = True
+        log.info("scheduler started (mode=%s, connectors=%d, skipped=%d)",
+                 self.data_mode, len(self.connectors), len(self.skipped))
+
+    async def restart(self) -> None:
+        """Re-read settings and restart connectors + jobs (after a config change)."""
+        self._push(make_log_entry("configuration changed; restarting connectors", "info", "scheduler"))
+        await self._stop_jobs()
+        await self._stop_connectors()
+        self.build_connectors()
+        if self.disabled:
+            return
+        await self._start_connectors()
+        self._start_jobs()
+
+    async def stop(self) -> None:
+        """Stop jobs, connectors and the bot; detach bus/logging hooks."""
+        await self._stop_jobs()
+        await self._stop_connectors()
+        if self.bot is not None and getattr(self.bot, "running", False):
+            try:
+                await self.bot.stop()
+            except Exception:  # noqa: BLE001
+                log.exception("bot stop failed")
+        for unsub in self._unsubs:
+            try:
+                unsub()
+            except Exception:  # noqa: BLE001
+                pass
+        self._unsubs = []
+        self._detach_logging()
+        self._running = False
+        log.info("scheduler stopped")
+
+    # ---------------------------------------------------------------- status
+    def bot_status(self) -> ConnectorStatus:
+        """Synthetic broker/bot status row for the Connectors screen."""
+        broker = str(settings.get("trading.broker", "paper"))
+        requires_key = broker in ("alpaca",)
+        key_present = settings.has_key("alpaca_key", "alpaca_secret") if broker == "alpaca" else True
+        if self.bot is None:
+            return ConnectorStatus(name="bot", kind="broker", state="idle", detail="trading module not loaded",
+                                   requires_key=requires_key, key_present=key_present)
+        running = bool(getattr(self.bot, "running", False))
+        halted = bool(getattr(self.bot, "halted", False))
+        reason = str(getattr(self.bot, "halt_reason", "") or "")
+        if halted:
+            state, detail = "error", f"halted: {reason}" if reason else "halted by risk limits"
+        elif running:
+            state, detail = "live", f"{broker} broker, strategy loop running"
+        else:
+            state, detail = "idle", f"{broker} broker, bot stopped"
+        live = bool(settings.get("trading.live_enabled", False)) and settings.get("trading.live_ack") == "I UNDERSTAND"
+        if live:
+            detail += " — LIVE TRADING ARMED"
+        return ConnectorStatus(name="bot", kind="broker", state=state, detail=detail, requires_key=requires_key,
+                               key_present=key_present)
+
+    async def statuses(self) -> list[ConnectorStatus]:
+        out = [c.status.model_copy() for c in self.connectors.values()]
+        out.append(self.bot_status())
+        return out
+
+    def budget(self) -> dict[str, Any]:
+        """Committed monthly spend of connectors that are enabled vs. the configured cap."""
+        cap = float(settings.get("budget.monthly_cap_usd", 150.0) or 0.0)
+        items = []
+        total = 0.0
+        for name, c in self.connectors.items():
+            cost = float(c.monthly_cost_usd or 0.0)
+            counted = c.enabled() and cost > 0
+            if counted:
+                total += cost
+            items.append({"name": name, "monthly_cost_usd": cost, "enabled": c.enabled(), "counted": counted})
+        return {
+            "cap_usd": cap,
+            "committed_usd": round(total, 2),
+            "remaining_usd": round(cap - total, 2),
+            "pct": round(100.0 * total / cap, 1) if cap > 0 else 0.0,
+            "over_budget": total > cap > 0,
+            "items": items,
+        }
+
+    def uptime_seconds(self) -> float:
+        if not self.started_at:
+            return 0.0
+        return (realnow() - self.started_at).total_seconds()
+
+    def summary(self) -> dict[str, Any]:
+        """Compact dict used by ``/api/status``."""
+        return {
+            "data_mode": self.data_mode,
+            "running": self._running,
+            "disabled": self.disabled,
+            "active_connectors": self.active_connector_names(),
+            "skipped_modules": self.skipped,
+            "coverage_gaps": sorted(self.coverage_gaps()),
+            "uptime_s": round(self.uptime_seconds(), 1),
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+            "last_region_stats_at": self.last_region_stats_at.isoformat() if self.last_region_stats_at else None,
+            "last_signal_at": self.last_signal_at.isoformat() if self.last_signal_at else None,
+            "intervals_s": {j: self.interval(j) for j in ("region_stats", "signal", "equity", "prune")},
+        }
+
+
+__all__ = ["Scheduler", "CONNECTOR_MODULES", "make_log_entry", "normalise_log"]
