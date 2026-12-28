@@ -57,7 +57,7 @@ Use the toolbar, the left tree, or `Alt+letter`.
 
 ## 4. What we do next
 
-1. Put the free keys in (AISStream, OpenSky, EIA; about 15 minutes, `docs/API_KEYS.md`) and switch Data mode to hybrid.
+1. Put the free keys in (AISStream, OpenSky, EIA; about 15 minutes, `docs/API_KEYS.md`) and switch Data mode to live. Not hybrid: days when the simulator fills a gap never count towards the three months.
 2. Two-week health check on real feeds: every rule followed, every decision explained, P&L not judged.
 3. Three months of practice on real data, bot and Donald, scored against holding USO.
 4. Then Ryan and Ben decide. The app will say "do not use real money" if the numbers say so.
