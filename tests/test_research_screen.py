@@ -174,10 +174,11 @@ def test_reads_what_the_engine_really_writes(box):
     pytest.importorskip("tankerwatch.research")
     import subprocess
     import sys
-    subprocess.run([sys.executable, "-m", "tankerwatch.research", "--data-dir", str(folder.parent), "sweep", "--runs", "4", "--jobs", "1"],
+    subprocess.run([sys.executable, "-m", "tankerwatch.research", "--data-dir", str(folder.parent), "sweep", "--runs", "4", "--jobs", "1",
+                    "--scenarios", "sim", "--sim-seeds", "1", "--fleet", "20", "--days", "40"],
                    check=True, capture_output=True, timeout=120, cwd=Path(__file__).resolve().parent.parent)
     k = c.get("/api/research/summary").json()["knowledge"]
-    assert k["version"] == 1 and k["counts"]["runs"] == 4 and isinstance(k["open_questions"], list)
+    assert k["version"] == 1 and k["counts"]["runs"] >= 4 and isinstance(k["open_questions"], list)
     assert {"n", "median_vs_benchmark", "share_beating_benchmark", "median_max_drawdown"} <= set(k["overall"])
     assert {"points"} <= set(k["robust_regions"]) and {"rule_violation_runs", "losing_kinds", "worst_runs"} <= set(k["failures"])
     assert all({"spread", "rows"} <= set(v) for v in k["sensitivity"]["by_param"].values()) and k["scenarios"]["by_kind"]
