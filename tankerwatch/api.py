@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -178,9 +179,11 @@ def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
 class OrderRequest(BaseModel):
     symbol: str = Field(default_factory=lambda: str(settings.get("trading.instrument", "CL=F")))
     side: str = Field(pattern="^(buy|sell)$")
-    qty: float = Field(gt=0)
+    #: ``allow_inf_nan=False``: a NaN quantity or limit passes every ``<=`` / ``>`` comparison in check_rules and a NaN
+    #: limit is stored as NULL, which used to poison PaperBroker.mark() for the whole process after a restart.
+    qty: float = Field(gt=0, allow_inf_nan=False)
     type: str = Field(default="market", pattern="^(market|limit)$")
-    limit_price: Optional[float] = None
+    limit_price: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     #: Named paper account ('bot' | 'jeffrey' | 'donald' | ...). Anything but 'bot' is paper-only.
     account: str = Field(default="bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
     #: Where the order came from; 'dashboard' (the Paper Desk card) forces the paper broker.
@@ -258,6 +261,14 @@ def create_app() -> FastAPI:
     app = FastAPI(title="TankerWatch", version=__version__, lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
     app.add_middleware(OriginGuard)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default handler echoes the offending ``input``; a NaN/Infinity body (which the order model now
+        # refuses) is not JSON-encodable, so the 422 would turn into a 500. Report the problem, never the raw value.
+        detail = [{k: v for k, v in err.items() if k in ("type", "loc", "msg")} for err in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     try:  # Simulation controls (/api/sim speed|pause|status) + WS topic 'sim'
         from . import api_sim
         api_sim.install(app)

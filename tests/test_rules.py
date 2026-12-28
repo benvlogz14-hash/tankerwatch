@@ -577,3 +577,118 @@ def test_api_live_order_names_missing_condition(client):
         settings.data["trading"]["live_enabled"] = False
         settings.data["trading"]["live_ack"] = ""
     assert bot.broker.name == "paper"
+
+
+# ============================================================================= founders audit: borrow-exposure
+def test_be1_nan_limit_is_refused_and_a_poison_row_cannot_stall_mark(tmp_path):
+    """BE-1: a limit order with a NaN/NULL/inf/<= 0 limit is refused by check_rules and PaperBroker.submit; a poison
+    row already on the ledger is cancelled at connect() instead of loaded; a bad order in a book is cancelled by
+    mark() instead of aborting the loop (R3 trim, R4 zero-halt and equity snapshots depend on mark() finishing)."""
+    from math import inf, nan
+    from tankerwatch.trading.paper import BAD_LIMIT_NOTE, limit_of
+
+    for bad in (nan, inf, -inf, 0.0, -5.0, None):
+        ok, why = check_rules("USO", "buy", 10, bad, cash=100_000, held_qty=0, gross_other=0, equity=100_000)
+        assert not ok and "no valid price" in why, bad
+    ok, why = check_rules("USO", "buy", nan, 50.0, cash=100_000, held_qty=0, gross_other=0, equity=100_000)
+    assert not ok and "quantity" in why
+
+    async def go():
+        db = await Database(tmp_path / "nan.sqlite").connect()
+        pb = PaperBroker(db, 100_000)
+        await pb.connect()
+        await pb.mark("USO", 50.0)
+        for bad in (nan, inf, 0.0, None):
+            with pytest.raises(OrderRejected) as ei:
+                await pb.submit(order(type_="limit", limit=bad, qty=10, account="donald"))
+            assert "limit_price" in str(ei.value), bad
+        assert await db.orders(limit=10, account="donald") == []
+        # a poison row from before validation (NaN is stored as NULL by SQLite): resting, limit_price None
+        poison = order(type_="limit", limit=None, qty=10, account="donald")
+        poison.status, poison.broker, poison.id = "submitted", "paper", "man-poison"
+        await db.upsert_order(poison)
+        assert limit_of(poison) is None
+        pb2 = PaperBroker(db, 100_000)
+        await pb2.connect()                                   # used to load it into pending
+        assert all(not b.pending for b in pb2._books.values())
+        stored = await pb2.order_status("man-poison")
+        assert stored.status == "cancelled" and BAD_LIMIT_NOTE in (stored.note or "")
+        await pb2.mark("USO", 51.0)                           # used to raise TypeError on every USO tick
+        # a bad order that reaches a book in memory is cancelled by the next mark, the loop finishes
+        good = await pb2.submit(order(type_="limit", limit=40.0, qty=10, account="jeffrey"))
+        bad = order(type_="limit", limit=None, qty=10, account="jeffrey")
+        bad.id, bad.status = "man-bad-mem", "submitted"
+        pb2._book("jeffrey", None).pending[bad.id] = bad
+        await pb2.mark("USO", 39.0)
+        book = pb2._book("jeffrey", None)
+        assert "man-bad-mem" not in book.pending and good.id not in book.pending   # good one filled at 40
+        assert book.held("USO") == 10
+        await db.close()
+    asyncio.run(go())
+
+
+def test_be2_tradable_is_clamped_to_uso_bno_everywhere(tmp_path):
+    """BE-2: ``trading.tradable`` can narrow USO/BNO but never widen it: leveraged (UCO) or inverse (SCO) oil funds
+    are leverage / shorting by proxy (R1/R2). The broker/risk layer drops them like clamp_pct clamps the ceilings,
+    and Settings.save refuses to persist them."""
+    from tankerwatch.config import TRADABLE_ALLOWED
+    from tankerwatch.trading.broker import TRADABLE_DEFAULT, is_tradable, normalise_tradable
+
+    assert TRADABLE_DEFAULT == TRADABLE_ALLOWED == ("USO", "BNO")
+    assert normalise_tradable(["USO", "BNO", "UCO", "SCO", "SPY", "CL=F"]) == ("USO", "BNO")
+    assert normalise_tradable(["bno"]) == ("BNO",)                       # narrowing still works
+    assert normalise_tradable(["SCO"]) == ("USO", "BNO")                 # nothing left -> the default, never SCO
+    assert not is_tradable("UCO", ["USO", "UCO"]) and not is_tradable("SCO", ["SCO"])
+    assert RiskManager(mk_settings(tmp_path, tradable=["USO", "SCO", "UCO"])).tradable == ("USO",)
+    ok, why = check_rules("UCO", "buy", 1, 30.0, cash=100_000, held_qty=0, gross_other=0, equity=100_000,
+                          tradable=["USO", "UCO"])
+    assert not ok and "R2" in why
+
+    s = mk_settings(tmp_path)
+    s.save({"trading": {"tradable": ["uso", "BNO"]}})
+    assert s.get("trading.tradable") == ["uso", "BNO"]
+    for bad in (["USO", "BNO", "UCO", "SCO"], ["SCO"], "UCO", [1, 2]):
+        with pytest.raises(ValueError):
+            s.save({"trading": {"tradable": bad}})
+    assert s.get("trading.tradable") == ["uso", "BNO"]                  # the file was not touched
+
+    async def go():
+        db = await Database(tmp_path / "lev.sqlite").connect()
+        pb = PaperBroker(db, 100_000, settings=mk_settings(tmp_path, tradable=["USO", "BNO", "SCO", "UCO"]))
+        await pb.connect()
+        await pb.mark("SCO", 20.0)
+        await pb.mark("UCO", 30.0)
+        for sym in ("SCO", "UCO"):
+            for account in ("bot", "jeffrey", "donald"):
+                with pytest.raises(OrderRejected) as ei:
+                    await pb.submit(order(symbol=sym, qty=100, account=account))
+                assert "R2" in str(ei.value) and "USO, BNO" in str(ei.value), (sym, account)
+        assert (await pb.portfolio("donald")).cash == 100_000
+        await db.close()
+    asyncio.run(go())
+
+
+def test_api_rejects_nan_limits_and_leveraged_tradable(client, ready_briefing):
+    """BE-1/BE-2 over the public API: a NaN/inf/<= 0 qty or limit is 422 at validation; PUT /api/config cannot
+    make UCO/SCO tradable (422, config unchanged) and such an order is refused by R2, not merely by R5."""
+    client.portal.call(client.app.state.db.add_prices, [PricePoint(symbol="USO", ts=utcnow(), close=75.0, source="test")])
+    stored_before = client.get("/api/trading/orders?account=donald").json()
+    base = '"symbol":"USO","side":"buy","account":"donald","origin":"dashboard"'
+    # raw bodies: the JS/curl repro sends the NaN literal, which Python's json.loads (FastAPI) accepts
+    for body in ('"qty":10,"type":"limit","limit_price":NaN', '"qty":10,"type":"limit","limit_price":Infinity',
+                 '"qty":10,"type":"limit","limit_price":0', '"qty":10,"type":"limit","limit_price":-1',
+                 '"qty":NaN,"type":"market"', '"qty":Infinity,"type":"market"', '"qty":-Infinity,"type":"market"'):
+        r = client.post("/api/trading/order", content="{" + base + "," + body + "}",
+                        headers={"Content-Type": "application/json"})
+        assert r.status_code == 422, (body, r.text)
+        assert "limit_price" in r.text or "qty" in r.text, r.text
+    assert client.get("/api/trading/orders?account=donald").json() == stored_before   # nothing stored
+    before = list(settings.get("trading.tradable"))
+    r = client.put("/api/config", json={"trading": {"tradable": ["USO", "BNO", "UCO", "SCO"]}})
+    assert r.status_code == 422 and "UCO" in r.text and "SCO" in r.text, r.text
+    assert list(settings.get("trading.tradable")) == before
+    for sym in ("UCO", "SCO"):
+        r = client.post("/api/trading/order", json={"symbol": sym, "side": "buy", "qty": 1, "account": "jeffrey"})
+        assert r.status_code == 422 and "R2" in r.json()["detail"] and "USO, BNO" in r.json()["detail"], r.text
+    r = client.put("/api/config", json={"trading": {"tradable": ["USO", "BNO"]}})
+    assert r.status_code == 200, r.text

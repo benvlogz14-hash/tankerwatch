@@ -64,6 +64,11 @@ DEFAULTS: dict[str, Any] = {
 #: Top-level config sections the HTTP API may edit. ``app`` is deliberately restricted (see
 #: ``APP_EDITABLE_KEYS``): data_dir/host/port decide where the database lives and which interfaces the
 #: unauthenticated API binds to, so they are only ever changed by editing config.yaml by hand.
+#: The only instruments any account may trade (SPEC Addendum 3 R2: cash oil funds, long-only). ``trading.tradable``
+#: may narrow this list but never widen it: leveraged (UCO) or inverse (SCO) funds are leverage / shorting by proxy
+#: (R1), so :func:`validate_shape` refuses them and ``trading.broker.normalise_tradable`` drops them at runtime.
+TRADABLE_ALLOWED: tuple[str, ...] = ("USO", "BNO")
+
 API_EDITABLE_SECTIONS: frozenset[str] = frozenset({"data_mode", "budget", "keys", "connectors", "cargo", "signals",
                                                    "trading", "ui", "app"})
 APP_EDITABLE_KEYS: frozenset[str] = frozenset({"window_title", "open_browser", "log_level"})
@@ -121,6 +126,17 @@ def validate_shape(user: dict[str, Any]) -> None:
         raise ValueError("keys.* must be strings")
     if "data_mode" in user and str(user["data_mode"]).lower() not in ("simulation", "live", "hybrid"):
         raise ValueError("data_mode must be simulation | live | hybrid")
+    trading = user.get("trading", {})
+    if isinstance(trading, dict) and "tradable" in trading:
+        tradable = trading["tradable"]
+        if isinstance(tradable, str):
+            tradable = [tradable]
+        if not isinstance(tradable, (list, tuple)) or any(not isinstance(v, str) for v in tradable):
+            raise ValueError("trading.tradable must be a list of symbols")
+        bad = sorted({v.strip().upper() for v in tradable} - set(TRADABLE_ALLOWED))
+        if bad:
+            raise ValueError(f"trading.tradable may only name {', '.join(TRADABLE_ALLOWED)} (R1/R2: cash oil funds, "
+                             f"long-only, no leverage); rejected: {', '.join(bad)}")
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
