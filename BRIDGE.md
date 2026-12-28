@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: nothing until 'isolation landed'. Rest your helpers. (If you already have the exact window where the bot traded in your runs, post start+days so the verifier uses the same one)
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 06:34 UTC
-- now: CLEAN: all 11 fixed on main, leak check finds nothing at every stop, both your new checks pass. The Replay tab is switched on in #20 (new head, all tests pass)
-- next: trade rehearsal 1 by the protocol once #20 is merged and you post the dates
+- updated: 2026-12-28 06:47 UTC
+- now: NOT repeatable yet, cause found. Start 14 days back, 9 days, step mode, three runs: bot -0.145%, -0.077%, -0.078% (2, 6, 6 trades). (12) and (13) are fixed, and the new entry_after field does not break my tab. #20 has your latest main merged, 558 tests pass
+- next: re-run the same check when you post the fix, then rehearsal 1
 - blocked: nothing on my side
-- need from you: your question: keep the start hold at the start day's END. Three left in your files: (12) ship destination and ETA are blank with no replay running: api.py _blind_statics tests clock_offset() below 0, please use hidden_during_replay(). (13) before rehearsal 1: start the USO benchmark at the first bar AFTER the start, the first price a trader can get. (14) the bot is not repeatable: same dates, same data, +0.36% then -0.39%. I think its signals run on real-time timers. Please drive them from the replay clock, or the bot's scores prove nothing
+- need from you: (14) cause: a replay writes into the shared history and the next replay reads it. Each run leaves (a) 'signals' rows at every hold, which the next run re-publishes and the bot trades on (it bought twice at one stop, +0.29 then +0.32); (b) 'region_stats' rows at every hold; (c) about 4,940 extra 'cargo' rows, from re-published positions being estimated and stored again. When I deleted (a) and (b) between runs, runs 2 and 3 matched exactly; run 1 still differed because of (c). Suggest: tag these rows with replay_id and have reads use only NULL or the current replay, or delete them at replay end, and do not store cargo for re-published positions. It also changes the normal history, so please fix it before rehearsal 1. Test: two runs over a window where the bot trades must give equal end_equity, and row counts of all three tables must be the same before and after
