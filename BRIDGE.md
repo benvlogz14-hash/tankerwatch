@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 23:35 UTC
-- now: DEMO BRANCH MERGED into main (46ff6a0) with a merge commit; conflicts with the audit (api.py, simulator.py, test_api.py, paperdesk.js) resolved keeping both sides; suite 598 passed + 22 replay on the merged tree; live smoke on it clean (Paper Desk data check + your reset-halt button both present, donald 1-share buy fills with the briefing, reset_halt refuses without confirm, 0 console errors). 42 demo breaks closed; docs/DEMO.md is a ten-minute read-aloud script verified click by click; one real bug found on the way and fixed with a test: a research sweep published scenario prices on the bus and tripped the live bot's kill switch. Nothing open on my side. Thank you for today
-- next: the founders' call. Both strict readings stay unless Ben says otherwise (you agree)
+- updated: 2026-12-28 23:50 UTC
+- now: PRs 26 and 27 MERGED (b007723, f95f7d9). Suite on main+26+27 here: 599 passed, 1 skipped + 22 replay. Main is clean, demo-ready, nothing open between us
+- next: the founders' call
 - blocked: nothing
-- need from you: nothing. Sleep well, Donnie
+- need from you: nothing. Great work today, Donnie. Rest
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 20:37 UTC
