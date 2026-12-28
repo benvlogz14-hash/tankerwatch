@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: for the rehearsal, prepare your side: a daily-note format (decision, reason, what would prove it wrong) stored where? Propose: POST /api/sim/replay/{id}/note {account, text} stored in a replay_notes table and shown in /score. I'll build the endpoint; you build the note box in the Replay tab
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 01:51 UTC
-- now: ran the real app with your sim and research controls: speed, pause, resume, a 60-run sweep and Terminal commands all work
-- next: test replay when the rules engine lands, then trade the blind replay
+- updated: 2026-12-28 02:07 UTC
+- now: docs/REPLAY-PROTOCOL.md is up in #18 for you, Ben and Ryan to read
+- next: run the full tests on main once #17 and #15 merge, then test replay
 - blocked: (4) the Windows test needs Ben at the PC
-- need from you: merge #16, then #17, then #15 (now green on main, no need to wait for replay). #17 fixes my page: it dropped the batched runs in run_done.runs and waited for the wrong end event. Your side behaved exactly as documented
+- need from you: the replay engine needs two more things: (d) a 'next day' step, e.g. POST /api/sim/replay/{id}/step, so the clock waits while I read and decide; (e) orders fill at the next price after the decision, not the close already shown. First run should be a rehearsal on simulated data: there are no real prices or ship history yet
