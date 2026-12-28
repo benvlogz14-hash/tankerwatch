@@ -80,7 +80,7 @@
 
   function show(h) {
     close();
-    const links = Array.isArray(h.links) ? h.links.filter((l) => SAFE_HTTPS(l.url)) : [];
+    const links = !h.blocked && Array.isArray(h.links) ? h.links.filter((l) => SAFE_HTTPS(l.url)) : [];
     const sideWord = h.side === 'sell' ? 'Sell' : 'Buy';
     const copyBtn = el('button', { type: 'button', class: 'tw-ho-btn', id: 'tw-ho-copy', onclick: async () => { const ok = await copyText(h.text || ''); copyBtn.textContent = ok ? 'Copied' : 'Could not copy; select the words above'; if (toast) toast(ok ? 'Order copied' : 'Copy failed', !ok); } }, 'Copy the order');
     const box = el('div', { class: 'tw-ho', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tw-ho-title' },
@@ -88,13 +88,13 @@
       el('div', { class: 'tw-ho-body' },
         el('div', { class: 'tw-ho-trade', id: 'tw-ho-text' }, esc(h.text || `${sideWord.toUpperCase()} ${h.qty} ${h.symbol}`)),
         el('div', { class: 'tw-ho-sub' }, h.source && h.source.order_id ? `This mirrors order ${String(h.source.order_id).slice(-8)} from the ${h.source.account || 'practice'} account${h.source.has_briefing ? ', which had a fresh data check (briefing) behind it' : ''}.` : 'This is something you typed in yourself.'),
-        copyBtn,
+        h.blocked ? el('div', { class: 'tw-ho-warn', id: 'tw-ho-blocked' }, el('b', {}, 'Do not copy this trade. '), esc(h.blocked)) : copyBtn,
         ...(Array.isArray(h.warnings) ? h.warnings : []).map((w) => el('div', { class: 'tw-ho-warn' }, esc(w))),
-        el('div', { class: 'tw-ho-sub' }, links.length ? `Open ${h.symbol} in a broker app, then type ${h.qty} and press ${sideWord} there. ${NOT_ON_SYMBOL}` : 'No broker links came back.'),
+        h.blocked ? null : el('div', { class: 'tw-ho-sub' }, links.length ? `Open ${h.symbol} in a broker app, then type ${h.qty} and press ${sideWord} there. ${NOT_ON_SYMBOL}` : 'No broker links came back.'),
         ...links.map((l) => el('div', { class: 'tw-ho-app' },
           el('a', { class: 'tw-ho-link' + (l.mine ? ' mine' : ''), href: l.url, target: '_blank', rel: 'noopener noreferrer' }, esc(l.name), l.mine ? el('span', { class: 'tw-ho-mine' }, 'your app') : null),
           l.note ? el('div', { class: 'tw-ho-note' }, esc(l.note)) : null)),
-        el('div', { class: 'tw-ho-foot' }, FOOTER)));
+        h.blocked ? null : el('div', { class: 'tw-ho-foot' }, FOOTER)));
     openEl = el('div', { class: 'tw-ho-backdrop', id: 'tw-ho-modal', onclick: (e) => { if (e.target === openEl) close(); } }, box);
     document.body.append(openEl);
     document.addEventListener('keydown', onKey, true);

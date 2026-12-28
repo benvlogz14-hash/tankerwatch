@@ -150,7 +150,62 @@ def _seed_order(client, oid: str, symbol: str, side: str, qty: float, price: flo
                                              price=price, account=account))
 
 
-def test_handoff_from_order(client):
+@pytest.fixture
+def live(client, monkeypatch):
+    """Live mode with a data check that is ready; the test may change ``brief``."""
+    from tankerwatch.trading import bot as bot_mod
+    brief = {"ready": True, "simulated": False, "blockers": []}
+
+    async def fake(db, symbol):
+        return dict(brief)
+    monkeypatch.setattr(bot_mod, "build_briefing", fake)
+    monkeypatch.setitem(settings.data, "data_mode", "live")
+    return brief
+
+
+def _ask(client, **params):
+    r = client.get("/api/trading/handoff", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_made_up_trades_never_get_a_broker_link(client):
+    _seed_order(client, "sim-1", "USO", "buy", 10, 80.0)
+    for mode in ("simulation", "hybrid"):
+        settings.data["data_mode"] = mode
+        try:
+            for q in ({"order_id": "sim-1"}, {"symbol": "USO", "side": "buy", "qty": 1}, {"symbol": "USO", "side": "sell", "qty": 1}):
+                body = _ask(client, **q)
+                assert body["links"] == [] == body["warnings"] and "made-up" in body["blocked"], (mode, q)
+        finally:
+            settings.data["data_mode"] = "simulation"
+
+
+def test_live_trades_that_must_not_be_copied(client, live):
+    _seed_order(client, "lv-sim", "USO", "buy", 10, 80.0, briefing='{"ready": true, "simulated": true}')
+    assert "made-up" in _ask(client, order_id="lv-sim")["blocked"]
+    _seed_order(client, "lv-open", "USO", "buy", 10, None)
+    assert "never went through" in _ask(client, order_id="lv-open")["blocked"]
+    _seed_order(client, "lv-replay", "USO", "buy", 10, 80.0)
+    client.portal.call(client.app.state.db.conn.execute, "UPDATE orders SET replay_id='r1' WHERE id='lv-replay'")
+    client.portal.call(client.app.state.db.conn.commit)
+    assert "replay" in _ask(client, order_id="lv-replay")["blocked"]
+    live.update(ready=False, blockers=["WTI price is too old"])
+    body = _ask(client, symbol="USO", side="buy", qty=5)
+    assert body["links"] == [] and "WTI price is too old" in body["blocked"]
+    body = _ask(client, symbol="USO", side="sell", qty=5)            # getting out never waits for the data
+    assert body["links"] and body["blocked"] is None and not any("margin" in w for w in body["warnings"])
+
+
+def test_live_buy_says_cash_only_and_practice_not_finished(client, live):
+    _seed_order(client, "lv-old", "USO", "buy", 10, 80.0)
+    client.portal.call(client.app.state.db.conn.execute, "UPDATE orders SET ts='2026-01-01T00:00:00+00:00' WHERE id='lv-old'")
+    client.portal.call(client.app.state.db.conn.commit)
+    words = " ".join(_ask(client, order_id="lv-old")["warnings"])
+    assert "Never borrow" in words and "practice run is not finished" in words and "days old" in words
+
+
+def test_handoff_from_order(client, live):
     _seed_order(client, "ho-1", "USO", "buy", 10, 80.0)
     r = client.get("/api/trading/handoff", params={"order_id": "ho-1"})
     assert r.status_code == 200, r.text
@@ -174,7 +229,6 @@ def test_handoff_from_order_without_fill_uses_last_mark(client):
     body = r.json()
     assert body["side"] == "sell" and body["qty"] == 4 and body["price"] == 31.0 and body["notional"] == 124.0
     assert body["source"]["has_briefing"] is False and body["source"]["account"] == "bot"
-    assert any("No briefing" in w for w in body["warnings"])
 
 
 def test_handoff_order_errors(client):
@@ -192,7 +246,7 @@ def test_handoff_order_errors(client):
     assert client.get("/api/trading/handoff").status_code == 422
 
 
-def test_handoff_typed(client):
+def test_handoff_typed(client, live):
     settings.data["trading"]["my_broker_app"] = "fidelity"
     try:
         r = client.get("/api/trading/handoff", params={"symbol": "uso", "side": "buy", "qty": 10})
@@ -248,12 +302,13 @@ def test_route_alpaca_modes_never_leak_keys(client):
         t.clear(); t.update(saved[0]); k.clear(); k.update(saved[1])
 
 
-def test_config_put_my_broker_app(client):
+def test_config_put_my_broker_app(client, live, monkeypatch):
     r = client.put("/api/config", json={"trading": {"my_broker_app": "coinbase"}})
     assert r.status_code == 422, r.text
     r = client.put("/api/config", json={"trading": {"my_broker_app": "robinhood"}})
     assert r.status_code == 200, r.text
     assert client.get("/api/trading/route").json()["my_broker_app"] == "robinhood"
+    monkeypatch.setitem(settings.data, "data_mode", "live")        # saving the config reloaded it
     body = client.get("/api/trading/handoff", params={"symbol": "USO", "side": "buy", "qty": 1}).json()
     assert body["links"][0]["id"] == "robinhood" and body["links"][0]["mine"] is True
     assert client.put("/api/config", json={"trading": {"my_broker_app": "none"}}).status_code == 200
