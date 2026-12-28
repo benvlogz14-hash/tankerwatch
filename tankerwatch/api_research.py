@@ -1,6 +1,6 @@
-"""Read-only routes behind the Research screen. Include `router` before the static files are mounted at "/".
+"""Research routes for the Simulation screen. Include `router` before the static files are mounted at "/".
 
-They only read what `tankerwatch.research` wrote to <data_dir>/research. The engine may be appending while we read, so a
+The sweep routes hand over to `tankerwatch.research.control`, which owns the runs. The others only read what `tankerwatch.research` wrote to <data_dir>/research. The engine may be appending while we read, so a
 half-written line or file is normal here and never an error.
 """
 from __future__ import annotations
@@ -10,10 +10,11 @@ import math
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from .config import settings
 
@@ -150,3 +151,50 @@ def research_runs(limit: int = Query(200, ge=1, le=1000)) -> JSONResponse:
     """Rows exactly as the engine wrote them (minus NaN/Infinity), newest first."""
     rows = tail_rows(folder() / "runs.jsonl", limit)
     return JSONResponse({"runs": rows, "limit": limit})
+
+
+# ---- sweep controls ----
+class Sweep(BaseModel):
+    grid: Literal["default", "wide"] = "default"
+    runs: int = Field(200, ge=1, le=100_000)
+    days: int = Field(120, ge=10, le=5000)
+    scenarios: list[Literal["sim", "stress", "bootstrap"]] = Field(["sim"], min_length=1)
+    jobs: Optional[int] = Field(None, ge=1, le=64)
+
+
+class Pause(BaseModel):
+    paused: bool
+
+
+def _control() -> Any:
+    try:
+        from .research import control
+    except ImportError as exc:
+        raise HTTPException(404) from exc       # plain "Not Found": the page then says sweeps are not in this version
+    return control
+
+
+@router.post("/api/research/sweep")
+async def start_sweep(body: Sweep) -> dict[str, Any]:
+    control = _control()
+    try:
+        sweep_id = control.start_sweep(grid=body.grid, runs=body.runs, days=body.days,
+                                       scenarios=",".join(dict.fromkeys(body.scenarios)), jobs=body.jobs)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"sweep_id": sweep_id}
+
+
+@router.post("/api/research/pause")
+async def pause_sweep(body: Pause) -> dict[str, Any]:
+    return _control().pause(body.paused)
+
+
+@router.post("/api/research/stop")
+async def stop_sweep() -> dict[str, Any]:
+    return _control().stop()
+
+
+@router.get("/api/research/status")
+async def sweep_status() -> dict[str, Any]:
+    return _control().status()

@@ -60,7 +60,7 @@
   const trails = new Map();    // mmsi -> [{t, u, v, laden}] with u, v in 0..1 Web Mercator
   const runs = new Map();      // run_id -> {id, scenario, params, metrics, curve, hold}
   const lines = [];
-  let S = null, visit = 0;
+  let S = null, visit = 0, bench = null;   // bench: holding USO, sent when a sweep starts
 
   function log(text) {
     lines.push(`${new Date().toISOString().slice(11, 19)}  ${text}`);
@@ -124,6 +124,7 @@
     // Report the pace actually measured between two clock readings, not just the number asked for.
     if (Number.isFinite(t) && was && was.factor === d.factor && !d.paused && at - was.at > 1500) { s.pace = (t - was.t) / (at - was.at); s.clock = {t, at, factor: d.factor}; }
     else if (Number.isFinite(t) && (!was || was.factor !== d.factor || d.paused)) { s.clock = {t, at, factor: d.factor}; s.pace = null; }
+    if (num(d.measured_sim_s_per_real_s) != null) s.pace = +d.measured_sim_s_per_real_s;
     s.sim = {...s.sim, ...d};
   }
 
@@ -157,7 +158,8 @@
     else if (topic === 'sim') { s.has.sim = true; if (s.sim.paused !== undefined && !!s.sim.paused !== !!data.paused) log(data.paused ? 'Fleet paused.' : 'Fleet running.'); useSim(s, data); s.dirty = true; }
     else if (topic === 'research') {
       s.has.research = true; s.dirty = true;
-      if (data.event === 'run_done') {
+      if (data.event === 'sweep_started') { bench = curve(data.benchmark); log(`Sweep started: ${data.total ?? 'n/a'} runs.`); poll(true); }
+      else if (data.event === 'run_done') {
         const r = addRun(data);
         log(`Run ${r.id} (${SCENARIOS[r.scenario] || r.scenario || 'unnamed'}): return ${pct(r.ret, true)}, against holding USO ${pct(r.vs, true)}, worst drop ${pct(r.dd)}`);
       } else if (data.event === 'sweep_done') { log(`Sweep finished: ${data.n ?? 'n/a'} runs.`); loadHistory(s); poll(true); }
@@ -251,10 +253,11 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.font = `${.92 * em}px Tahoma, Verdana, sans-serif`; g.fillStyle = '#000'; g.lineJoin = 'round';
     const list = drawn(), on = list.find(r => r.id === (s.hover || s.pick));
-    if (!list.length) { s.geo = null; g.textAlign = 'center'; g.fillText('Each finished run draws its line here.', W / 2, H / 2); return; }
+    if (!list.length && !bench) { s.geo = null; g.textAlign = 'center'; g.fillText('Each finished run draws its line here.', W / 2, H / 2); return; }
     let lo = -.02, hi = .02, days = 1;
-    for (const r of list) for (const l of [r.curve, r.hold || []]) for (const [d, v] of l) { lo = Math.min(lo, v); hi = Math.max(hi, v); days = Math.max(days, d); }
-    const shown = on || list[list.length - 1], end = holdEnd(shown), lastDay = shown.curve[shown.curve.length - 1][0];
+    const shown = on || list[list.length - 1] || {curve: bench, hold: bench};
+    for (const r of list.length ? list : [shown]) for (const l of [r.curve, r.hold || []]) for (const [d, v] of l) { lo = Math.min(lo, v); hi = Math.max(hi, v); days = Math.max(days, d); }
+    const end = holdEnd(shown), lastDay = shown.curve[shown.curve.length - 1][0];
     if (end != null) { lo = Math.min(lo, end); hi = Math.max(hi, end); }
     const rough = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(rough)), tick = [1, 2, 5, 10].map(m => m * mag).find(m => m >= rough);
     lo = Math.floor(lo / tick) * tick; hi = Math.ceil(hi / tick) * tick;

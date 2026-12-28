@@ -138,3 +138,31 @@ def test_one_endless_line_is_bounded(box, monkeypatch):
     monkeypatch.setattr(api_research, "MAX_TAIL", 1000)
     write(folder, [row(1)], "x" * 5000)
     assert c.get("/api/research/runs").json()["runs"] == []
+
+
+def test_sweep_controls(monkeypatch):
+    import sys
+    import types
+    calls = []
+
+    def start_sweep(**kw):
+        calls.append(kw)
+        if len(calls) > 1:
+            raise RuntimeError("A sweep is already running.")
+        return "s1"
+    control = types.SimpleNamespace(start_sweep=start_sweep, pause=lambda p: {"paused": p}, stop=lambda: {"running": False}, status=lambda: {"running": True})
+    app = FastAPI()
+    app.include_router(api_research.router)
+    c = TestClient(app)
+    monkeypatch.setitem(sys.modules, "tankerwatch.research", None)
+    assert c.get("/api/research/status").json() == {"detail": "Not Found"}          # not in this build
+    pkg = types.ModuleType("tankerwatch.research")
+    pkg.control = control
+    monkeypatch.setitem(sys.modules, "tankerwatch.research", pkg)
+    body = {"grid": "wide", "runs": 5, "days": 30, "scenarios": ["sim", "stress"], "jobs": 2}
+    assert c.post("/api/research/sweep", json=body).json() == {"sweep_id": "s1"} and calls[0]["scenarios"] == "sim,stress"
+    r = c.post("/api/research/sweep", json=body)
+    assert r.status_code == 409 and "already running" in r.json()["detail"]
+    assert c.post("/api/research/sweep", json={**body, "runs": 0}).status_code == 422
+    assert c.post("/api/research/pause", json={"paused": True}).json() == {"paused": True}
+    assert c.post("/api/research/stop").json() == {"running": False} and c.get("/api/research/status").json() == {"running": True}
