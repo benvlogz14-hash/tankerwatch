@@ -378,12 +378,16 @@ def signal_from_frame(frame: pd.DataFrame, weights: Optional[Mapping[str, float]
             "explanation": " ".join(sentences), "n_days": n_days, "as_of": as_of}
 
 
-async def compute_signal(db) -> Signal:
-    """Compute today's ``oil_supply_composite`` signal from the database, store it and publish on ``'signal'``."""
+async def compute_signal(db, now: Optional[datetime] = None) -> Signal:
+    """Compute today's ``oil_supply_composite`` signal from the database, store it and publish on ``'signal'``.
+
+    ``now`` stamps the signal (default ``utcnow()``, the simulated/replay clock). The replay engine passes its
+    hold clock so the row sits exactly at the hold point and never a few milliseconds ahead of the capped reads.
+    """
     lookback = _lookback()
     frame = await feature_frame(db, days=lookback + FLOW_LONG + 15)
     res = signal_from_frame(frame, _weights(), lookback_days=lookback)
-    sig = Signal(ts=utcnow(), name=SIGNAL_NAME, value=res["value"], zscore=res["zscore"],
+    sig = Signal(ts=now or utcnow(), name=SIGNAL_NAME, value=res["value"], zscore=res["zscore"],
                  direction=res["direction"], strength=res["strength"], components=res["components"],
                  explanation=res["explanation"])
     await db.add_signal(sig)

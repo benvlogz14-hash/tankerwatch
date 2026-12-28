@@ -18,7 +18,8 @@ import pytest  # noqa: E402
 from tankerwatch import replay  # noqa: E402
 from tankerwatch.config import settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import Fill, Position, PricePoint, Signal, clock_offset, realnow, set_clock_offset, utcnow  # noqa: E402
+from tankerwatch.models import (Fill, Position, PricePoint, Signal, clock_offset, read_cap, read_cap_pin, realnow,  # noqa: E402
+                                set_clock_offset, set_read_cap_pin, utcnow)
 
 T0 = datetime(2026, 3, 1, tzinfo=timezone.utc)      # history: 10 days of hourly bars from here
 DAYS = 10
@@ -29,14 +30,24 @@ def run(coro):
     return asyncio.run(coro)
 
 
+async def wait_moving(s, timeout: float = 5.0) -> None:
+    """Wait until a free-running replay's clock has moved past its start (the start-of-day analytics recompute
+    of finding 11 runs first, so the first tick can come a few hundred ms after the start)."""
+    t0 = time.monotonic()
+    while s.running and s.clock <= s.start and time.monotonic() - t0 < timeout:
+        await asyncio.sleep(0.02)
+
+
 @pytest.fixture(autouse=True)
 def _clean_clock(monkeypatch):
     set_clock_offset(None)
     monkeypatch.setattr(replay, "_active", None)
     monkeypatch.setattr(replay, "_sessions", {})
     monkeypatch.setitem(settings.data["trading"], "live_enabled", False)
+    set_read_cap_pin(None)
     yield
     set_clock_offset(None)
+    set_read_cap_pin(None)
 
 
 class FakeBus:
@@ -99,7 +110,8 @@ def test_replay_plays_two_days_in_order_and_restores_the_clock(seeded: Database)
         assert abs((utcnow() - start).total_seconds()) < 1.0
         assert s.status == "running" and s.pct < 5
         # the read cap hides everything after the replay clock while it runs
-        await asyncio.sleep(0.15)
+        await wait_moving(s)
+        await asyncio.sleep(0.1)
         clock = utcnow()
         assert start < clock < end
         lp = await seeded.latest_price("USO")
@@ -132,7 +144,11 @@ def test_replay_plays_two_days_in_order_and_restores_the_clock(seeded: Database)
     pos = bus.of("position")
     assert pos and all(start <= p.ts <= end for p, _ in pos) and all(p.ts <= c for p, c in pos)
     assert [p.ts for p, _ in pos] == sorted(p.ts for p, _ in pos)
-    assert len(bus.of("signal")) == 1
+    # the stored signal once, plus one the replay computed per simulated day (finding 11), none twice
+    sig_ts = [d.ts for d, _ in bus.of("signal")]
+    assert len(sig_ts) == 3 and len(set(sig_ts)) == 3 and sum(d.name == "supply" for d, _ in bus.of("signal")) == 1
+    assert s.signals_published == 3
+    assert len(bus.of("region_stats")) == 2
     sims = [d for d, _ in bus.of("sim")]
     assert sims[0]["event"] == "replay_started" and sims[-1]["event"] == "replay_done"
     assert any(d["event"] == "replay_tick" and d["replay_id"] == s.id and 0 < d["pct"] < 100 for d in sims)
@@ -186,7 +202,8 @@ def test_stop_restores_simulator_clock_and_speed(seeded: Database):
                                       tick_real_seconds=0.02)
         assert sim.owns_clock is False and sim.speed_factor == 0.0 and sim.calls == ["release"]
         assert abs((utcnow() - datetime(2026, 3, 2, tzinfo=timezone.utc)).total_seconds()) < 1.0
-        await asyncio.sleep(0.2)
+        await wait_moving(s)
+        await asyncio.sleep(0.1)
         mid = s.status_dict()
         assert mid["running"] and 0 < mid["pct"] < 100
         out = await s.stop("test")
@@ -383,8 +400,11 @@ def test_http_replay_lifecycle(client):
 
 # ------------------------------------------------------------------------------------ step mode + notes
 def test_step_mode_holds_until_note_then_plays_exactly_one_day(seeded: Database):
+    """Finding 4b: the start hold is 23:59:59 of the start day and every step lands on the next trading day's
+    23:59:59; finding 6: a step needs a donald note stamped with the CURRENT hold clock."""
     bus = FakeBus()
     start = T0 + timedelta(days=2)
+    hold0 = datetime(2026, 3, 3, 23, 59, 59, tzinfo=timezone.utc)
 
     async def go():
         s = await replay.start_replay(seeded, start.isoformat(), (T0 + timedelta(days=6)).isoformat(), None, ["USO"],
@@ -392,59 +412,76 @@ def test_step_mode_holds_until_note_then_plays_exactly_one_day(seeded: Database)
         assert s.mode == "step" and s.waiting and s.speed == replay.STEP_SPEED
         st = s.status_dict()
         assert st["mode"] == "step" and st["waiting"] is True and st["day"] == "2026-03-03"
+        assert st["clock"] == hold0.isoformat() and st["hold_clock"] == hold0.isoformat()
+        assert st["final"] is False and st["ended_at"] is None
         await asyncio.sleep(0.1)
-        assert s.clock == start and utcnow() - start < timedelta(seconds=1)      # the clock holds
-        assert s.bars_published == 1                                             # only the bar stamped at start
-        with pytest.raises(replay.ReplayRefused) as ei:                          # no donald note yet
+        assert s.clock == hold0 and abs((utcnow() - hold0).total_seconds()) < 1.0      # the clock holds at end of day
+        assert s.bars_published == 24                                                 # the whole start day is visible
+        assert (await seeded.latest_price("USO")).ts == datetime(2026, 3, 3, 23, tzinfo=timezone.utc)
+        with pytest.raises(replay.ReplayRefused) as ei:                               # no donald note yet
             await s.step()
         assert ei.value.status == 409 and "note" in str(ei.value)
         with pytest.raises(replay.ReplayError) as ei2:
             await s.note("donald", "   ")
         assert ei2.value.status == 422
-        rec = await s.note("donald", "Decision: hold\nReason: nothing fresh\nWrong if: WTI breaks 75")
-        assert rec["ts"] == start.isoformat() and rec["account"] == "donald"      # stamped with the REPLAY clock
-        st = await s.step()
-        # one trading day = to the end of the day holding the next stored bar (hourly bars: the rest of day 1)
-        assert st["waiting"] is False and st["step_target"] == "2026-03-03T23:59:59+00:00"
+        # finding 6: a note from the same DATE but not the hold instant does not count
+        await seeded.add_replay_note(s.id, hold0 - timedelta(hours=5), "donald", "earlier today")
+        assert await s.has_note_at_hold("donald") is False
         with pytest.raises(replay.ReplayRefused):
-            await s.step()                                                       # still playing
+            await s.step()
+        rec = await s.note("donald", "Decision: hold\nReason: nothing fresh\nWrong if: WTI breaks 75")
+        assert rec["ts"] == hold0.isoformat() and rec["account"] == "donald"          # stamped with the hold clock
+        assert await s.has_note_at_hold("donald") is True
+        st = await s.step()
+        assert st["waiting"] is False and st["step_target"] == "2026-03-04T23:59:59+00:00"
+        with pytest.raises(replay.ReplayRefused):
+            await s.step()                                                            # still playing
         for _ in range(200):
             await asyncio.sleep(0.05)
             if s.waiting:
                 break
         assert s.waiting and s.running
-        assert s.clock == datetime(2026, 3, 3, 23, 59, 59, tzinfo=timezone.utc)   # exactly one trading day
+        hold1 = datetime(2026, 3, 4, 23, 59, 59, tzinfo=timezone.utc)
+        assert s.clock == hold1 and s.hold_clock == hold1                               # exactly one trading day
         published = [b.ts for b, _ in bus.of("price")]
-        assert published[-1] == datetime(2026, 3, 3, 23, tzinfo=timezone.utc) and published == sorted(published)
-        assert len(published) == 24                                                # 00:00 .. 23:00 of day 1, USO only
+        assert published[-1] == datetime(2026, 3, 4, 23, tzinfo=timezone.utc) and published == sorted(published)
+        assert len(published) == 48                                                   # two days of hourly USO bars
         assert all(b.ts <= s.clock for b, _ in bus.of("price"))
         assert (await seeded.latest_price("USO")).ts <= s.clock
-        # still day 1 (hourly bars): the 00:00 note covers it, so a second note is optional; write one anyway
+        # the note of the first hold does not carry over to the second (finding 6)
+        with pytest.raises(replay.ReplayRefused) as ei3:
+            await s.step()
+        assert "2026-03-04" in str(ei3.value)
         await s.note("Donald", "Decision: buy USO\nReason: draw\nWrong if: build")
         await s.step()
         for _ in range(200):
             await asyncio.sleep(0.05)
             if s.waiting:
                 break
-        assert s.clock == datetime(2026, 3, 4, 23, 59, 59, tzinfo=timezone.utc) and s.steps == 2
-        with pytest.raises(replay.ReplayRefused) as ei3:                         # day 2 has no note yet
-            await s.step()
-        assert "2026-03-04" in str(ei3.value)
+        assert s.clock == datetime(2026, 3, 5, 23, 59, 59, tzinfo=timezone.utc) and s.steps == 2
         events = [d["event"] for d, _ in bus.of("sim")]
-        assert events.count("replay_step") == 2 and events.count("replay_waiting") == 2 and "replay_note" in events
+        assert events.count("replay_step") == 2 and events.count("replay_waiting") == 3 and "replay_note" in events
+        # finding 11: analytics were recomputed at every hold (start + 2 steps), stamped with the hold clock
+        rs = [d for d, _ in bus.of("region_stats")]
+        assert len(rs) == 3 and all(any(r.region == "GLOBAL" for r in rows) for rows in rs)
+        assert [rows[0].ts for rows in rs] == [hold0, hold1, s.clock]
+        stored = await seeded.region_stats(region="GLOBAL")
+        assert stored and stored[-1].ts == s.clock
+        sigs = await seeded.signals()
+        assert sigs and abs((sigs[-1].ts - s.clock).total_seconds()) < 2
+        assert len([d for d, _ in bus.of("signal") if abs((d.ts - hold0).total_seconds()) < 2]) >= 1
         out = await s.stop()
         sc = await s.score()
         return s, out, sc
 
     s, out, sc = run(go())
-    assert out["status"] == "stopped" and out["waiting"] is False
-    assert sc["mode"] == "step" and [n["account"] for n in sc["notes"]] == ["donald", "donald"]
-    assert sc["notes"][0]["ts"] == start.isoformat() and sc["notes"][1]["ts"] == "2026-03-03T23:59:59+00:00"
-    assert "Decision: buy USO" in sc["notes"][1]["text"]
-    # notes are append-only rows in replay_notes stamped with the replay clock
+    assert out["status"] == "stopped" and out["waiting"] is False and out["final"] is True
+    assert out["ended_at"] == "2026-03-05T23:59:59+00:00" == out["clock"]
+    assert sc["mode"] == "step" and [n["account"] for n in sc["notes"]] == ["donald", "donald", "donald"]
+    assert sc["notes"][1]["ts"] == "2026-03-03T23:59:59+00:00" and sc["notes"][2]["ts"] == "2026-03-04T23:59:59+00:00"
+    assert "Decision: buy USO" in sc["notes"][2]["text"]
     rows = run(seeded.replay_notes(s.id))
-    assert len(rows) == 2 and rows[0]["replay_id"] == s.id
-    # a finished replay refuses notes and steps
+    assert len(rows) == 3 and rows[0]["replay_id"] == s.id
     with pytest.raises(replay.ReplayRefused):
         run(s.note("donald", "late"))
     with pytest.raises(replay.ReplayRefused):
@@ -473,8 +510,9 @@ def test_http_step_mode_and_404_detail(client):
     assert st["mode"] == "step" and st["waiting"] is True and st["speed"] == 600.0
     assert client.post(f"/api/sim/replay/{rid}/step").status_code == 409
     assert client.post(f"/api/sim/replay/{rid}/note", json={"account": "donald", "text": ""}).status_code == 422
+    assert st["clock"] == "2026-03-03T23:59:59+00:00" == st["hold_clock"] and st["final"] is False
     n = client.post(f"/api/sim/replay/{rid}/note", json={"account": "donald", "text": "Decision: hold"})
-    assert n.status_code == 200 and n.json()["ts"] == "2026-03-03T00:00:00+00:00"
+    assert n.status_code == 200 and n.json()["ts"] == "2026-03-03T23:59:59+00:00"
     r = client.post(f"/api/sim/replay/{rid}/step")
     assert r.status_code == 200 and r.json()["waiting"] is False
     for _ in range(100):
@@ -482,10 +520,311 @@ def test_http_step_mode_and_404_detail(client):
         st = client.get(f"/api/sim/replay/{rid}").json()
         if st["waiting"]:
             break
-    assert st["waiting"] is True and st["clock"] == "2026-03-03T23:59:59+00:00" and st["status"] == "running"
-    assert client.get("/api/status").json()["ts"].startswith("2026-03-03T23:59:59")
-    assert client.post(f"/api/sim/replay/{rid}/stop").json()["status"] == "stopped"
+    assert st["waiting"] is True and st["clock"] == "2026-03-04T23:59:59+00:00" and st["status"] == "running"
+    assert client.get("/api/status").json()["ts"].startswith("2026-03-04T23:59:59")
+    # finding 1: a 'so far' score while running (never 409), to the clock
     sc = client.get(f"/api/sim/replay/{rid}/score").json()
+    assert sc["final"] is False and sc["window"]["as_of"] == "2026-03-04T23:59:59+00:00" and sc["ended_at"] is None
+    assert sc["benchmark_uso"]["last_close"] == uso_close(datetime(2026, 3, 4, 23, tzinfo=timezone.utc))
+    assert client.get("/api/trading/briefing?symbol=USO").status_code in (200, 404)
+    out = client.post(f"/api/sim/replay/{rid}/stop").json()
+    assert out["status"] == "stopped" and out["final"] is True and out["ended_at"] == "2026-03-04T23:59:59+00:00"
+    sc = client.get(f"/api/sim/replay/{rid}/score").json()
+    assert sc["final"] is True and sc["window"]["ended_at"] == "2026-03-04T23:59:59+00:00"
+    assert sc["window"]["end"] == "2026-03-06T23:59:59+00:00"                     # the plan, kept for the tab
     assert sc["notes"] and sc["notes"][0]["account"] == "donald"
     assert client.post(f"/api/sim/replay/{rid}/note", json={"account": "donald", "text": "x"}).status_code == 409
     assert client.post("/api/sim/replay/none/step").status_code == 404
+
+
+# ------------------------------------------------------------------------------------ Donald's PR #20 findings
+def _wait_hold(s, loops=200):
+    async def go():
+        for _ in range(loops):
+            await asyncio.sleep(0.05)
+            if s.waiting:
+                return True
+        return False
+    return go()
+
+
+def test_score_while_running_is_to_the_clock_not_the_end(seeded: Database):
+    """Finding 1: GET /score on a running replay uses only bars with ts <= clock (benchmark, marks), final=false."""
+    bus = FakeBus()
+    start, end = T0 + timedelta(days=2), T0 + timedelta(days=5)
+
+    async def go():
+        s = await replay.start_replay(seeded, start.isoformat(), end.isoformat(), 600, ["USO"], bus=bus, tick_real_seconds=0.02)
+        first = uso_close(start)
+        await seeded.add_fill(Fill(order_id="d1", ts=start, symbol="USO", side="buy", qty=100, price=first, commission=0.0,
+                                   account="donald"))
+        await wait_moving(s)
+        await asyncio.sleep(0.3)
+        clock = s.clock
+        sc = await s.score()
+        await s.stop()
+        return s, clock, sc, first
+
+    s, clock, sc, first = run(go())
+    assert start < clock < end
+    assert sc["status"] == "running" and sc["final"] is False and sc["ended_at"] is None
+    assert replay.parse_when(sc["window"]["as_of"]) == clock.replace(microsecond=0) or replay.parse_when(sc["window"]["as_of"]) <= clock
+    visible = [T0 + timedelta(hours=h) for h in range(DAYS * 24 + 1) if start <= T0 + timedelta(hours=h) <= clock]
+    assert sc["window"]["bars"] == len(visible) and sc["window"]["bars"] < sc["window"]["bars_total"]
+    last_seen = uso_close(visible[-1])
+    bench = sc["benchmark_uso"]
+    assert bench["last_close"] == last_seen and bench["bars"] == len(visible)
+    assert bench["last_close"] != uso_close(end)                                        # not the future price
+    d = sc["accounts"]["donald"]
+    assert d["open_positions"] == {"USO": 100.0}
+    assert abs(d["end_equity"] - (100_000.0 - 100 * first + 100 * last_seen)) < 0.01
+    assert "so far" in sc["verdict"]
+
+
+def test_stop_early_marks_at_the_clock_not_the_planned_end(seeded: Database):
+    """Finding 2: a replay stopped early records ended_at = clock; window.end stays the plan, window.ended_at the fact."""
+    bus = FakeBus()
+    start, end = T0 + timedelta(days=1), T0 + timedelta(days=8)
+
+    async def go():
+        s = await replay.start_replay(seeded, start.isoformat(), end.isoformat(), 600, ["USO"], bus=bus, tick_real_seconds=0.02)
+        first = uso_close(start)
+        await seeded.add_fill(Fill(order_id="j1", ts=start, symbol="USO", side="buy", qty=10, price=first, commission=0.0,
+                                   account="jeffrey"))
+        await wait_moving(s)
+        await asyncio.sleep(0.2)
+        out = await s.stop("early")
+        return s, out, await s.score(), first
+
+    s, out, sc, first = run(go())
+    stop_clock = s.clock
+    assert start < stop_clock < end
+    assert s.ended_at == stop_clock and out["ended_at"] == stop_clock.isoformat() and out["final"] is True
+    assert sc["final"] is True and sc["status"] == "stopped"
+    assert sc["window"]["end"] == end.isoformat() and sc["window"]["ended_at"] == stop_clock.isoformat()
+    assert replay.parse_when(sc["window"]["as_of"]) == stop_clock.replace(microsecond=0)
+    seen = [T0 + timedelta(hours=h) for h in range(DAYS * 24 + 1) if start <= T0 + timedelta(hours=h) <= stop_clock]
+    last_seen = uso_close(seen[-1])
+    assert sc["benchmark_uso"]["last_close"] == last_seen and sc["benchmark_uso"]["last_close"] != uso_close(end - timedelta(hours=1))
+    j = sc["accounts"]["jeffrey"]
+    assert abs(j["end_equity"] - (100_000.0 - 10 * first + 10 * last_seen)) < 0.01
+    # the kv record carries ended_at too, and a session rebuilt from it scores the same way
+    rec = run(_kv(seeded, f"sim:replay:{s.id}"))
+    assert rec["ended_at"] == stop_clock.isoformat() and rec["final"] is True
+    run(_reload_and_compare(seeded, s.id, sc))
+
+
+async def _reload_and_compare(db, rid, sc):
+    replay._sessions.pop(rid, None)
+    s2 = await replay.load_from_kv(db, rid)
+    assert s2 is not None and s2.ended_at is not None
+    sc2 = await s2.score()
+    assert sc2["window"]["as_of"] == sc["window"]["as_of"] and sc2["benchmark_uso"]["last_close"] == sc["benchmark_uso"]["last_close"]
+    assert sc2["accounts"]["jeffrey"]["end_equity"] == sc["accounts"]["jeffrey"]["end_equity"]
+
+
+def test_score_is_partitioned_by_replay_and_starts_at_starting_cash(seeded: Database):
+    """Finding 3 (engine side): fills of another replay or of practice trading never count; the practice book's
+    equity history before the window does not set the start equity (every account opens a fresh $100k book)."""
+    bus = FakeBus()
+    start, end = T0 + timedelta(days=2), T0 + timedelta(days=4) - timedelta(seconds=1)
+
+    async def go():
+        # practice history before the window: donald was rich, and holds 100 USO from "replay 1"
+        await seeded.add_equity(start - timedelta(days=1), 150_000.0, 150_000.0, account="donald")
+        await seeded.add_fill(Fill(order_id="old", ts=start - timedelta(days=1), symbol="USO", side="buy", qty=100,
+                                   price=50.0, commission=0.0, account="donald", replay_id="rp-previous"))
+        await seeded.add_fill(Fill(order_id="prac", ts=start - timedelta(hours=1), symbol="USO", side="buy", qty=5,
+                                   price=50.0, commission=0.0, account="donald"))             # practice, replay_id NULL
+        s = await replay.start_replay(seeded, start.isoformat(), end.isoformat(), 600, ["USO"], bus=bus, tick_real_seconds=0.02)
+        last = uso_close(T0 + timedelta(days=3, hours=23))
+        # a sale of leftovers in this replay is a short in a fresh book: counted as a sell with nothing held
+        await seeded.add_fill(Fill(order_id="d2", ts=start + timedelta(hours=1), symbol="USO", side="sell", qty=100,
+                                   price=last, commission=0.0, account="donald"))
+        await s.wait(timeout=20)
+        return s, await s.score()
+
+    s, sc = run(go())
+    d = sc["accounts"]["donald"]
+    assert d["start_equity"] == 100_000.0                       # not the 150k practice equity
+    assert d["n_trades"] == 1 and d["sells"] == 1 and d["buys"] == 0
+    # the stored fills carry the right replay ids: only d2 belongs to this replay
+    fills = run(seeded.fills(limit=100, account="donald", replay_id=s.id))
+    assert [f.order_id for f in fills] == ["d2"]
+    assert all(f.replay_id == s.id for f in fills)
+    assert sc["final"] is True and sc["ended_at"] == sc["window"]["end"]
+
+
+async def seed_daily(db: Database, days: int = 14) -> list[datetime]:
+    """Daily bars stamped at the END of their day (23:59:59 UTC, finding 4a), trading days only (no weekends)."""
+    bars, stamps = [], []
+    for i in range(days):
+        day = (T0 + timedelta(days=i)).date()
+        if day.weekday() >= 5:
+            continue
+        ts = replay.end_of_day(day)
+        stamps.append(ts)
+        px = round(70.0 + 0.5 * i, 2)
+        for sym, mult in zip(("USO", "BNO"), (1.0, 0.42)):
+            bars.append(PricePoint(symbol=sym, ts=ts, open=px * mult, high=px * mult, low=px * mult,
+                                   close=round(px * mult, 2), source="yahoo:1d"))
+    await db.add_prices(bars)
+    return stamps
+
+
+def test_step_mode_with_daily_bars_holds_at_end_of_day_and_skips_days_without_a_bar(tmp_path: Path):
+    """Finding 4b: with end-of-day daily bars the start hold shows the start day's close; a step lands on the next
+    trading day's 23:59:59 and skips the weekend; an order decided at a hold fills at the next day's bar."""
+    db = run(Database(tmp_path / "daily.sqlite").connect())
+    bus = FakeBus()
+    # 2026-03-01 is a Sunday: 03-06 is Friday, 03-07/08 the weekend, 03-09 Monday
+    try:
+        async def go():
+            stamps = await seed_daily(db)
+            s = await replay.start_replay(db, "2026-03-05", "2026-03-11", None, ["USO", "BNO"], bus=bus, mode="step",
+                                          tick_real_seconds=0.02)
+            hold0 = datetime(2026, 3, 5, 23, 59, 59, tzinfo=timezone.utc)
+            assert s.clock == hold0 and s.hold_clock == hold0 and s.waiting
+            await asyncio.sleep(0.1)
+            assert s.bars_published == 2                                             # Thursday's two bars (USO, BNO)
+            lp = await db.latest_price("USO")
+            assert lp is not None and lp.ts == hold0                                 # the day's close is visible
+            await s.note("donald", "Decision: buy")
+            st = await s.step()
+            assert st["step_target"] == "2026-03-06T23:59:59+00:00"                 # Friday
+            assert await _wait_hold(s)
+            assert s.clock == datetime(2026, 3, 6, 23, 59, 59, tzinfo=timezone.utc)
+            await s.note("donald", "Decision: hold")
+            st = await s.step()
+            assert st["step_target"] == "2026-03-09T23:59:59+00:00"                 # Monday: the weekend is skipped
+            assert await _wait_hold(s)
+            assert s.clock == datetime(2026, 3, 9, 23, 59, 59, tzinfo=timezone.utc) and s.steps == 2
+            published = [b.ts for b, _ in bus.of("price")]
+            assert published == sorted(published) and published[-1] == s.clock
+            assert {b.ts.date().isoformat() for b, _ in bus.of("price")} == {"2026-03-05", "2026-03-06", "2026-03-09"}
+            assert (await db.latest_price("BNO")).ts == s.clock
+            # the 'day' and 'hold_clock' of the status describe the hold
+            st = s.status_dict()
+            assert st["day"] == "2026-03-09" and st["hold_clock"] == s.clock.isoformat() and st["waiting"] is True
+            await s.stop()
+            return stamps
+
+        run(go())
+    finally:
+        run(db.close())
+
+
+async def _all_orders(db):
+    """Every order whatever its replay partition (builder B's ``replay_id=ANY_REPLAY``; else the plain read)."""
+    try:
+        import tankerwatch.db as dbmod
+        return await db.orders(limit=1000, account=None, replay_id=getattr(dbmod, "ANY_REPLAY", "any"))
+    except TypeError:
+        return await db.orders(limit=1000, account=None)
+
+
+def test_replay_end_cancels_resting_orders_and_runs_end_hooks(seeded: Database):
+    """Finding 10 (engine side): on stop/done every order of this replay still resting is cancelled with the note
+    'replay ended'; registered end hooks (the paper broker's) run first; other replays' orders are untouched."""
+    from tankerwatch.models import Order
+    bus = FakeBus()
+    seen: list[str] = []
+
+    async def hook(session):
+        seen.append(session.id)
+
+    unregister = replay.register_end_hook(hook)
+    try:
+        async def go():
+            s = await replay.start_replay(seeded, "2026-03-03", "2026-03-05", 600, ["USO"], bus=bus, tick_real_seconds=0.02)
+            clock = s.clock
+            await seeded.upsert_order(Order(id="rest-1", ts=clock, symbol="USO", side="buy", qty=10, status="submitted",
+                                            note="awaiting next replay bar", account="donald"))
+            await seeded.upsert_order(Order(id="done-1", ts=clock, symbol="USO", side="buy", qty=10, status="filled",
+                                            account="donald"))
+            await seeded.upsert_order(Order(id="other", ts=clock, symbol="USO", side="buy", qty=10, status="submitted",
+                                            account="donald", replay_id="rp-other"))
+            await seeded.upsert_order(Order(id="practice", ts=clock, symbol="USO", side="buy", qty=1, status="submitted",
+                                            account="jeffrey", replay_id="__none__"))
+            await s.stop("test")
+            return s
+
+        s = run(go())
+        orders = {o.id: o for o in run(_all_orders(seeded))}
+        assert orders["rest-1"].replay_id == s.id and orders["rest-1"].status == "cancelled"
+        assert orders["rest-1"].note.endswith("replay ended") and "awaiting next replay bar" in orders["rest-1"].note
+        assert orders["done-1"].status == "filled"
+        assert orders["other"].status == "submitted" and orders["practice"].status == "submitted"
+        assert seen == [s.id]
+        cancelled = [o for o, _ in bus.of("order") if getattr(o, "status", "") == "cancelled"]
+        assert [o.id for o in cancelled] == ["rest-1"]
+    finally:
+        unregister()
+
+
+def test_halt_ends_the_replay_like_a_stop_but_says_why(seeded: Database):
+    """Builder B's R4-in-a-replay path calls ``session.halt("zero")``: same end as a stop (status 'stopped', clock
+    back, resting orders cancelled) with ``halted: true`` and ``ended_reason`` in the status and the score."""
+    async def go():
+        s = await replay.start_replay(seeded, "2026-03-03", "2026-03-05", 600, ["USO"], bus=FakeBus(), tick_real_seconds=0.02)
+        await wait_moving(s)
+        out = await s.halt("zero")
+        return s, out, await s.score()
+
+    s, out, sc = run(go())
+    assert out["status"] == "stopped" and out["final"] is True and out["halted"] is True
+    assert out["ended_reason"] == "halted: zero" and out["ended_at"] == s.clock.isoformat()
+    assert sc["halted"] is True and sc["ended_reason"] == "halted: zero" and sc["final"] is True
+    assert replay.active() is None and clock_offset() == timedelta(0)
+    rec = run(_kv(seeded, f"sim:replay:{s.id}"))
+    assert rec["halted"] is True and rec["ended_reason"] == "halted: zero"
+
+
+def test_session_is_active_before_its_first_publish(seeded: Database, monkeypatch):
+    """Verifier (finding 3): ``current_id()`` names the session BEFORE the start-hold analytics publish anything.
+    The paper broker, db.py and prices.py key the book, the marks and the ledger rows on ``current_id()``; when the
+    start-hold signal was published before the session was registered, the bot reacting to it sold the PRACTICE
+    book at the replay's price (seen on the headless boot)."""
+    import tankerwatch.analytics.signals as sigmod
+    seen: list[tuple] = []
+
+    async def fake_signal(db, now=None):
+        seen.append((replay.current_id(), replay.active()))
+        return None
+
+    monkeypatch.setattr(sigmod, "compute_signal", fake_signal)
+    bus = FakeBus()
+
+    async def go():
+        s = await replay.start_replay(seeded, "2026-03-03", "2026-03-05", None, ["USO"], bus=bus, mode="step",
+                                      tick_real_seconds=0.02)
+        assert s.waiting and replay.current_id() == s.id
+        await s.stop("test")
+        return s
+
+    s = run(go())
+    assert seen and all(rid == s.id and sess is s for rid, sess in seen)
+    assert replay.current_id() is None and replay.active() is None
+
+
+def test_step_hold_pins_the_read_cap_at_the_hold_clock(seeded: Database):
+    """Verifier (finding 8, strictly): at every hold (the start included) ``read_cap()`` is pinned at the hold clock,
+    so a row stamped a few ms after 23:59:59 by a driver tick is not readable while the clock holds; the pin is
+    lifted when the replay steps and when it stops."""
+    bus = FakeBus()
+
+    async def go():
+        s = await replay.start_replay(seeded, "2026-03-03", "2026-03-05", None, ["USO"], bus=bus, mode="step",
+                                      tick_real_seconds=0.02)
+        hold0 = datetime(2026, 3, 3, 23, 59, 59, tzinfo=timezone.utc)
+        assert s.waiting and s.clock == hold0 and read_cap_pin() == hold0 and read_cap() == hold0
+        await asyncio.sleep(0.1)                                   # the offset clock drifts; the cap does not
+        assert read_cap() == hold0 and utcnow() > hold0
+        await s.note("donald", "Decision: hold")
+        await s.step()
+        assert await _wait_hold(s)
+        hold1 = datetime(2026, 3, 4, 23, 59, 59, tzinfo=timezone.utc)
+        assert s.clock == hold1 and read_cap_pin() == hold1 and read_cap() == hold1
+        await s.stop("test")
+        assert read_cap_pin() is None and read_cap() > hold1
+    run(go())

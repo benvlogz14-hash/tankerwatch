@@ -279,8 +279,12 @@ def test_migration_adds_briefing_and_replay_columns(tmp_path: Path):
                                replay_id="rp-abc"))
         fills = await db.fills(account="donald", replay_id="rp-abc")
         assert len(fills) == 1 and fills[0].replay_id == "rp-abc"
-        assert len(await db.fills(account=None)) == 2
-        assert [o.id for o in await db.orders(account=None, replay_id=None)] == ["o2", "o1"]
+        # builder B's partitions: the default is the ACTIVE book (outside a replay: practice rows, replay_id NULL),
+        # ``None`` = practice rows only, ``ANY_REPLAY`` = every partition.
+        assert len(await db.fills(account=None)) == 1 and len(await db.fills(account=None, replay_id=None)) == 1
+        assert len(await db.fills(account=None, replay_id=dbmod.ANY_REPLAY)) == 2
+        assert [o.id for o in await db.orders(account=None, replay_id=None)] == ["o1"]
+        assert [o.id for o in await db.orders(account=None, replay_id=dbmod.ANY_REPLAY)] == ["o2", "o1"]
         await db.close()
     run(go())
 
@@ -363,9 +367,9 @@ def test_scheduler_counts_real_practice_days_only_on_live_data(tmp_path: Path, m
         db = await Database(tmp_path / "practice.sqlite").connect()
         sched = Scheduler(db)
         sched.connectors = {"aisstream": Ais()}
-        settings.data["data_mode"] = "simulation"
+        monkeypatch.setitem(settings.data, "data_mode", "simulation")     # restored at teardown: never leaks into other files
         assert await sched.count_real_day() is False                      # simulated data never counts
-        settings.data["data_mode"] = "live"
+        monkeypatch.setitem(settings.data, "data_mode", "live")
         assert await sched.count_real_day() is False                      # no price yet
         await db.add_prices([PricePoint(symbol="USO", ts=utcnow() - timedelta(minutes=5), close=70.0, source="simulator:tick")])
         assert await sched.count_real_day() is False                      # simulated price source
@@ -379,3 +383,67 @@ def test_scheduler_counts_real_practice_days_only_on_live_data(tmp_path: Path, m
         assert await sched.count_real_day() is False                      # same day: counted once
         await db.close()
     run(go())
+
+
+# ------------------------------------------------------------------------------------ daily bars at end of day (C)
+def test_migration_restamps_midnight_daily_bars_to_end_of_day(tmp_path: Path, caplog):
+    """Finding 4a: ``*:1d`` rows stored at ``D 00:00:00`` (and any other non-23:59:59 instant) move to
+    ``D 23:59:59+00:00``; the date label is unchanged; a (symbol, ts) collision keeps the bar already at the end
+    of the day (the newer ingest) and lets a daily bar replace a tick; other sources and intraday rows are left
+    alone; the migration is idempotent and logs once, only when it moved rows."""
+    path = tmp_path / "eod.sqlite"
+    con = sqlite3.connect(path)
+    con.executescript(dbmod.SCHEMA)
+    con.executemany("INSERT INTO prices VALUES (?,?,?,?,?,?,?,?)", [
+        ("USO", "2026-01-01T00:00:00+00:00", 9.0, 11.0, 8.0, 10.0, 100, "simulator:1d"),
+        ("USO", "2026-01-02T00:00:00+00:00", 1, 1, 1, 11.0, 1, "yahoo:1d"),        # older twin of the row below
+        ("USO", "2026-01-02T23:59:59+00:00", 1, 1, 1, 11.5, 1, "yahoo:1d"),
+        ("USO", "2026-01-03T14:30:00+00:00", 1, 1, 1, 12.0, 1, "yahoo:1d"),        # Yahoo's session-open stamp
+        ("USO", "2026-01-03T23:59:59+00:00", None, None, None, 12.2, None, "simulator:tick"),
+        ("USO", "2026-01-04T00:00:00+00:00", 1, 1, 1, 13.0, 1, "eia"),             # reference series: untouched
+        ("USO", "2026-01-05T00:00:30+00:00", None, None, None, 13.3, None, "simulator:tick"),
+        ("CL=F", "2026-01-01T00:00:00+00:00", 1, 1, 1, 70.0, 1, "simulator:1d"),
+    ])
+    con.commit()
+    con.close()
+
+    async def go():
+        with caplog.at_level("WARNING", logger="tankerwatch.db"):
+            db = await Database(path).connect()
+        cur = await db.conn.execute("SELECT symbol, ts, close, source FROM prices ORDER BY symbol, ts")
+        rows = [tuple(r) for r in await cur.fetchall()]
+        again = await db._restamp_daily_bars()
+        daily = await db.daily_closes("USO", days=4000, end=datetime(2026, 2, 1, tzinfo=timezone.utc))
+        await db.close()
+        return rows, again, daily
+
+    rows, again, daily = run(go())
+    assert rows == [
+        ("CL=F", "2026-01-01T23:59:59+00:00", 70.0, "simulator:1d"),
+        ("USO", "2026-01-01T23:59:59+00:00", 10.0, "simulator:1d"),
+        ("USO", "2026-01-02T23:59:59+00:00", 11.5, "yahoo:1d"),       # the end-of-day row won; the midnight twin is gone
+        ("USO", "2026-01-03T23:59:59+00:00", 12.0, "yahoo:1d"),       # the daily bar replaced the tick at that instant
+        ("USO", "2026-01-04T00:00:00+00:00", 13.0, "eia"),
+        ("USO", "2026-01-05T00:00:30+00:00", 13.3, "simulator:tick"),
+    ]
+    assert again == 0
+    restamp_logs = [r for r in caplog.records if "re-stamped" in r.getMessage()]
+    assert len(restamp_logs) == 1 and "3 daily bars" in restamp_logs[0].getMessage()   # 4 rows: 3 moved, 1 dropped
+    assert "dropped 1" in restamp_logs[0].getMessage()
+    # grouping by date still labels the same days
+    assert [p.ts.date().isoformat() for p in daily] == ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"]
+
+
+def test_restamp_is_a_no_op_on_a_clean_database(tmp_path: Path, caplog):
+    async def go():
+        with caplog.at_level("WARNING", logger="tankerwatch.db"):
+            db = await Database(tmp_path / "clean.sqlite").connect()
+            await db.add_prices([PricePoint(symbol="USO", ts=datetime(2026, 1, 1, 23, 59, 59, tzinfo=timezone.utc), close=1.0,
+                                            source="yahoo:1d")])
+            n = await db._restamp_daily_bars()
+            await db.close()
+        return n
+
+    assert run(go()) == 0
+    assert not [r for r in caplog.records if "re-stamped" in r.getMessage()]
+

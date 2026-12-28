@@ -311,7 +311,7 @@ def test_http_leakcheck_on_a_running_step_replay(client, tmp_path: Path):
     assert r.status_code == 200, r.text
     rid = r.json()["replay_id"]
     st = client.get(f"/api/sim/replay/{rid}").json()
-    assert st["waiting"] is True and st["clock"] == f"{day}T00:00:00+00:00"
+    assert st["waiting"] is True and st["clock"] == f"{day}T23:59:59+00:00"  # step-mode holds land at end of day (finding 4b)
 
     r = client.get(f"/api/sim/replay/{rid}/leakcheck")
     assert r.status_code == 200, r.text
@@ -336,7 +336,8 @@ def test_http_leakcheck_on_a_running_step_replay(client, tmp_path: Path):
         st = client.get(f"/api/sim/replay/{rid}").json()
         if st["waiting"]:
             break
-    assert st["waiting"] is True and st["clock"] == f"{day}T23:59:59+00:00"
+    next_day = (CLOCK + timedelta(days=1)).date().isoformat()
+    assert st["waiting"] is True and st["clock"] == f"{next_day}T23:59:59+00:00"   # one trading day per step (finding 4b)
     report = client.get(f"/api/sim/replay/{rid}/leakcheck").json()
     assert report["clock"] == st["clock"] and report["in_force"] is True
     assert datetime.fromisoformat(by_name(report)["markets.latest_price"]["newest_ts"]) == datetime.fromisoformat(st["clock"]).replace(hour=23, minute=0, second=0)

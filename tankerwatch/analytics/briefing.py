@@ -38,7 +38,8 @@ log = logging.getLogger("tankerwatch.briefing")
 HOUR, DAY = 3600.0, 86400.0
 FUTURE_SLACK = timedelta(minutes=2)       # clock differences between feeds; anything later is ignored
 SHIP_WINDOW = timedelta(hours=48)         # same window as the fleet statistics
-CHANGE_TOLERANCE = timedelta(hours=12)    # how far from "24 h ago" the comparison row may be
+CHANGE_TOLERANCE = timedelta(hours=24)    # how far from "24 h ago" the comparison row may be (a replay hold sits at
+                                          # 23:59:59 while the backfill's daily region rows sit at 00:00: PR #20)
 NEWS_HOURS = 48
 MIN_SHIPS = 50                            # fewer ships than this recently and the fleet picture means little (SPEC R5)
 

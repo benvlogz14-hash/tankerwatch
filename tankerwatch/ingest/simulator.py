@@ -38,7 +38,7 @@ from typing import Any, Iterable, Optional
 from ..bus import bus
 from ..config import settings
 from ..db import Database, get_db
-from ..models import (Aircraft, Position, PricePoint, RegionStats, VesselClass, VesselStatic, realnow,
+from ..models import (Aircraft, Position, PricePoint, RegionStats, VesselClass, VesselStatic, end_of_day, realnow,
                       set_clock_offset, utcnow)
 from .base import Connector
 
@@ -506,7 +506,13 @@ class PriceModel:
         return (self.laden_history[idx] - mean) / sd
 
     def daily_bar(self, day: datetime, laden_tonnes: float) -> list[PricePoint]:
-        """Advance one simulated day and return OHLC bars for every symbol, stamped at ``day``."""
+        """Advance one simulated day and return OHLC bars for every symbol, stamped at the END of ``day``.
+
+        ``day`` names the trading day (any instant in it, normally 00:00 UTC); the bars carry
+        ``end_of_day(day)`` = 23:59:59 UTC (Donald's finding 4a), the same label the ``db.py`` migration gives
+        bars stored before this change, so a day's close is visible under the clock cap only once the day is over.
+        """
+        stamp = end_of_day(day)
         self.laden_history.append(laden_tonnes)
         z = max(-2.5, min(2.5, self.supply_zscore()))
         drift = -self.supply_beta * z + self.reversion * math.log(self.anchor / self.wti)
@@ -520,7 +526,7 @@ class PriceModel:
             hi = max(self.day_high.get(sym, close), close, o) * (1 + abs(self.rng.gauss(0, 0.003)))
             lo = min(self.day_low.get(sym, close), close, o) * (1 - abs(self.rng.gauss(0, 0.003)))
             vol = {"CL=F": 250_000, "BZ=F": 180_000, "USO": 4_000_000, "BNO": 600_000}[sym] * self.rng.uniform(0.6, 1.4)
-            bars.append(PricePoint(symbol=sym, ts=day, open=round(o, 2), high=round(hi, 2), low=round(lo, 2),
+            bars.append(PricePoint(symbol=sym, ts=stamp, open=round(o, 2), high=round(hi, 2), low=round(lo, 2),
                                    close=round(close, 2), volume=round(vol), source=PRICE_SOURCE_DAILY))
         self.last_close = closes
         self.day_open = dict(closes)
@@ -616,6 +622,8 @@ class SimulatorConnector(Connector):
         self.ships_by_mmsi: dict[int, SimShip] = {}
         self.aircraft_fleet: list[SimAircraft] = []
         self.prices = PriceModel(random.Random(self.seed * 7919 + 1))
+        #: finished daily bars stored but not yet published (their 23:59:59 stamp is still ahead of the clock)
+        self._unpublished_daily: list[PricePoint] = []
         self._air_rng = random.Random(self.seed * 104729 + 2)
         self._db: Database | None = None
         self.backfilled = False
@@ -1212,7 +1220,14 @@ class SimulatorConnector(Connector):
         return ticks
 
     async def emit_daily(self, day: datetime) -> list[PricePoint]:
-        """Daily rollover: OHLC bars, aircraft count and laden-tonnage record for ``day`` (00:00 UTC)."""
+        """Daily rollover: OHLC bars, aircraft count and laden-tonnage record for ``day`` (00:00 UTC).
+
+        The price bars are stamped ``end_of_day(day)`` (23:59:59 UTC, finding 4a) and stored at once, but a bar is
+        **published on the bus only once the clock has passed its stamp**: in the live loop the rollover into
+        ``day`` happens at 00:00, so that day's bar waits in :attr:`_unpublished_daily` and goes out at the next
+        rollover (when ``utcnow()`` is past ``day`` 23:59:59), exactly when the clock-capped reads start to show
+        it. Backfilled history (stamps in the past) is published immediately, as before.
+        """
         laden = self.laden_tonnes_at_sea()
         self.laden_tonnes_history.append((day, laden))
         bars = self.prices.daily_bar(day, laden)
@@ -1220,9 +1235,19 @@ class SimulatorConnector(Connector):
             await self._db.add_prices(bars)
             await self._db.record_aircraft_count(day, self._daily_aircraft_count(day.date()))
             await self._db.set_kv(f"sim:laden_tonnes:{day.date().isoformat()}", f"{laden:.0f}")
-        for b in bars:
-            await bus.publish("price", b)
+        self._unpublished_daily.extend(bars)
+        await self._publish_finished_daily()
         return bars
+
+    async def _publish_finished_daily(self) -> None:
+        """Publish the stored daily bars whose day is over (``ts <= utcnow()``); keep the rest for later."""
+        now = max(utcnow(), self.sim_time) if self.owns_clock else utcnow()
+        due = [b for b in self._unpublished_daily if b.ts <= now]
+        if not due:
+            return
+        self._unpublished_daily = [b for b in self._unpublished_daily if b.ts > now]
+        for b in sorted(due, key=lambda b: (b.ts, b.symbol)):
+            await bus.publish("price", b)
 
     # ------------------------------------------------------------------ cargo estimates + region statistics
     def _estimate_fn(self):
