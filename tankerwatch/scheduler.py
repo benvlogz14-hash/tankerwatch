@@ -570,6 +570,10 @@ class Scheduler:
     async def _job_equity(self) -> None:
         while True:
             await self._sleep(self.interval("equity"))
+            if self._replay_owns_analytics():
+                # the paper broker snapshots a replay book at every replayed bar; a real-time snapshot in between
+                # would give two identical replays different equity curves (verifier's finding after Donald's 14)
+                continue
             await self.snapshot_equity()
 
     async def _job_prune(self) -> None:

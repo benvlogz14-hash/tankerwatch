@@ -259,3 +259,75 @@ def test_route(tmp_path, monkeypatch):
             await db.close()
     asyncio.run(go())
     assert models.clock_offset() == timedelta(0)
+
+
+# ---- replay isolation (builder A): the briefing never reads what another replay computed ----
+class _Replay:
+    status = "running"
+
+    def __init__(self, rid):
+        self.id = rid
+
+
+def test_briefing_ignores_rows_another_replay_wrote(tmp_path, monkeypatch):
+    """Rows a replay stored in signals / region_stats / cargo are stamped with its id and read back only inside
+    that replay: the live briefing and any other replay see the plain history (Donald, PR #20 thread)."""
+    from tankerwatch import replay
+    at(monkeypatch, TUESDAY)
+    m = timedelta(minutes=1)
+
+    async def seed(db):
+        await fill(db, TUESDAY)                                   # the history (replay_id NULL)
+        monkeypatch.setattr(replay, "_active", _Replay("rp-old"))  # what an earlier replay left behind, all newer
+        await db.add_signal(Signal(ts=TUESDAY - m / 2, name=SIGNAL_NAME, value=-0.9, direction="short", strength=0.9,
+                                   components={f: {"status": "ok", "contribution": -0.3} for f in FEATURES}))
+        await db.add_region_stats([RegionStats(region="GLOBAL", ts=TUESDAY - m / 2, vessels=99, laden_bbl=9.9e6)])
+        await db.add_cargo([CargoEstimate(mmsi=i, ts=TUESDAY - m / 2, cargo_bbl=5e7, confidence=0.9, state="laden") for i in (1, 2, 3)])
+        monkeypatch.setattr(replay, "_active", None)
+
+    out, s = brief(tmp_path, seed)
+    assert out["ready"]
+    assert s["signal"]["data"]["value"] == 0.4 and s["signal"]["data"]["direction"] == "long"
+    assert s["regions"]["data"]["global"]["vessels"] == 3 and "replay_id" not in s["regions"]["data"]["global"]
+    assert s["cargo"]["data"]["cargo_bbl"] == 3_000_000
+
+    async def seed_and_enter(db):                                # the same file, read from inside rp-old
+        await seed(db)
+        monkeypatch.setattr(replay, "_active", _Replay("rp-old"))
+    out2, s2 = brief(tmp_path, seed_and_enter)
+    monkeypatch.setattr(replay, "_active", None)
+    assert s2["signal"]["data"]["value"] == -0.9 and s2["regions"]["data"]["global"]["vessels"] == 99
+    assert s2["cargo"]["data"]["cargo_bbl"] == 150_000_000
+
+    async def seed_and_enter_other(db):                          # a later replay starts from the history alone
+        await seed(db)
+        monkeypatch.setattr(replay, "_active", _Replay("rp-new"))
+    out3, s3 = brief(tmp_path, seed_and_enter_other)
+    monkeypatch.setattr(replay, "_active", None)
+    assert s3["signal"]["data"]["value"] == 0.4 and s3["regions"]["data"]["global"]["vessels"] == 3
+    assert s3["cargo"]["data"]["cargo_bbl"] == 3_000_000
+
+
+def test_fallback_briefing_ignores_rows_another_replay_wrote(tmp_path, monkeypatch):
+    from tankerwatch import replay
+    from tankerwatch.analytics import briefing_fallback as fb
+    monkeypatch.setitem(settings.data, "data_mode", "simulation")
+
+    async def go():
+        db = await Database(tmp_path / "fb.sqlite").connect()
+        try:
+            now = models.utcnow()
+            await db.add_region_stats([RegionStats(region=r, ts=now - timedelta(minutes=5), vessels=3) for r in ("GLOBAL", "A")])
+            monkeypatch.setattr(replay, "_active", _Replay("rp-old"))
+            await db.add_region_stats([RegionStats(region=r, ts=now - timedelta(minutes=1), vessels=9) for r in ("GLOBAL", "A", "B", "C")])
+            monkeypatch.setattr(replay, "_active", None)
+            plain = await fb.build(db, "USO")
+            monkeypatch.setattr(replay, "_active", _Replay("rp-old"))
+            inside = await fb.build(db, "USO")
+            monkeypatch.setattr(replay, "_active", None)
+            return plain["sources"]["region_stats"], inside["sources"]["region_stats"]
+        finally:
+            await db.close()
+    plain, inside = asyncio.run(go())
+    assert plain["data"]["regions"] == 2 and plain["age_s"] >= 290
+    assert inside["data"]["regions"] == 4 and inside["age_s"] < 120

@@ -204,3 +204,38 @@ def test_analytics_timers_stand_down_while_a_replay_runs(monkeypatch):
     assert sched_mod.Scheduler._replay_owns_analytics() is False
     monkeypatch.setattr(replay, "active", lambda: object())
     assert sched_mod.Scheduler._replay_owns_analytics() is True
+
+
+def test_equity_timer_stands_down_while_a_replay_runs(monkeypatch):
+    """A replay book is snapshotted at every replayed bar by the broker; the real-time equity timer must not add
+    points in between, or two identical replays get different curves."""
+    import asyncio
+    from tankerwatch import replay, scheduler as sched_mod
+    calls = []
+    sched = sched_mod.Scheduler.__new__(sched_mod.Scheduler)
+    ticks = iter([None, None])
+
+    async def fake_sleep(_):
+        try:
+            next(ticks)
+        except StopIteration:
+            raise asyncio.CancelledError
+
+    async def fake_snapshot():
+        calls.append(1)
+    sched._sleep = fake_sleep  # type: ignore[method-assign]
+    sched.snapshot_equity = fake_snapshot  # type: ignore[method-assign]
+    sched.interval = lambda name: 0  # type: ignore[method-assign]
+    monkeypatch.setattr(replay, "active", lambda: object())
+    try:
+        asyncio.run(sched._job_equity())
+    except asyncio.CancelledError:
+        pass
+    assert calls == []
+    monkeypatch.setattr(replay, "active", lambda: None)
+    ticks = iter([None])
+    try:
+        asyncio.run(sched._job_equity())
+    except asyncio.CancelledError:
+        pass
+    assert calls == [1]

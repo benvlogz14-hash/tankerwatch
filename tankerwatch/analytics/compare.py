@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
-from ..db import Database, _iso
+from ..db import Database, _iso, replay_filter_for
 from ..models import read_cap, utcnow
 from .markets import OIL, daily_closes, latest_signal_name
 
@@ -60,10 +60,11 @@ async def _region_buckets(db: Database, metrics: list[str], spans: list[tuple[st
     """Every wanted region metric from one grouped pass per span: metric -> {time bucket -> world value}."""
     columns = ", ".join(f"AVG({_REGION_COLUMN[m]}) AS {m}" for m in metrics)
     grouped: dict[str, list[Any]] = defaultdict(list)
+    part, pp = replay_filter_for(db, "replay_id", "region_stats")   # the history plus this replay's own rows only
     for start, end in spans:
         cur = await db.conn.execute(
             f"""SELECT substr(ts,1,{width}) AS b, region, AVG(laden_vessels) AS w, {columns}
-                FROM region_stats WHERE ts>=? AND ts<? GROUP BY b, region""", (start, end))
+                FROM region_stats WHERE ts>=? AND ts<? AND {part} GROUP BY b, region""", (start, end, *pp))
         for r in await cur.fetchall():
             grouped[r["b"]].append(r)
     out: dict[str, dict[str, float]] = {m: {} for m in metrics}
@@ -88,6 +89,7 @@ async def load_metrics(db: Database, metrics: Iterable[str], spans: list[tuple[s
     regional = [m for m in metrics if m in _REGION_COLUMN]
     buckets = await _region_buckets(db, regional, spans, width) if regional else {}
     name = await latest_signal_name(db) if "signal" in metrics else None
+    spart, spp = replay_filter_for(db, "replay_id", "signals")
     for start, end in spans:
         if "aircraft" in metrics:
             cur = await db.conn.execute(
@@ -96,8 +98,8 @@ async def load_metrics(db: Database, metrics: Iterable[str], spans: list[tuple[s
             buckets.setdefault("aircraft", {}).update({r["b"]: r["v"] for r in await cur.fetchall()})
         if name:
             cur = await db.conn.execute(
-                f"SELECT substr(ts,1,{width}) AS b, AVG(value) AS v FROM signals WHERE name=? AND ts>=? AND ts<? GROUP BY b",
-                (name, start, end))
+                f"SELECT substr(ts,1,{width}) AS b, AVG(value) AS v FROM signals WHERE name=? AND ts>=? AND ts<? AND {spart} GROUP BY b",
+                (name, start, end, *spp))
             buckets.setdefault("signal", {}).update({r["b"]: r["v"] for r in await cur.fetchall()})
     out: dict[str, Series] = {}
     for m in metrics:

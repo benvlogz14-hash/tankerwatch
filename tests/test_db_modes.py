@@ -447,3 +447,217 @@ def test_restamp_is_a_no_op_on_a_clean_database(tmp_path: Path, caplog):
     assert run(go()) == 0
     assert not [r for r in caplog.records if "re-stamped" in r.getMessage()]
 
+
+
+# ------------------------------------------------------------------------------------ replay isolation (builder A)
+class _Replay:
+    """Stands in for a running ReplaySession: ``replay.current_id()`` answers ``id``."""
+    status = "running"
+
+    def __init__(self, rid: str) -> None:
+        self.id = rid
+
+
+def _in_replay(monkeypatch, rid: str | None) -> None:
+    monkeypatch.setattr(replay, "_active", _Replay(rid) if rid else None)
+    assert replay.current_id() == rid
+
+
+def test_replay_filter_and_stamp_follow_the_active_replay(monkeypatch):
+    _in_replay(monkeypatch, None)
+    assert dbmod.replay_stamp() is None
+    assert dbmod.replay_filter() == ("(replay_id IS NULL)", [])
+    assert dbmod.replay_filter("c.replay_id") == ("(c.replay_id IS NULL)", [])
+    _in_replay(monkeypatch, "rp-x")
+    assert dbmod.replay_stamp() == "rp-x"
+    assert dbmod.replay_filter() == ("(replay_id IS NULL OR replay_id=?)", ["rp-x"])
+    assert dbmod.replay_filter("s.replay_id") == ("(s.replay_id IS NULL OR s.replay_id=?)", ["rp-x"])
+    # a duck-typed db without the method falls back to the module predicate
+    assert dbmod.replay_filter_for(object(), "replay_id", "signals") == ("(replay_id IS NULL OR replay_id=?)", ["rp-x"])
+
+
+def test_history_rows_written_in_a_replay_are_invisible_outside_it(tmp_path: Path, monkeypatch):
+    """Donald's PR #20 thread: a replay must never read what an earlier replay left in signals / region_stats / cargo,
+    and the normal history must never see replay rows. Every db reader of the three tables, in all three views."""
+    t0 = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
+
+    def sig(ts, v):
+        return Signal(ts=ts, name="composite", value=v, direction="long", strength=0.5)
+
+    def rs(ts, n):
+        return RegionStats(region="GLOBAL", ts=ts, vessels=n, laden_vessels=n, laden_bbl=1e6 * n)
+
+    def cg(ts, mmsi, bbl):
+        return CargoEstimate(mmsi=mmsi, ts=ts, cargo_bbl=bbl, method="draught", confidence=0.5, state="laden")
+
+    async def go():
+        db = await Database(tmp_path / "iso.sqlite").connect()
+        try:
+            _in_replay(monkeypatch, None)                       # the stored history
+            await db.add_signal(sig(t0, 1.0))
+            await db.add_region_stats([rs(t0, 1)])
+            await db.add_cargo([cg(t0, 100, 1e6), cg(t0, 200, 2e6)])
+            _in_replay(monkeypatch, "rp-x")                     # what replay rp-x computes at its hold
+            await db.add_signal(sig(t0 + timedelta(hours=1), 2.0))
+            await db.add_region_stats([rs(t0 + timedelta(hours=1), 2)])
+            await db.add_cargo([cg(t0 + timedelta(hours=1), 100, 5e6)])
+            # stamped at the db layer, no caller involved
+            cur = await db.conn.execute("SELECT replay_id FROM signals ORDER BY ts")
+            assert [r[0] for r in await cur.fetchall()] == [None, "rp-x"]
+            cur = await db.conn.execute("SELECT replay_id FROM region_stats ORDER BY ts")
+            assert [r[0] for r in await cur.fetchall()] == [None, "rp-x"]
+            cur = await db.conn.execute("SELECT replay_id FROM cargo ORDER BY id")
+            assert [r[0] for r in await cur.fetchall()] == [None, None, "rp-x"]
+
+            async def view():
+                s = [x.value for x in await db.signals()]
+                s_named = [x.value for x in await db.signals("composite")]
+                r = [x.vessels for x in await db.region_stats()]
+                r_named = [x.vessels for x in await db.region_stats(region="GLOBAL", since=t0 - timedelta(days=1))]
+                latest = {m: c.cargo_bbl for m, c in (await db.latest_cargo()).items()}
+                hist = [c.cargo_bbl for c in await db.cargo_history(100)]
+                assert s == s_named and r == r_named
+                return s, r, latest, hist
+
+            _in_replay(monkeypatch, None)                       # no replay: history only
+            assert await view() == ([1.0], [1], {100: 1e6, 200: 2e6}, [1e6])
+            _in_replay(monkeypatch, "rp-x")                     # rp-x: history plus its own rows
+            assert await view() == ([1.0, 2.0], [1, 2], {100: 5e6, 200: 2e6}, [1e6, 5e6])
+            _in_replay(monkeypatch, "rp-y")                     # another replay: a clean slate (history only)
+            assert await view() == ([1.0], [1], {100: 1e6, 200: 2e6}, [1e6])
+            # the models handed back never carry the column
+            for s in await db.signals():
+                assert not hasattr(s, "replay_id")
+        finally:
+            await db.close()
+    run(go())
+
+
+def test_region_stats_replace_never_crosses_the_replay_partition(tmp_path: Path, monkeypatch):
+    """``region_stats`` is keyed by (region, ts, replay_key): a replay recomputing the totals at an instant the history
+    (or an earlier replay) already holds keeps its own row beside theirs - nothing is overwritten and nothing is dropped
+    (Donald's acceptance test: two identical step replays hold at the same instants and each must see its own row); within one
+    partition the row is refreshed as before. ``equity_curve`` is keyed the same way."""
+    t0 = datetime(2026, 11, 20, 23, 59, 59, tzinfo=timezone.utc)
+
+    async def go():
+        db = await Database(tmp_path / "rs.sqlite").connect()
+        try:
+            for table, key in (("region_stats", {"region", "ts", "replay_key"}), ("equity_curve", {"account", "ts", "replay_key"})):
+                info = await db._columns(table)
+                assert {c["name"] for c in info if c["pk"]} == key, table
+                assert next(c for c in info if c["name"] == "replay_key")["notnull"] == 1
+            _in_replay(monkeypatch, None)
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0, vessels=10)])
+            await db.add_equity(t0, 100.0, 100.0, "bot")
+            _in_replay(monkeypatch, "rp-x")
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0, vessels=99)])          # same instant, own partition
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0 + timedelta(days=1), vessels=20)])
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0 + timedelta(days=1), vessels=21)])  # refresh own row
+            await db.add_equity(t0, 200.0, 200.0, "bot")
+            def seen(rows):   # history + own rows; two rows at one instant come back in no particular order
+                return sorted(r.vessels for r in rows if r.ts == t0), [r.vessels for r in rows if r.ts != t0]
+            assert seen(await db.region_stats()) == ([10, 99], [21])                           # its own row at t0 beside history's
+            _in_replay(monkeypatch, "rp-y")
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0, vessels=55)])          # a second replay at the same instant
+            await db.add_equity(t0, 300.0, 300.0, "bot")
+            assert seen(await db.region_stats()) == ([10, 55], [])                             # never rp-x's rows
+            _in_replay(monkeypatch, "rp-x")
+            assert seen(await db.region_stats()) == ([10, 99], [21])                           # rp-y changed nothing for rp-x
+            _in_replay(monkeypatch, None)
+            assert [r.vessels for r in await db.region_stats()] == [10]                         # history untouched
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=t0, vessels=11)])          # history refresh still works
+            assert [r.vessels for r in await db.region_stats()] == [11]
+            cur = await db.conn.execute("SELECT COUNT(*) FROM region_stats")
+            assert (await cur.fetchone())[0] == 4
+            # equity_curve: three books at one instant, each its own row; no reader hands back the key column
+            cur = await db.conn.execute("SELECT replay_id, replay_key, equity FROM equity_curve ORDER BY replay_key")
+            assert [tuple(r) for r in await cur.fetchall()] == [(None, "", 100.0), ("rp-x", "rp-x", 200.0), ("rp-y", "rp-y", 300.0)]
+            assert [r["equity"] for r in await db.equity_curve(replay_id=None)] == [100.0]
+            assert [r["equity"] for r in await db.equity_curve(replay_id="rp-x")] == [200.0]
+            assert "replay_key" not in (await db.equity_curve(replay_id="rp-y"))[0]
+            assert "replay_key" not in (await db.equity_between(t0, t0, replay_id="rp-y"))[0]
+        finally:
+            await db.close()
+    run(go())
+
+
+def test_replay_id_migration_is_idempotent_on_an_existing_database(tmp_path: Path):
+    """A file from a build before replay isolation (no replay_id on signals / region_stats / cargo) gains the columns
+    and indexes on first open; its rows are the history (NULL); opening it again changes nothing."""
+    path = tmp_path / "old.sqlite"
+    con = sqlite3.connect(path)
+    con.executescript("""
+        CREATE TABLE cargo (id INTEGER PRIMARY KEY AUTOINCREMENT, mmsi INTEGER, ts TEXT, draught_m REAL, sog_kn REAL,
+          laden_fraction REAL, cargo_tonnes REAL, cargo_bbl REAL, method TEXT, confidence REAL, state TEXT);
+        CREATE TABLE signals (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, name TEXT, value REAL, zscore REAL, direction TEXT,
+          strength REAL, components TEXT, explanation TEXT);
+        CREATE TABLE region_stats (region TEXT, ts TEXT, vessels INTEGER, laden_vessels INTEGER, laden_tonnes REAL, laden_bbl REAL,
+          floating_storage_bbl REAL, loadings_bbl_per_day REAL, discharges_bbl_per_day REAL, avg_laden_speed_kn REAL,
+          PRIMARY KEY(region, ts));
+        INSERT INTO cargo (mmsi, ts, laden_fraction, cargo_tonnes, cargo_bbl, method, confidence, state)
+          VALUES (100, '2026-11-01T00:00:00+00:00', 0.5, 1, 2, 'draught', 0.5, 'laden');
+        INSERT INTO signals (ts, name, value, direction, strength, components, explanation)
+          VALUES ('2026-11-01T00:00:00+00:00', 'composite', 0.5, 'long', 0.5, '{}', '');
+        INSERT INTO region_stats VALUES ('GLOBAL', '2026-11-01T00:00:00+00:00', 1, 1, 1, 1, 0, 0, 0, 12.0);
+    """)
+    con.commit(); con.close()
+
+    async def cols(db, table):
+        return [c["name"] for c in await db._columns(table)]
+
+    async def go():
+        db = await Database(path).connect()
+        try:
+            for t in dbmod.REPLAY_HISTORY_TABLES:
+                assert "replay_id" in await cols(db, t), t
+            cur = await db.conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'ix_%_replay'")
+            assert {r[0] for r in await cur.fetchall()} == {"ix_signals_replay", "ix_region_stats_replay", "ix_cargo_replay"}
+            assert db._replay_tables == frozenset(dbmod.REPLAY_HISTORY_TABLES)
+            assert len(await db.signals()) == 1 and len(await db.region_stats()) == 1 and set(await db.latest_cargo()) == {100}
+            # region_stats was keyed (region, ts): re-keyed with the partition column, the row kept, the ts index back
+            rs = await db._columns("region_stats")
+            assert {c["name"] for c in rs if c["pk"]} == {"region", "ts", "replay_key"}
+            cur = await db.conn.execute("SELECT replay_id, replay_key, vessels FROM region_stats")
+            assert [tuple(r) for r in await cur.fetchall()] == [(None, "", 1)]
+            cur = await db.conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='region_stats'")
+            assert {r[0] for r in await cur.fetchall()} >= {"ix_region_stats_ts", "ix_region_stats_replay"}
+            before = {t: await cols(db, t) for t in dbmod.REPLAY_HISTORY_TABLES}
+        finally:
+            await db.close()
+        db2 = await Database(path).connect()           # second open: ADD COLUMN must not run again, indexes IF NOT EXISTS
+        try:
+            assert {t: await cols(db2, t) for t in dbmod.REPLAY_HISTORY_TABLES} == before
+            assert len(await db2.signals()) == 1
+        finally:
+            await db2.close()
+    run(go())
+    # the migration list itself names the three tables, so a third build keeps upgrading older files
+    assert {(t, c) for t, c, _ in dbmod.MIGRATIONS} >= {(t, "replay_id") for t in dbmod.REPLAY_HISTORY_TABLES}
+
+
+def test_prune_leaves_replay_rows_alone(tmp_path: Path, monkeypatch):
+    old = utcnow() - timedelta(days=500)
+
+    async def go():
+        db = await Database(tmp_path / "prune.sqlite").connect()
+        try:
+            _in_replay(monkeypatch, None)
+            await db.add_signal(Signal(ts=old, name="composite", value=1.0))
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=old, vessels=1)])
+            await db.add_cargo([CargoEstimate(mmsi=1, ts=old)])
+            await db.add_equity(old, 1.0, 1.0)
+            _in_replay(monkeypatch, "rp-x")
+            await db.add_signal(Signal(ts=old, name="composite", value=2.0))
+            await db.add_region_stats([RegionStats(region="GLOBAL", ts=old + timedelta(seconds=1), vessels=2)])
+            await db.add_cargo([CargoEstimate(mmsi=2, ts=old)])
+            await db.add_equity(old + timedelta(seconds=1), 2.0, 2.0)   # equity_curve is keyed by (account, ts)
+            _in_replay(monkeypatch, None)
+            deleted = await db.prune(keep_days=60, keep_history_days=400)
+            assert deleted["signals"] == 1 and deleted["region_stats"] == 1 and deleted["cargo"] == 1 and deleted["equity_curve"] == 1
+            for table in ("signals", "region_stats", "cargo", "equity_curve"):
+                cur = await db.conn.execute(f"SELECT replay_id FROM {table}")
+                assert [r[0] for r in await cur.fetchall()] == ["rp-x"], table
+        finally:
+            await db.close()
+    run(go())
