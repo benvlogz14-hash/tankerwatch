@@ -40,8 +40,15 @@ from .scheduler import Scheduler
 log = logging.getLogger("tankerwatch.api")
 
 WEB_DIR = ROOT / "web"
-WS_TOPICS = {"position", "static", "cargo", "aircraft", "price", "signal", "order", "fill", "status", "log"}
+WS_TOPICS = {"position", "static", "cargo", "aircraft", "price", "signal", "order", "fill", "status", "log",
+             # Donald's screens (Addendum 2/3): replay clock + scoreboard, research-run events, briefing updates
+             "sim", "research", "briefing"}
 WS_BATCHED = {"position", "aircraft", "cargo"}
+
+#: Optional routers (Donald's screens), included when importable; see ``create_app``.
+OPTIONAL_ROUTERS: tuple[str, ...] = ("tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages",
+                                     "tankerwatch.api_news", "tankerwatch.api_briefing", "tankerwatch.api_voice",
+                                     "tankerwatch.api_research")
 WS_BATCH_SECONDS = 1.0
 WS_MAX_BATCH = 5000
 MASK_CHAR = "•"
@@ -346,6 +353,19 @@ def create_app() -> FastAPI:
     @app.get("/api/vessels/{mmsi}/cargo")
     async def api_vessel_cargo(request: Request, mmsi: int, limit: int = Query(2000, ge=1, le=100000)) -> Any:
         return dump(await db_of(request).cargo_history(mmsi, limit=limit))
+
+    @app.get("/api/vessels/{mmsi}/legs")
+    async def api_vessel_legs(request: Request, mmsi: int,
+                              hours: float = Query(24 * 30, gt=0, le=24 * 365)) -> Any:
+        """Tracker screen payload: the vessel's voyage legs (``analytics.voyages.legs_payload``) over the last
+        ``hours``; 404 when the vessel has never been seen."""
+        try:
+            payload = await lazy("analytics.voyages").legs_payload(db_of(request), mmsi, hours)
+        except ImportError as e:
+            return unavailable("voyage legs", e)
+        if payload is None:
+            raise HTTPException(404, f"vessel {mmsi} not found")
+        return dump(payload)
 
     # ---------------------------------------------------------------- aircraft
     @app.get("/api/aircraft")
@@ -861,10 +881,9 @@ def create_app() -> FastAPI:
                 await ws.close()
 
     # ------------------------------------------------------- optional routers
-    # Donald's screens ship their own routers (api_markets, api_compare, api_voyages); they land via his PRs,
-    # so include them lazily and carry on without them when absent. Must come before the StaticFiles mount.
-    # Donald: tracker router here
-    for mod_name in ("tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages"):
+    # Donald's screens ship their own routers; they land via his PRs (#3-#7 merged, #8-#14 pending), so include
+    # them lazily and carry on without the ones that are absent. Must come before the StaticFiles mount.
+    for mod_name in OPTIONAL_ROUTERS:
         try:
             router = getattr(importlib.import_module(mod_name), "router")
         except ImportError as e:
@@ -889,4 +908,4 @@ def create_app() -> FastAPI:
 
 app = create_app()
 
-__all__ = ["app", "create_app", "dump", "WEB_DIR", "WS_TOPICS", "WS_BATCHED"]
+__all__ = ["app", "create_app", "dump", "WEB_DIR", "WS_TOPICS", "WS_BATCHED", "OPTIONAL_ROUTERS"]

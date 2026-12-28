@@ -464,12 +464,18 @@
 <script src="charts.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
-<!-- Addendum 2 modules (Donald's PRs). `defer` keeps this order after app.js has defined window.TW; a file that is not
-     installed yet 404s, removes its own tag and the shell keeps its "module not installed" placeholders. -->
+<!-- Addendum 2/3 modules (Donald's PRs #3-#14). `defer` keeps this order after app.js has defined window.TW; a file
+     that is not installed yet 404s, removes its own tag and the shell keeps its "module not installed" placeholders.
+     terminal.js stays LAST: it binds the other modules' commands. -->
 <script src="charts-interactive.js" defer onerror="this.remove()"></script>
 <script src="markets.js" defer onerror="this.remove()"></script>
 <script src="compare.js" defer onerror="this.remove()"></script>
 <script src="tracker.js" defer onerror="this.remove()"></script>
+<script src="news.js" defer onerror="this.remove()"></script>
+<script src="research.js" defer onerror="this.remove()"></script>
+<script src="simulation.js" defer onerror="this.remove()"></script>
 <script src="paperdesk.js" defer onerror="this.remove()"></script>
+<script src="voice-input.js" defer onerror="this.remove()"></script>
+<script src="terminal.js" defer onerror="this.remove()"></script>
 </body>
 </html>

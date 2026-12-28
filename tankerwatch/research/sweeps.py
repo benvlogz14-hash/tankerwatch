@@ -47,7 +47,7 @@ from .scenarios import (DEFAULT_FLEET_SIZE, DEFAULT_SIM_SEEDS, DEFAULT_WARMUP_DA
 
 # ---- Addendum 3 constants ------------------------------------------------------------------------------------
 INSTRUMENT = "USO"
-USO_PER_WTI = 1.0 / 9.0        # fixed proxy ratio: USO ~ WTI / 9 (same convention as the simulator)
+USO_PER_WTI = 1.1              # fixed proxy ratio: USO ~ 1.1 x WTI (post-2020 reverse split; WTI 70 -> USO ~77), as in the simulator
 FEE_PCT = 0.001                # 0.1 % of notional per fill (R6)
 SPREAD_PCT = 0.0005            # half-spread paid on every fill (buy above / sell below the close)
 STALE_DAYS = 3                 # R5: close unchanged for this many consecutive days => stale feed

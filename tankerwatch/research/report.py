@@ -178,7 +178,7 @@ def render_brief_md(k: dict[str, Any]) -> str:
     lines.append(f"- {c['runs']} runs over {c['parameter_points']} parameter points x {c['scenarios']} scenarios "
                  f"({', '.join(f'{a} {b}' for a, b in (c.get('by_kind') or {}).items())}); {c.get('sim_seeds', 0)} sim seed(s); "
                  f"rule violations: **{c.get('rule_violations', 0)}**.")
-    lines.append(f"- Rules tested: cash USO proxy (WTI/9), long-only, go-to-cash when bearish, no leverage, whole-account cap <= 100 %, "
+    lines.append(f"- Rules tested: cash USO proxy (1.1 x WTI), long-only, go-to-cash when bearish, no leverage, whole-account cap <= 100 %, "
                  f"R3 trim next day, R5 no entry on a stale feed, 0.1 % fee + 0.05 % half-spread per fill.")
     lines.append(f"- Overall: median vs buy-and-hold {_pct(o.get('median_vs_benchmark'))}, {_upct(o.get('share_beating_benchmark'))} of runs beat holding, "
                  f"median max drawdown {_upct(o.get('median_max_drawdown'))} (buy-and-hold median return {_pct(o.get('median_benchmark_return'))}), "

@@ -80,6 +80,16 @@ def test_vessels_empty(client):
     assert client.get("/api/vessels/123456789").status_code == 404
     assert client.get("/api/vessels/123456789/track").json() == []
     assert client.get("/api/vessels/123456789/cargo").json() == []
+    # Tracker screen: legs of a vessel we have never seen -> 404 (analytics.voyages.legs_payload returns None)
+    assert client.get("/api/vessels/123456789/legs?hours=48").status_code == 404
+    assert client.get("/api/vessels/123456789/legs?hours=0").status_code == 422
+
+
+def test_ws_topics_cover_donalds_screens():
+    """The /ws whitelist carries the replay clock, research-run and briefing topics his screens subscribe to."""
+    assert {"sim", "research", "briefing"} <= api_mod.WS_TOPICS
+    assert {"tankerwatch.api_news", "tankerwatch.api_briefing", "tankerwatch.api_voice", "tankerwatch.api_research",
+            "tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages"} <= set(api_mod.OPTIONAL_ROUTERS)
 
 
 def test_misc_read_routes(client):
@@ -309,6 +319,21 @@ def test_log_helpers():
     assert n["msg"] == "m" and n["source"] == "n"
 
 
+def _route_paths(app) -> set[str]:
+    """Every route path, descending into included routers (FastAPI >= 0.169 keeps them as one ``_IncludedRouter``)."""
+    out: set[str] = set()
+    stack = list(app.routes)
+    while stack:
+        r = stack.pop()
+        p = getattr(r, "path", None)
+        if p:
+            out.add(p)
+        inner = getattr(r, "original_router", None) or getattr(r, "router", None)
+        if inner is not None:
+            stack.extend(getattr(inner, "routes", []) or [])
+    return out
+
+
 def test_optional_routers_are_included_lazily(monkeypatch):
     """Donald's api_markets / api_compare / api_voyages routers are mounted when importable, skipped when not."""
     import sys
@@ -327,8 +352,9 @@ def test_optional_routers_are_included_lazily(monkeypatch):
     # no lifespan on purpose: the shared get_db() singleton belongs to the module-scoped client
     probe = TestClient(app)
     assert probe.get("/api/voyages/ping").json() == {"ok": True}
-    paths = {getattr(r, "path", None) for r in app.routes}
-    assert "/api/prices" in paths and "/api/trading/accounts" in paths
+    paths = _route_paths(app)
+    assert "/api/prices" in paths and "/api/trading/accounts" in paths and "/api/vessels/{mmsi}/legs" in paths
+    assert "/api/markets/watchlist" in paths and "/api/compare" in paths     # PRs #3-#7 are on main
     # routers are included before the static mount so API routes win over web/
     assert getattr(app.routes[-1], "name", "") == "web"
     # an absent module is simply skipped (None in sys.modules -> ImportError)

@@ -262,7 +262,8 @@ def test_price_model_levels_and_anticorrelation_with_supply():
     by = {b.symbol: b for b in bars}
     assert set(by) == {"CL=F", "BZ=F", "USO", "BNO"}
     assert 3.0 <= by["BZ=F"].close - by["CL=F"].close <= 5.0
-    assert abs(by["USO"].close - by["CL=F"].close / 9) < 0.02
+    assert abs(by["USO"].close - by["CL=F"].close * 1.1) < 0.02      # real USO ~ 1.1 x WTI (WTI 70 -> USO ~77)
+    assert abs(by["BNO"].close - by["BZ=F"].close * 0.42) < 0.02     # real BNO ~ 0.42 x Brent (Brent 75 -> BNO ~31)
     assert all(b.low <= b.close <= b.high and b.low <= b.open <= b.high for b in bars)
     # More supply on water (rising laden tonnage) should, on average, push prices down.
     diffs = []

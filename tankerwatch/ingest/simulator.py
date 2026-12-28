@@ -8,7 +8,8 @@ late or never updated), routes ships around continents through a hand-built grap
 waypoints (Hormuz, Bab el Mandeb, Suez, Gibraltar, Cape of Good Hope, Malacca, Panama,
 Cape Horn ...), flies aircraft between ~30 world airports, and synthesises CL=F / BZ=F /
 USO / BNO prices that are weakly anti-correlated (with a 3-7 day lag) with the total
-laden tonnage at sea.
+laden tonnage at sea (the ETF proxies track real levels: USO ~ 1.1 x WTI since the 2020 reverse
+split, BNO ~ 0.42 x Brent, so WTI 70 -> USO ~77 and Brent 75 -> BNO ~31).
 
 On first start it back-fills 60 days of coarse history (one position per ship every six
 simulated hours, daily prices, daily aircraft counts and daily per-region fleet statistics
@@ -447,6 +448,11 @@ class SimAircraft:
 PRICE_SOURCE_DAILY = "simulator:1d"
 PRICE_SOURCE_TICK = "simulator:tick"
 
+#: ETF proxy ratios used by :class:`PriceModel` (and mirrored by ``research.sweeps.USO_PER_WTI``). Real USO trades
+#: near 1.1 x WTI since its 2020 reverse split (WTI 70 -> USO ~77); BNO near 0.42 x Brent (Brent 75 -> BNO ~31).
+USO_PER_WTI = 1.1
+BNO_PER_BRENT = 0.42
+
 
 def is_simulated(source: Optional[str]) -> bool:
     """True for every synthetic price tag: ours (``simulator``, ``simulator:1d``, ``simulator:tick``) and the
@@ -459,8 +465,10 @@ class PriceModel:
 
     WTI (``CL=F``) follows a ~2 %/day random walk whose drift is pushed *down* when the
     lagged (3-7 day) total laden tonnage at sea is above its recent average and *up* when
-    below - i.e. more supply on water => weaker prices.  Brent = WTI + 3..5 USD, USO ~ CL/9,
-    BNO ~ BZ/2.6.  A gentle mean reversion keeps multi-month runs in a plausible band.
+    below - i.e. more supply on water => weaker prices.  Brent = WTI + 3..5 USD; the ETF proxies
+    use the post-2020 real-world ratios ``USO ~ 1.1 x WTI`` (WTI 70 -> USO ~77) and ``BNO ~ 0.42 x
+    Brent`` (Brent 75 -> BNO ~31) - the old ``CL/9`` put USO near 8 USD. A gentle mean reversion
+    keeps multi-month runs in a plausible band.
     """
 
     SYMBOLS = ("CL=F", "BZ=F", "USO", "BNO")
@@ -483,7 +491,8 @@ class PriceModel:
     @staticmethod
     def _levels(wti: float, spread: float) -> dict[str, float]:
         brent = wti + spread
-        return {"CL=F": wti, "BZ=F": brent, "USO": wti / 9.0, "BNO": brent / 2.6}
+        # Real-world proxy levels (Donald, 2026-12-28): USO ~ 1.1 x WTI (post-2020 reverse split), BNO ~ 0.42 x Brent.
+        return {"CL=F": wti, "BZ=F": brent, "USO": wti * USO_PER_WTI, "BNO": brent * BNO_PER_BRENT}
 
     def supply_zscore(self) -> float:
         """z-score of lagged laden tonnage vs the trailing 30-day window (0 while history is short)."""
