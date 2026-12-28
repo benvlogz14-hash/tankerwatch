@@ -38,7 +38,7 @@
     const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : undefined);
     const d = await r.json().catch(() => ({}));
     if (r.status === 405 || (r.status === 404 && (typeof d.detail !== 'string' || d.detail === 'Not Found'))) return {missing: true};
-    if (!r.ok) throw Object.assign(new Error(typeof d.detail === 'string' ? d.detail : `Request failed (${r.status})`), {status: r.status});
+    if (!r.ok) throw Object.assign(new Error(typeof d.detail === 'string' ? d.detail : (d.detail && d.detail.error) || `Request failed (${r.status})`), {status: r.status});
     return d;
   }
   const fail = (s, text) => { s.err.hidden = !text; s.err.textContent = text || ''; };
@@ -66,6 +66,7 @@
       s.missing = !!d.missing; s.now = d.missing ? {} : d;
       s.on = kept.id != null && !s.missing && (typeof d.status === 'string' ? d.status === 'running' : !(num(d.pct) >= 100));
       if (s.lost) { s.lost = false; fail(s); }
+      if (d.status === 'error') fail(s, `The replay broke off, so its score does not count. ${d.error || ''}`);
       if (!s.missing && kept.id != null && !s.on && !s.score) {
         const score = await call(`${path(kept.id)}/score`);
         if (S !== s) return;
@@ -142,7 +143,7 @@
         h('form', {onsubmit: e => {
           e.preventDefault();
           if (kept.end && kept.end <= kept.start) return fail(s, 'The end date must be after the start date.');
-          act('/api/sim/replay', {start: kept.start, ...(kept.end ? {end: kept.end} : {}), ...(+kept.speed ? {speed: +kept.speed} : {mode: 'step'}), symbols: ['USO', 'BNO']});
+          act('/api/sim/replay', {start: kept.start, ...(kept.end ? {end: kept.end} : {}), ...(+kept.speed ? {speed: +kept.speed} : {mode: 'step'})});
         }}, s.fields, s.go, s.stop)),
       s.run, s.step, s.result, s.notesBox));
     draw(s);

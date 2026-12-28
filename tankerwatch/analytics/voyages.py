@@ -14,7 +14,7 @@ from typing import Any, Callable, Iterable, Optional
 import aiosqlite
 
 from ..db import Database, _dt, _iso
-from ..models import CargoEstimate, Position, utcnow
+from ..models import CargoEstimate, Position, read_cap, utcnow
 
 SLOW_KN, SLOW_MOORED_KN = 1.0, 2.0  # the second applies when the ship reports at anchor (1) or moored (5)
 _AT_REST = (1, 5)
@@ -206,18 +206,18 @@ def detect_legs(points: list[Position], cargo: Iterable[CargoEstimate] = (), por
 
 # ---- payload ----
 async def _rows(db: Database, table: str, mmsi: int, since: str, extra: str = "") -> list[aiosqlite.Row]:
-    """Rows since a time, unordered. Above MAX_ROWS keep the newest row per time slot, plus the very first row."""
-    where = f"FROM {table} WHERE mmsi=? AND ts>=? {extra}"
-    cur = await db.conn.execute(f"SELECT COUNT(*) AS n, MIN(ts) AS a, MAX(ts) AS b {where}", (mmsi, since))
+    """Rows since a time and never after the replay clock, unordered. Above MAX_ROWS keep the newest row per time slot, plus the very first."""
+    where, args = f"FROM {table} WHERE mmsi=? AND ts>=? AND ts<=? {extra}", (mmsi, since, _iso(read_cap()))
+    cur = await db.conn.execute(f"SELECT COUNT(*) AS n, MIN(ts) AS a, MAX(ts) AS b {where}", args)
     span = await cur.fetchone()
     if span["n"] <= MAX_ROWS:
-        cur = await db.conn.execute(f"SELECT * {where}", (mmsi, since))
+        cur = await db.conn.execute(f"SELECT * {where}", args)
         return list(await cur.fetchall())
     width = math.ceil(((_dt(span["b"]) - _dt(span["a"])).total_seconds() + 1) / (MAX_ROWS - 2))
     cur = await db.conn.execute(
         f"""SELECT * FROM {table} WHERE id IN (
               SELECT id FROM (SELECT id, MAX(ts) {where} GROUP BY CAST(strftime('%s', ts) AS INTEGER) / {width})
-              UNION SELECT id FROM (SELECT id, MIN(ts) {where}))""", (mmsi, since, mmsi, since))
+              UNION SELECT id FROM (SELECT id, MIN(ts) {where}))""", args + args)
     return list(await cur.fetchall())
 
 
