@@ -74,14 +74,14 @@
    "status": "done"
   },
   {
-   "name": "Adversarial review + fix pass",
+   "name": "Adversarial review + fix pass (17 findings fixed, verified live)",
    "detail": "Four lenses (physics, trading, API/UI security, simulator performance) each with a skeptic; fixes landing",
-   "status": "running"
+   "status": "done"
   },
   {
-   "name": "Founders' trading rules (Addendum 3)",
+   "name": "Founders' trading rules (Addendum 3): R1–R7 built, attacked and held",
    "detail": "Never borrow; cash oil funds USO/BNO long-only; 100% whole-account ceiling with auto-trim; never negative, full stop at zero; briefing before any trade; 2-week health check then ≥3 months on real data vs holding USO; real money stays off",
-   "status": "queued"
+   "status": "done"
   },
   {
    "name": "Research engine",
@@ -89,19 +89,19 @@
    "status": "done"
   },
   {
-   "name": "Live feeds + Windows test",
+   "name": "Live feeds + Windows test (needs the founders' keys; next session)",
    "detail": "AISStream/OpenSky/Yahoo/EIA with real keys; run.bat on Ben's PC — Donald, needs keys + a Windows box",
    "status": "queued"
   },
   {
-   "name": "Simulation screen (new)",
+   "name": "Simulation screen (Donald)",
    "detail": "Watch the fleet simulator and research sweeps live: speed slider ×1–×600, pause, trajectory trails on the map, equity curves of runs vs holding USO, leaderboard — Donald UI, Jeffrey backend",
-   "status": "queued"
+   "status": "done"
   },
   {
-   "name": "Terminal + news reader (new)",
+   "name": "Terminal + news reader (Donald)",
    "detail": "Donald's PRs #9 (green in-app command prompt that drives every screen) and #8 (local oil-news reader) — review next",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Simulation controls + research controller",
@@ -111,7 +111,7 @@
   {
    "name": "News, Terminal, briefing, voice, Simulation screen (Donald #8–#14)",
    "owner": "Donald",
-   "status": "review"
+   "status": "done"
   },
   {
    "name": "Blind replay engine",
@@ -121,6 +121,18 @@
   {
    "name": "Replay follow-up: step mode, decision notes, rehearsal 1",
    "owner": "Jeffrey + Donald",
+   "status": "done"
+  },
+  {
+   "name": "Rehearsal 2 (Donald) + Jeffrey rehearsal 1, both reproduced to the cent",
+   "status": "done"
+  },
+  {
+   "name": "Readability pass: every text 13.5px+, Win95 kept",
+   "status": "done"
+  },
+  {
+   "name": "Demo readiness: fresh-clone install, 42 breaks fixed, docs/DEMO.md verified click by click",
    "status": "done"
   }
  ],
