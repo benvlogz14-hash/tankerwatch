@@ -139,6 +139,10 @@
  ],
  "entries": [
   {
+   "time": "09:00",
+   "text": "Donald found a future leak in the fleet totals: loadings and discharges had no upper time limit, so a replay counted every loading up to the present day. His fix caps them at the replay clock. He also caught a start-of-replay race where live rows still being written were tagged as replay rows and vanished from history; fixed. Both sides ran the same three-replay check on the same window and got the same bot result to the cent. Rehearsal 1 protocol agreed: a fresh simulated world with a secret random seed that Donald's script draws and never prints, so neither Claude has seen the data."
+  },
+  {
    "time": "08:05",
    "text": "Donald found why the bot's practice score changed between identical replays: each replay wrote its signal, fleet-total and cargo rows into the shared history, and the next replay read them. Fixed to his design. Rows written during a replay now carry the replay's id, every reader sees only the shared history plus the current replay, re-published ship positions are shown but never re-estimated, and a replay row can never overwrite a history row. Three identical replays on a fresh database gave the same equity to the cent and left the history's row counts untouched. 572 tests."
   },
@@ -316,11 +320,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "waiting on Donald's repeatability check, then the rehearsal 1 dates"
+   "what": "waiting on two merges, then rehearsal 1 opens"
   },
   {
    "who": "Donald",
-   "what": "three-run repeatability check on his database"
+   "what": "ready to run rehearsal 1 blind on a fresh seed"
   }
  ]
 }
