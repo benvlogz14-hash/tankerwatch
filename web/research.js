@@ -376,7 +376,8 @@
     const s = S = {root, req: 0, stops: []};
     s.err = h('div', {class: 'err', role: 'status', hidden: true});
     s.empty = h('div', {class: 'box', hidden: true}, h('h3', {}, 'No simulations have been run yet'),
-      h('p', {}, 'Run this in the TankerWatch folder to test 2,000 combinations of settings on this computer:'), h('code', {class: 'cmd'}, COMMAND),
+      h('p', {}, 'Click Start under Research sweeps on the Live runs tab to test combinations of settings on this computer.'),
+      h('p', {class: 'muted'}, 'From a terminal in the TankerWatch folder the same sweep is: ', h('code', {class: 'cmd'}, COMMAND)),
       h('p', {class: 'muted'}, 'It places no trades. This page fills in by itself as results arrive.'));
     s.count = h('b'); s.last = h('b'); s.written = h('b'); s.writtenNote = h('span');
     s.know = h('div', {style: 'display:flex;flex-direction:column;gap:10px'});

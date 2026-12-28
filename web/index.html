@@ -301,7 +301,7 @@
             <fieldset class="group">
               <legend>Manual order</legend>
               <form id="order-form" class="row" autocomplete="off">
-                <label>Symbol <select id="ord-symbol"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select></label>
+                <label>Symbol <select id="ord-symbol"><option>USO</option><option>BNO</option><option value="CL=F" disabled>CL=F — futures, never tradable (R1)</option><option value="BZ=F" disabled>BZ=F — futures, never tradable (R1)</option></select></label>
                 <label>Side <select id="ord-side"><option value="buy">buy</option><option value="sell">sell</option></select></label>
                 <label>Qty <input type="number" id="ord-qty" value="1" min="0.0001" step="any" style="width:80px"></label>
                 <label>Type <select id="ord-type"><option value="market">market</option><option value="limit">limit</option></select></label>
@@ -381,7 +381,7 @@
             <legend>Trading</legend>
             <div class="form-grid">
               <label for="set-instrument">Instrument</label>
-              <select id="set-instrument"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select>
+              <select id="set-instrument"><option>USO</option><option>BNO</option><option value="CL=F" disabled>CL=F — futures, never tradable (R1)</option><option value="BZ=F" disabled>BZ=F — futures, never tradable (R1)</option></select>
               <label for="set-broker">Broker</label>
               <select id="set-broker"><option value="paper">paper (internal)</option><option value="alpaca">alpaca</option><option value="ibkr">ibkr</option></select>
               <label for="set-cash">Starting cash (USD)</label>

@@ -213,7 +213,11 @@
     moveTo(slotId) {
       const host = $('#map-host'); const slot = document.getElementById(slotId);
       if (!host || !slot) return;
-      if (host.parentElement !== slot) slot.appendChild(host);
+      if (host.parentElement !== slot) {
+        // A vessel popup opened on one screen must not follow the shared map onto the next one.
+        try { if (window.TWMap && typeof TWMap.select === 'function') TWMap.select(null); } catch (e) { /* ignore */ }
+        slot.appendChild(host);
+      }
       this.invalidate();
     },
     invalidate() {
@@ -1174,7 +1178,7 @@
         if (c && typeof c === 'object') {
           const w = num(c.weight, num(weights[name]));
           const z = num(c.zscore, num(c.z));
-          return { name, value: num(c.value), z, weight: w, contribution: num(c.contribution, (w !== null && z !== null) ? w * z : null) };
+          return { name, value: num(c.value, num(c.raw)), z, weight: w, contribution: num(c.contribution, (w !== null && z !== null) ? w * z : null) };
         }
         const z = num(c); const w = num(weights[name]);
         return { name, value: z, z, weight: w, contribution: (w !== null && z !== null) ? w * z : null };
@@ -1446,7 +1450,7 @@
           const infoHtml = '<div class="conn-detail">' + esc(info.unlocks) + (info.url ? ' · <a href="' + esc(info.url) + '" target="_blank" rel="noopener">get key</a>' : '') + (info.url2 ? ' · <a href="' + esc(info.url2) + '" target="_blank" rel="noopener">alt</a>' : '') + '</div>';
           const keyHtml = (kdefs.length ? '<div class="conn-keys">' + kdefs.map(([k, label]) =>
             '<div class="field-row"><input type="password" data-key="' + esc(k) + '" data-name="' + esc(c.name) + '" placeholder="' + esc(keys[k] ? 'saved ' + keys[k] : label) + '" aria-label="' + esc(label) + '" value="' + esc(draft[k] || '') + '" autocomplete="off"></div>'
-          ).join('') + '<div class="field-row"><button class="btn sm" data-act="savekey" data-name="' + esc(c.name) + '">Save key</button>' + (c.key_present ? '<span class="tag">key ok</span>' : '<span class="tag" style="color:#C00000">no key</span>') + '</div></div>'
+          ).join('') + '<div class="field-row"><button class="btn sm" data-act="savekey" data-name="' + esc(c.name) + '">Save key</button>' + (c.requires_key ? (c.key_present ? '<span class="tag">key ok</span>' : '<span class="tag" style="color:#C00000">no key</span>') : (kdefs.some(([k]) => keys[k]) ? '<span class="tag">key ok</span>' : '<span class="tag muted">optional</span>')) + '</div></div>'
             : '<span class="muted">no key needed</span>') + infoHtml;
           return '<tr data-name="' + esc(c.name) + '">' +
             '<td><span class="led ' + esc(c.state) + '" title="' + esc(c.state) + '"></span></td>' +
@@ -1488,9 +1492,10 @@
       const keys = {}; let n = 0;
       $$('input[data-key]', tr).forEach((i) => { if (i.value.trim()) { keys[i.dataset.key] = i.value.trim(); n++; } });
       if (!n) { toast('Enter a key first', true); return; }
+      // Clear the fields before the (slow: scheduler restart) PUT, or the 10 s re-render keeps the typed key as a draft.
+      $$('input[data-key]', tr).forEach((i) => { i.value = ''; });
       try {
         await api.put('/api/config', { keys });
-        $$('input[data-key]', tr).forEach((i) => { i.value = ''; });
         toast('Key saved for ' + name); log('config: key saved for ' + name);
         await this.refresh();
       } catch (e) { toast('Save failed: ' + e.message, true); }

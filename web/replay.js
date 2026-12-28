@@ -128,7 +128,7 @@
     if (!s.notesBox.hidden) s.notes.replaceChildren(...notes.map(n => h('li', {}, h('b', {}, `${when(n.ts)}, ${WHO[n.account] || n.account || 'unknown'}`), `\n${n.text ?? ''}`)));
     s.result.hidden = !s.score || s.on;
     if (!s.result.hidden) {
-      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
+      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, k === 'benchmark_uso' && num(r.bars) != null && r.bars < 2 ? 'n/a (buys at the first close after the start day; needs 2 closes)' : pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
         h('td', {}, num(r.n_trades) ?? (k === 'benchmark_uso' ? '' : 'n/a'))); }));
       s.verdict.textContent = typeof s.score.verdict === 'string' ? s.score.verdict : '';
     }

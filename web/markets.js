@@ -84,7 +84,15 @@
       s.error.textContent = '';
       take(q);
       if (first === true || !s.data || !s.data.bars.length) await load();
+      if (S === s && !s.error.textContent && !s.quotes.some(x => x.last != null)) await explainNoPrices(s);
     } catch (e) { if (S === s) s.error.textContent = `Could not load the watchlist. ${e.message}`; }
+  }
+  /* No quote at all: say what the prices connector is doing instead of a silent row of dashes. */
+  async function explainNoPrices(s) {
+    try {
+      const st = await api('/api/status'), c = (st.connectors || []).find(x => x.name === 'prices');
+      if (S === s && c && !s.quotes.some(x => x.last != null)) s.error.textContent = `No prices have arrived yet. Prices connector: ${c.state}${c.detail ? ` — ${c.detail}` : ''}.`;
+    } catch { /* the dashes already say enough */ }
   }
   async function edit(symbols) {
     const s = S;

@@ -375,6 +375,11 @@ fieldset.group.white { background: #FFFFFF; }
   margin-bottom: 8px;
 }
 .dashboard-cards:empty { display: none; }
+/* Dashboard: the world map and the signal come first; plug-in cards (Paper Desk) sit below them, above the log. */
+#screen-dashboard.active { display: flex; flex-direction: column; }
+#screen-dashboard > .cols-map { order: 1; }
+#screen-dashboard > .dashboard-cards { order: 2; margin-top: 8px; }
+#screen-dashboard > .stack { order: 3; }
 @media (max-width: 1000px) { .dashboard-cards { grid-template-columns: 1fr; } }
 .dash-card {
   display: flex;

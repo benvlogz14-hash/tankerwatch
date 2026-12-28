@@ -324,3 +324,21 @@ def test_charts_survive_the_host_being_wiped_between_renders(static_server, tmp_
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out == {"first": 1, "second": 1, "third": 1, "connected": True}, out
+
+
+def test_demo_day_ui_details():
+    html = (WEB / "index.html").read_text(); css = (WEB / "styles.css").read_text(); js = (WEB / "app.js").read_text()
+    # FF-9: futures can never be traded (R1), so the dropdowns do not offer them as live choices
+    assert html.count('<option value="CL=F" disabled>') == 2 and html.count('<option value="BZ=F" disabled>') == 2
+    assert "<option>CL=F</option>" not in html
+    # SC-7: map + signal lead the dashboard; the plug-in card slot keeps its place in the HTML but renders after them
+    assert "#screen-dashboard > .cols-map { order: 1; }" in css and "#screen-dashboard > .dashboard-cards { order: 2;" in css
+    # IB-7: an optional key that is not set is 'optional', never 'key ok'
+    assert "'<span class=\"tag muted\">optional</span>'" in js
+    # SC-3: component values come from the API's `raw`
+    assert "value: num(c.value, num(c.raw))" in js
+    # SC-6: the shared map drops its popup when it moves between screens
+    assert "TWMap.select(null)" in js
+    # IB-9 / README: a real screenshot replaces the ASCII mock-up
+    assert (ROOT / "docs" / "img" / "dashboard.png").is_file() and "docs/img/dashboard.png" in (ROOT / "README.md").read_text()
+    assert "not yet captured" not in (ROOT / "README.md").read_text()

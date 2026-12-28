@@ -86,7 +86,8 @@
       const list = await api(`/api/compare/days?days=${s.days}&rule=${s.rule}&x=${s.x}`);
       if (S !== s) return;
       s.list = list;
-      if (!s.dated && list.length) { s.tagDate.value = list[0].date; fillTag(); }  // the app's own today, which can run ahead of the PC's clock
+      // default to the latest FINISHED day: the cohort view leaves today out until it ends, so tagging it draws nothing
+      if (!s.dated && list.length) { s.tagDate.value = (list.find(x => !x.partial) || list[0]).date; fillTag(); }
     } catch (e) { if (S === s) s.error.textContent = `Could not load the days. ${e.message}`; return; }
     s.dates = s.dates.filter(d => s.list.some(x => x.date === d));
     if (s.dates.length < 2) {  // start with something worth seeing: the best and the worst oil day
@@ -170,6 +171,8 @@
     const solid = c => c.profile.filter(p => p[4] >= Math.min(c.n, Math.max(2, c.n / 2)));
     const thin = d.cohorts.some(c => solid(c).length < c.profile.length);
     draw(S.plot, d.cohorts.map((c, i) => ({name: c.name, color: COLORS[i], points: solid(c).map(p => [p[0], p[1]]), band: solid(c).map(p => [p[0], p[2], p[3]])})));
+    const hours = Math.max(0, ...d.cohorts.map(c => solid(c).length));
+    if (hours && hours <= 2) S.extra.replaceChildren(h('p', {class: 'tw-mc-note'}, `Only ${hours === 1 ? 'one hour' : `${hours} hours`} of the day has readings on enough days (the fleet statistics are daily snapshots), so the chart shows a point per day-hour instead of a line.`));
     S.legend.replaceChildren(...d.cohorts.map((c, i) => key(COLORS[i], `${c.name} (n=${c.n})`)), h('span', {class: 'hint'}, `Line = average, shading = lowest to highest day · hours in UTC${thin ? ' · hours with too few days are hidden' : ''}${d.excluded_today ? ' · today is left out until it ends' : ''}`));
     const rows = d.cohorts.map(c => h('tr', {}, h('td', {}, c.name), [c.n, num(c.mean), num(c.median), num(c.std)].map(v => h('td', {class: 'num'}, String(v))),
       h('td', {class: 'num'}, d.change_unit ? pct(c.change_7d) : c.change_7d == null ? '–' : `${c.change_7d > 0 ? '+' : ''}${num(c.change_7d)}`)));
