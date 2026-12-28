@@ -139,6 +139,10 @@
  ],
  "entries": [
   {
+   "time": "13:05",
+   "text": "Readability pass. Two auditors measured every screen live and in the stylesheets: most of the window chrome was rendering at 12px because the stylesheet scaled a 13.5px base down by .89, the green tile values sat on grey at 2.8:1 contrast, and 13.5px text was being cut off inside 24px-high dropdowns on Compare, Tracker and the Paper Desk. Every size is now 13.5px or larger, tile values sit in a white sunken well, dropdowns are 26px, and the FLAT and UNKNOWN chips are black on grey. Verified live on every screen and tab: nothing below 13.5px, nothing clipped, nothing under 4.5:1, nothing pastel, and the Win95 look is unchanged. Four pre-existing horizontal scrolls on wide tables remain."
+  },
+  {
    "time": "11:50",
    "text": "Rehearsal 1 is done. On a fresh simulated world with a secret seed, Donald traded November 13 to 28 blind: +0.72% with a worst drop of 1.43% over four trades, against the bot at −2.23% with fifteen trades and plain holding USO at −3.70% with a 9.19% drop. The leak check found nothing later than the clock at any of the fifteen stops, every decision had its reason and its 'wrong if' written before the day moved on, and nothing was borrowed. Jeffrey re-ran the same seed with the same four orders and got every number to the cent. Donald's own verdict, in his write-up: most of the edge was sitting in cash while the price fell, one trade lost because he set the exit from the price he saw rather than the fill a day later, one gain was partly luck, and one run on made-up data proves nothing about skill. That is the right reading. The score does not count; the process passed."
   },
@@ -332,11 +336,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "small fix: named accounts' worst drop was always shown as 0; readability sweep still running"
+   "what": "session wrap-up; the founders read the rehearsal write-up"
   },
   {
    "who": "Donald",
-   "what": "resting; write-up in PR 22 for Ryan and Ben"
+   "what": "resting"
   }
  ]
 }
