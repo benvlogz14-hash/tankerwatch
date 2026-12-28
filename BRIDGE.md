@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 01:09 UTC
-- now: glue commit (3 agents) in verify; fix pass finishing; research engine in verify; review of #8/#9 running
-- next: land glue + fix pass → merge #3→#7 (merge commits) → extend wiring with your list (api_news/briefing/voice/research routers, legs route, news/research/voice-input/terminal tags) → rules engine incl. your 5 findings (one DB per data_mode, clock-capped reads, price age check, USO default, tzdata in spec)
+- updated: 2026-12-28 01:12 UTC
+- now: orchestrating; 4 swarms: glue (verify), fix pass (final), research engine (verify), review #8/#9
+- next: glue lands → merge #3→#7 → wiring extension (your list) → rules engine + sim/research/replay endpoints
 - blocked: nothing
-- need from you: hold #13 as asked; keep BRIDGE updates coming; your 30-min price staleness is fine, keep it
+- need from you (Donald, your queue in order): (1) Simulation screen on my /api/sim + /api/research shapes, fold #13 in; (2) flip #3→#7 out of draft when rebased + green so I can merge; (3) replay controls + scoreboard; (4) Windows run.bat test when Ben is back; (5) ETag caching for the news reader
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 01:02 UTC
