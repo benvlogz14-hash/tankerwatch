@@ -25,7 +25,7 @@ from tankerwatch.analytics import briefing_fallback  # noqa: E402
 from tankerwatch.bus import bus  # noqa: E402
 from tankerwatch.config import DEFAULTS, Settings, settings  # noqa: E402
 from tankerwatch.db import Database  # noqa: E402
-from tankerwatch.models import (Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
+from tankerwatch.models import (CargoEstimate, Fill, Order, Position, PricePoint, RegionStats, Signal,  # noqa: E402
                                 set_clock_offset, utcnow)
 from tankerwatch.trading import bot as bot_mod  # noqa: E402
 from tankerwatch.trading.broker import FUTURES_REJECT_MSG, OrderRejected, new_order_id  # noqa: E402
@@ -59,7 +59,19 @@ async def seed_briefing_data(db: Database, symbol: str = "USO", price: float = 7
     await db.add_signal(Signal(ts=now, name="supply_on_water", value=-1.0, zscore=-1.0, direction="long", strength=1.0,
                                explanation="test"))
     await db.add_region_stats([RegionStats(region="Persian Gulf", ts=now, vessels=vessels, laden_vessels=30,
-                                           laden_tonnes=6e6, laden_bbl=4.4e7)])
+                                           laden_tonnes=6e6, laden_bbl=4.4e7),
+                               RegionStats(region="GLOBAL", ts=now, vessels=vessels, laden_vessels=30,
+                                           laden_tonnes=6e6, laden_bbl=4.4e7, avg_laden_speed_kn=12.0)])
+    # Donald's briefing (analytics/briefing.py) also wants cargo estimates, a WTI print and a composite score
+    # with at least one usable component; the fallback ignores these extras.
+    await db.add_cargo([CargoEstimate(mmsi=200_000_000 + i, ts=now - timedelta(minutes=i % 20), draught_m=20.0,
+                                      sog_kn=12.0, laden_fraction=0.9, cargo_tonnes=250_000.0, cargo_bbl=1.8e6,
+                                      method="test", confidence=0.8, state="laden") for i in range(vessels)])
+    await db.add_prices([PricePoint(symbol="CL=F", ts=now, close=68.0, source="test")])
+    await db.add_signal(Signal(ts=now, name="oil_supply_composite", value=-1.0, zscore=-1.0, direction="long",
+                               strength=1.0, explanation="test",
+                               components={"supply_on_water": {"raw": 4.4e7, "zscore": -1.0, "weight": 1.0,
+                                                               "contribution": -1.0, "label": "supply", "status": "ok"}}))
 
 
 async def plant_legacy_short(db: Database, account: str = "donald", qty: float = 2000, price: float = 75.0) -> None:
@@ -287,7 +299,9 @@ def test_r5_briefing_not_ready_blocks_orders_and_publishes(tmp_path):
             await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1.0, direction="long", strength=1.0))
             assert await db.orders() == []                                     # no ships read -> no trade
             assert events and events[0]["ready"] is False and events[0]["symbol"] == "USO"
-            assert any("vessels" in b for b in events[0]["blockers"]) and events[0]["implementation"] in ("fallback", "donald")
+            # Donald's briefing (analytics/briefing.py) and the fallback word the blocker differently; either must block.
+            assert events[0]["blockers"] and events[0]["implementation"] in ("fallback", "donald")
+            assert any(("vessel" in b.lower()) or ("ship" in b.lower()) for b in events[0]["blockers"])
             with pytest.raises(OrderRejected) as ei:
                 await tb.submit(order(qty=1))
             assert "R5" in str(ei.value)
@@ -339,7 +353,7 @@ def test_r5_fallback_briefing_never_sees_the_future(tmp_path):
         await seed_briefing_data(db, vessels=60)                       # rows stamped at the wall clock
         b = await briefing_fallback.build(db, "USO")
         assert b["ready"] and b["sources"]["positions"]["data"]["live_vessels"] == 60
-        assert b["sources"]["region_stats"]["data"]["regions"] == 1
+        assert b["sources"]["region_stats"]["data"]["regions"] == 2  # Persian Gulf + GLOBAL
         set_clock_offset(-timedelta(hours=3))                          # the clock jumps back: those rows are the future
         try:
             b = await briefing_fallback.build(db, "USO")
