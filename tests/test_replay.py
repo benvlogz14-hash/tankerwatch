@@ -433,6 +433,13 @@ def test_step_mode_holds_until_note_then_plays_exactly_one_day(seeded: Database)
         assert await s.has_note_at_hold("donald") is False
         with pytest.raises(replay.ReplayRefused):
             await s.step()
+        # Jeffrey's rehearsal 1: a note from jeffrey unlocks the step too (DECIDERS), the bot's never does
+        await seeded.add_replay_note(s.id, hold0, "bot", "a bot note is not a decision")
+        with pytest.raises(replay.ReplayRefused):
+            await s.step()
+        rec_j = await s.note("jeffrey", "Decision: hold\nReason: not ready\nWrong if: it rallies")
+        assert rec_j["account"] == "jeffrey" and await s.has_note_at_hold("jeffrey") is True
+        assert await s.has_note_at_hold("donald") is False
         rec = await s.note("donald", "Decision: hold\nReason: nothing fresh\nWrong if: WTI breaks 75")
         assert rec["ts"] == hold0.isoformat() and rec["account"] == "donald"          # stamped with the hold clock
         assert await s.has_note_at_hold("donald") is True
@@ -485,11 +492,11 @@ def test_step_mode_holds_until_note_then_plays_exactly_one_day(seeded: Database)
     s, out, sc = run(go())
     assert out["status"] == "stopped" and out["waiting"] is False and out["final"] is True
     assert out["ended_at"] == "2026-03-05T23:59:59+00:00" == out["clock"]
-    assert sc["mode"] == "step" and [n["account"] for n in sc["notes"]] == ["donald", "donald", "donald"]
-    assert sc["notes"][1]["ts"] == "2026-03-03T23:59:59+00:00" and sc["notes"][2]["ts"] == "2026-03-04T23:59:59+00:00"
-    assert "Decision: buy USO" in sc["notes"][2]["text"]
+    assert sc["mode"] == "step" and [n["account"] for n in sc["notes"]] == ["donald", "bot", "jeffrey", "donald", "donald"]
+    assert sc["notes"][3]["ts"] == "2026-03-03T23:59:59+00:00" and sc["notes"][4]["ts"] == "2026-03-04T23:59:59+00:00"
+    assert "Decision: buy USO" in sc["notes"][4]["text"]
     rows = run(seeded.replay_notes(s.id))
-    assert len(rows) == 3 and rows[0]["replay_id"] == s.id
+    assert len(rows) == 5 and rows[0]["replay_id"] == s.id
     with pytest.raises(replay.ReplayRefused):
         run(s.note("donald", "late"))
     with pytest.raises(replay.ReplayRefused):

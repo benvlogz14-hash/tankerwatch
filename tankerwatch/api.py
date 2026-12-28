@@ -648,6 +648,12 @@ def create_app() -> FastAPI:
         return pb
 
     AccountQ = Query("bot", min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    ReplayQ = Query("", max_length=64, pattern=r"^[A-Za-z0-9_-]*$",
+                    description="a replay id to read that replay's book; empty = the active book")
+
+    def _book_kw(replay_id: str) -> dict:
+        """Keyword for the ledger readers: a named replay's partition, else the active book (default)."""
+        return {"replay_id": replay_id} if replay_id else {}
 
     @app.get("/api/trading/portfolio")
     async def api_portfolio(request: Request, account: str = AccountQ) -> Any:
@@ -683,10 +689,13 @@ def create_app() -> FastAPI:
         return "other"
 
     @app.get("/api/trading/orders")
-    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ) -> Any:
+    async def api_orders(request: Request, limit: int = Query(500, ge=1, le=10000), account: str = AccountQ,
+                         replay_id: str = ReplayQ) -> Any:
         """Orders of one account, newest first, with ``kind`` (``trim`` = R3 auto-trim, ``signal``, ``manual``),
-        ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``)."""
-        rows = dump(await db_of(request).orders(limit=limit, account=account.lower(), upto=_blind_upto()))
+        ``trim`` and ``flatten`` flags and ``has_briefing`` (R5: the stored briefing is in ``briefing_json``).
+        ``replay_id`` reads a finished replay's book (its ledger is partitioned away from the practice book)."""
+        rows = dump(await db_of(request).orders(limit=limit, account=account.lower(), upto=_blind_upto(),
+                                                **_book_kw(replay_id)))
         for row in rows:
             row["kind"] = _order_kind(row)
             row["trim"] = row["kind"] == "trim"
@@ -695,8 +704,12 @@ def create_app() -> FastAPI:
         return rows
 
     @app.get("/api/trading/fills")
-    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ) -> Any:
-        return dump(await db_of(request).fills(limit=limit, account=account.lower(), upto=_blind_upto()))
+    async def api_fills(request: Request, limit: int = Query(2000, ge=1, le=100000), account: str = AccountQ,
+                        replay_id: str = ReplayQ) -> Any:
+        """Fills of one account, oldest first. ``replay_id`` reads a finished replay's book (Jeffrey's rehearsal 1:
+        without it the replay's fills were unreachable once the replay handed the clock back)."""
+        return dump(await db_of(request).fills(limit=limit, account=account.lower(), upto=_blind_upto(),
+                                               **_book_kw(replay_id)))
 
     @app.get("/api/trading/equity")
     async def api_equity(request: Request, limit: int = Query(5000, ge=1, le=100000), account: str = AccountQ) -> Any:

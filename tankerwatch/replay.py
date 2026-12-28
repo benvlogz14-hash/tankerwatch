@@ -86,6 +86,9 @@ POSITION_BATCH = 2000
 DEFAULT_MAX_DAYS = 365
 #: Speed at which a step-mode day is played (x600 = a trading day in 2.4 real seconds).
 STEP_SPEED = 600.0
+#: accounts whose note at the hold unlocks a step: the humans' Claudes who trade by hand (the bot never notes)
+DECIDERS = ("donald", "jeffrey")
+
 BENCHMARK_SYMBOL = "USO"
 #: Accounts always present in a score (others appear when they have fills in the replay).
 SCORE_ACCOUNTS: tuple[str, ...] = ("donald", "bot", "jeffrey")
@@ -728,15 +731,16 @@ class ReplaySession:
         return {"replay_id": self.id, "ts": rec["ts"], "account": acct, "text": body, "clock": self.clock.isoformat()}
 
     async def step(self) -> dict[str, Any]:
-        """Step mode: play exactly one trading day, then hold again. 409 unless waiting with today's donald note."""
+        """Step mode: play exactly one trading day, then hold again. 409 unless waiting with a note at this hold from
+        one of :data:`DECIDERS` (Jeffrey's rehearsal 1: the lock accepted only Donald, so Jeffrey had to mirror)."""
         if not self.running:
             raise ReplayRefused(f"replay {self.id} is not running")
         if self.mode != "step":
             raise ReplayRefused("this replay runs freely at x%g; only a step-mode replay has days to step" % self.speed)
         if not self.waiting:
             raise ReplayRefused("the day is still playing; wait for the clock to hold")
-        if not await self.has_note_at_hold("donald"):
-            raise ReplayRefused(f"no decision note from donald for {self.current_day().isoformat()} "
+        if not any([await self.has_note_at_hold(a) for a in DECIDERS]):
+            raise ReplayRefused(f"no decision note from {' or '.join(DECIDERS)} for {self.current_day().isoformat()} "
                                 f"(hold clock {self.clock.isoformat()}) yet; write the decision down before the clock moves")
         self.step_target = self.next_day_end()
         self.waiting = False
