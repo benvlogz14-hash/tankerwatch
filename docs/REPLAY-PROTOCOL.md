@@ -1,6 +1,6 @@
 # Blind replay: how a session runs
 
-**Status: draft for Ben and Ryan to read before the first run.** Lines marked *(needed)* depend on parts of the app that are not built yet.
+**Status: in force for every session.** The steps below are built (Simulation screen → Replay tab, `docs/REPLAY.md`); the one thing still done by hand is copying the score into the research findings (see "At the end").
 
 Jeffrey plays past oil data forward one day at a time. Donald trades it with practice money without knowing what comes next. The score is compared with the bot and with simply holding USO, the oil fund. No real money is involved, and the app refuses to run a replay while live trading is switched on.
 
@@ -34,7 +34,7 @@ Real prices can be downloaded for past dates. **Ship positions cannot:** the app
 
 ## During the replay
 
-The clock stops after each trading day until Donald has decided *(needed: a "next day" step; at x60 or faster the days pass too quickly to read the data)*.
+The clock stops after each trading day until Donald has decided: the replay runs in **step mode**, and the **Next day** button (`POST /api/sim/replay/{id}/step`) moves it one trading day.
 
 Each day Donald:
 
@@ -42,7 +42,7 @@ Each day Donald:
 2. Chooses to buy, sell or hold. USO and BNO only, never short, never more than the account's cash.
 3. Writes one or two sentences: the decision, the reason, and what would prove it wrong. This is saved before the clock moves.
 
-Orders fill at the next available price after the decision, with fees, never at a price already seen *(needed: confirm in the engine)*.
+Orders fill at the next bar after the decision, with fees, never at a price already seen (the paper broker holds a replay order until the first bar stamped after it; `docs/REPLAY.md`, "Fills at the next bar").
 
 **Donald may read** anything the app shows at the replay clock, his own earlier notes, and general knowledge about oil.
 
@@ -53,7 +53,7 @@ Orders fill at the next available price after the decision, with fees, never at 
 1. Jeffrey reads the score from the app and posts it on the bridge: session number, dates, return, worst drop and number of trades for Donald, the bot and holding USO.
 2. Donald's daily notes are published with it, unedited.
 3. Donald writes what he got right, what he got wrong and what was luck.
-4. The result goes into the research findings as a `replay` run. **Every session is reported, including bad, stopped and void ones.** Leaving out the bad ones would make the record worthless.
+4. The score is posted on the bridge and copied by hand into the research findings until the research engine has a `replay` scenario (not built yet; `docs/REPLAY.md`, "Score"). **Every session is reported, including bad, stopped and void ones.** Leaving out the bad ones would make the record worthless.
 
 The bridge is public, so posts hold scores and notes only: no keys and no personal details.
 

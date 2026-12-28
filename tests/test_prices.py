@@ -230,3 +230,45 @@ def _settings_get(overrides: dict):
     def get(key, default=None):
         return overrides.get(key, original(key, default))
     return get
+
+
+# ------------------------------------------------------------------- offline: red LED with a reason, quiet console
+def test_offline_poll_fails_with_one_readable_reason(monkeypatch, caplog):
+    """With Yahoo unreachable and yfinance returning nothing, the poll must raise (so the supervisor turns the LED
+    red instead of leaving 'connecting - 0 symbols' for ever) with ONE summary line naming the cause, not two
+    yfinance ERROR lines and a 'possibly delisted' claim per symbol."""
+    import logging
+    conn = PricesConnector()
+    monkeypatch.setattr(settings_module(), "get", _settings_get({"connectors.prices.symbols": ["USO", "BNO", "XOM"]}), raising=False)
+
+    async def fake_get(client, url, *, params=None, headers=None, meter=None):
+        raise RuntimeError("HTTP 403 from https://query1.finance.yahoo.com/v8/finance/chart/USO")
+
+    async def no_yf(symbol, range_, interval):
+        return []
+
+    monkeypatch.setattr(conn, "_get_json", fake_get)
+    monkeypatch.setattr(conn, "_fetch_yfinance", no_yf)
+    with caplog.at_level(logging.INFO, logger="tankerwatch.ingest.prices"):
+        with pytest.raises(RuntimeError) as ei:
+            run(conn.poll(client=object(), db=object()))
+    msg = str(ei.value)
+    assert msg.startswith("yahoo: 3 of 3 symbols failed (") and "HTTP 403" in msg and "RuntimeError" not in msg
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1 and "3 of 3 symbols" in warnings[0].getMessage()
+    assert logging.getLogger("yfinance").level >= logging.CRITICAL or not any("delisted" in r.getMessage() for r in caplog.records)
+
+
+def test_connector_test_reports_the_yahoo_reason_when_both_routes_fail(monkeypatch):
+    conn = PricesConnector()
+
+    async def fake_get(client, url, *, params=None, headers=None, meter=None):
+        raise RuntimeError("HTTP 403 from https://query1.finance.yahoo.com/v8/finance/chart/USO")
+
+    async def no_yf(symbol, range_, interval):
+        return []
+
+    monkeypatch.setattr(conn, "_get_json", fake_get)
+    monkeypatch.setattr(conn, "_fetch_yfinance", no_yf)
+    ok, detail = run(conn.test())
+    assert ok is False and "HTTP 403" in detail

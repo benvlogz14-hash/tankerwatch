@@ -51,6 +51,7 @@
           <div class="tile" id="tile-signal"><div class="tile-head"><span data-icon="signal"></span>Signal</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div></div>
           <div class="tile" id="tile-pnl"><div class="tile-head"><span data-icon="dollar"></span>PnL</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span><span class="s2"></span></div><canvas class="spark" id="spark-pnl" width="200" height="18"></canvas></div>
         </div>
+        <div class="notice sim-note" id="dash-sim-note" role="note" hidden><span data-icon="warning"></span><span><b>Simulated results.</b> Practice money on made-up prices: the PnL shows how the rules behave and how much is luck. It does not predict profit, and real money is off.</span></div>
         <!-- Plug-in panels (Paper Desk etc.) rendered by TW.registerDashboardCard(id, renderFn, meta); hidden while empty -->
         <div class="dashboard-cards" id="dashboard-cards"></div>
 
@@ -247,6 +248,7 @@
         </div>
         <fieldset class="group" style="margin-top:10px">
           <legend>Backtest (walk-forward, no look-ahead)</legend>
+          <div class="notice" id="bt-caveat" role="note" style="margin-bottom:6px"><span data-icon="warning"></span><span><b>Research harness, not the bot.</b> A long/short rule on the CL=F reference price with futures-style costs; the bot itself is long-only in USO/BNO and never trades futures (R1/R2). On simulated history a good number proves the plumbing, not an edge.</span></div>
           <div class="row" style="margin-bottom:6px">
             <label>Days <input type="number" id="bt-days" value="60" min="10" max="730" style="width:70px"></label>
             <button class="btn default" id="bt-run">Run backtest</button>
@@ -274,12 +276,14 @@
           <div class="tile" id="pf-broker"><div class="tile-head"><span data-icon="plug"></span>Broker</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
           <div class="tile" id="pf-bot"><div class="tile-head"><span data-icon="gear"></span>Bot</div><div class="tile-value">—</div><div class="tile-sub"><span class="s1">—</span></div></div>
         </div>
+        <div class="notice sim-note" id="trading-sim-note" role="note" hidden><span data-icon="warning"></span><span><b>Simulated results.</b> Practice money on made-up prices: these fills show how the rules behave and how much is luck. They do not predict profit, and real money is off.</span></div>
         <div class="row between" style="margin-bottom:8px">
           <span class="btn-row">
             <button class="btn icon default" id="bot-start"><span data-icon="play"></span>Start bot</button>
             <button class="btn icon" id="bot-stop"><span data-icon="stop"></span>Stop bot</button>
             <button class="btn icon" id="bot-reset"><span data-icon="refresh"></span>Reset paper account</button>
             <button class="btn icon" id="bot-unhalt" disabled title="Clear the drawdown kill switch without touching the account"><span data-icon="warning"></span>Clear kill switch</button>
+            <button class="btn icon" id="bot-reset-halt" disabled title="Clear the zero-balance halt (R4) after a founder has looked at why the paper account hit zero"><span data-icon="warning"></span>Reset zero halt</button>
           </span>
           <div class="notice locked" id="live-notice">
             <span data-icon="key"></span>
@@ -287,7 +291,7 @@
             <button class="btn sm" id="live-toggle">Unlock…</button>
           </div>
         </div>
-        <div class="cols-2">
+        <div>
           <div class="stack">
             <h3 class="section-title">Positions</h3>
             <div class="table-wrap" style="max-height:220px">
@@ -300,7 +304,7 @@
             <fieldset class="group">
               <legend>Manual order</legend>
               <form id="order-form" class="row" autocomplete="off">
-                <label>Symbol <select id="ord-symbol"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select></label>
+                <label>Symbol <select id="ord-symbol"><option>USO</option><option>BNO</option><option value="CL=F" disabled>CL=F — futures, never tradable (R1)</option><option value="BZ=F" disabled>BZ=F — futures, never tradable (R1)</option></select></label>
                 <label>Side <select id="ord-side"><option value="buy">buy</option><option value="sell">sell</option></select></label>
                 <label>Qty <input type="number" id="ord-qty" value="1" min="0.0001" step="any" style="width:80px"></label>
                 <label>Type <select id="ord-type"><option value="market">market</option><option value="limit">limit</option></select></label>
@@ -309,19 +313,19 @@
               </form>
             </fieldset>
           </div>
-          <div class="stack">
-            <div class="row between">
-              <h3 class="section-title">Orders</h3>
-              <button class="btn sm" id="orders-refresh">Refresh</button>
-            </div>
-            <div class="table-wrap" style="max-height:330px">
-              <table class="grid" id="orders-table">
-                <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Broker</th></tr></thead>
-                <tbody id="orders-body"></tbody>
-              </table>
-            </div>
-            <div id="orders-empty"></div>
+        </div>
+        <div class="stack" style="margin-top:8px">
+          <div class="row between">
+            <h3 class="section-title">Orders</h3>
+            <span class="row" style="gap:8px"><span class="muted">Click a row for the full briefing behind a bot trade.</span><button class="btn sm" id="orders-refresh">Refresh</button></span>
           </div>
+          <div class="table-wrap" style="max-height:330px">
+            <table class="grid" id="orders-table">
+              <thead><tr><th>Time (UTC)</th><th>ID</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th>Type</th><th class="num">Limit</th><th>Status</th><th>Why</th><th>Broker</th></tr></thead>
+              <tbody id="orders-body"></tbody>
+            </table>
+          </div>
+          <div id="orders-empty"></div>
         </div>
       </section>
 
@@ -380,7 +384,7 @@
             <legend>Trading</legend>
             <div class="form-grid">
               <label for="set-instrument">Instrument</label>
-              <select id="set-instrument"><option>CL=F</option><option>BZ=F</option><option>USO</option><option>BNO</option></select>
+              <select id="set-instrument"><option>USO</option><option>BNO</option><option value="CL=F" disabled>CL=F — futures, never tradable (R1)</option><option value="BZ=F" disabled>BZ=F — futures, never tradable (R1)</option></select>
               <label for="set-broker">Broker</label>
               <select id="set-broker"><option value="paper">paper (internal)</option><option value="alpaca">alpaca</option><option value="ibkr">ibkr</option></select>
               <label for="set-cash">Starting cash (USD)</label>

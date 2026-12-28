@@ -1,8 +1,8 @@
 # Simulation controls (`tankerwatch/api_sim.py`)
 
 Backend for the Simulation screen (SPEC.md "Simulation screen"): speed, pause and status of the offline fleet
-simulator, plus the `sim` bus/WebSocket topic. The replay endpoints of "Replay training mode" land in a later
-commit; `status.replay` already carries their shape so the screen can bind to it now.
+simulator, plus the `sim` bus/WebSocket topic. The replay endpoints of "Replay training mode" live in
+`tankerwatch/api_replay.py` (`docs/REPLAY.md`); `status.replay` carries the running replay's status or `null`.
 
 The module is self-contained: it never edits `api.py`, `scheduler.py` or `simulator.py`. It finds the
 `SimulatorConnector` in `app.state.scheduler.connectors["simulator"]` and assigns its `speed_factor`

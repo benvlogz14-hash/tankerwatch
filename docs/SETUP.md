@@ -5,7 +5,7 @@ TankerWatch is a local Python app: a FastAPI server on `127.0.0.1:8765` plus a n
 
 ## Windows (the main target)
 
-### 1. Install Python 3.12 or newer
+### 1. Install Python 3.13
 
 - https://www.python.org/downloads/ → "Download Python 3.13.x".
 - On the first installer screen **tick "Add python.exe to PATH"**. This is the step people miss.
@@ -59,7 +59,8 @@ keys:
   anthropic: ""
 trading:
   broker: paper            # paper | alpaca | ibkr
-  instrument: CL=F
+  instrument: USO          # or BNO; futures (CL=F, BZ=F) are never tradable (R1: never borrow)
+  tradable: [USO, BNO]
   starting_cash: 100000
   live_enabled: false
   live_ack: ""
@@ -87,7 +88,7 @@ cd tankerwatch
 ./run.sh --headless           # server only
 ```
 
-Requires `python3` ≥ 3.12 (`brew install python@3.13` / `sudo apt install python3 python3-venv`).
+Requires `python3` 3.13 (`brew install python@3.13` / `sudo apt install python3 python3-venv`).
 pywebview needs a GUI toolkit: on Linux `sudo apt install python3-gi gir1.2-webkit2-4.1`
 (GTK) or just use `--no-window`. On macOS it uses the built-in WebKit; nothing to install.
 
@@ -103,6 +104,11 @@ python app.py --headless --mode simulation       # API at http://127.0.0.1:8765/
 Optional extras (commented out in `requirements.txt`): `ib_insync` for Interactive Brokers,
 `alpaca-py` for Alpaca, `pyinstaller` to build a one-folder Windows distribution with
 `pyinstaller tankerwatch.spec`.
+
+Two listed packages are optional too: `pywebview` (the native window; without it the app falls
+back to your browser, so headless and Linux users without a GTK/WebKit toolkit can comment it
+out) and `sherpa-onnx` (the Terminal's voice input; it also downloads a one-time ~103 MB speech
+model on first use). Everything else works without them.
 
 ## Troubleshooting
 
@@ -120,7 +126,7 @@ Optional extras (commented out in `requirements.txt`): `ib_insync` for Interacti
 | OpenSky returns 429 | You burned the daily credits (400 anonymous / 4,000 registered). Add `opensky_client_id`/`secret`, raise `connectors.flights.poll_seconds`, or rely on adsb.lol. |
 | Draught never changes for a vessel | Normal — AIS draught is manual. See `docs/METHOD.md` "Known weaknesses". |
 | Bot shows `halted` | The drawdown kill switch (10%) or daily loss limit (2%) fired. See `docs/TRADING_RISK.md`. Reset on the Trading screen. |
-| Want to start over | Stop the app, delete `data\tankerwatch.sqlite*`, restart. Simulation history regenerates. |
+| Want to start over | Stop the app, delete `data\tankerwatch-simulation.sqlite*` (one file per data mode: `-simulation`, `-hybrid`, `-live`), restart. Simulation history regenerates. |
 | Something else | `run.bat --log-level DEBUG` and read the console; the Log panel in the app shows the same lines. |
 
 ## Uninstall

@@ -80,6 +80,28 @@ def test_status_ok(client):
         settings.data["trading"]["max_gross_pct"] = 1.0
 
 
+def test_status_reports_the_instrument_the_bot_really_trades(client):
+    """DH-4: a futures symbol in config falls back to USO in the bot (R1); /api/status must say USO too, and
+    keep the configured value in a separate field so nobody is told one instrument and traded another."""
+    from tankerwatch.api import effective_instrument
+
+    old = settings.data["trading"].get("instrument", "USO")
+    try:
+        settings.data["trading"]["instrument"] = "CL=F"
+        bot = client.get("/api/status").json()["bot"]
+        assert bot["instrument"] == "USO" and bot["configured_instrument"] == "CL=F"
+        assert effective_instrument(None) == "USO"
+        settings.data["trading"]["instrument"] = "bno"
+        assert client.get("/api/status").json()["bot"]["instrument"] == "BNO"
+
+        class FakeBot:
+            instrument = "BNO"
+
+        assert effective_instrument(FakeBot()) == "BNO"
+    finally:
+        settings.data["trading"]["instrument"] = old
+
+
 def test_vessels_empty(client):
     r = client.get("/api/vessels")
     assert r.status_code == 200
@@ -155,6 +177,19 @@ def test_connector_routes(client):
     assert client.post("/api/connectors/does-not-exist/test").status_code == 404
     r = client.get("/api/connectors")
     assert r.status_code == 200 and "connectors" in r.json()
+
+
+def test_bot_row_buttons_reach_the_trading_bot(client):
+    """The Connectors screen's synthetic 'bot' row posts to /api/connectors/bot/<action>; those must not 404."""
+    t = client.post("/api/connectors/bot/test")
+    assert t.status_code == 200 and t.json()["name"] == "bot" and "detail" in t.json()
+    for action in ("stop", "start", "stop"):
+        r = client.post(f"/api/connectors/bot/{action}")
+        assert r.status_code == 200, (action, r.text)
+        body = r.json()
+        assert body["ok"] is True and body["action"] == action
+        assert body["running"] is (action == "start")
+    assert client.post("/api/connectors/bot/bogus").status_code == 404
 
 
 def test_manual_order_validation(client):
@@ -480,6 +515,38 @@ def test_replay_clock_caps_vessel_detail_legs_and_equity(client):
     assert len([o for o in client.get("/api/trading/orders?account=bot").json() if o["id"].startswith("blind-")]) == 2
 
 
+def test_bot_log_lines_reach_the_live_log_once():
+    """bot._log publishes its entry to the bus itself and marks the logging record ``tw_bus``; the scheduler's
+    _BusLogHandler must skip such records or the dashboard shows every bot line twice."""
+    import logging
+    from tankerwatch.scheduler import _BusLogHandler
+
+    async def go():
+        loop = asyncio.get_running_loop()
+        seen: list = []
+        unsub = bus.subscribe("log", lambda t, d: seen.append(d))
+        h = _BusLogHandler(loop)
+        logger = logging.getLogger("tankerwatch.trading.bot")
+        logger.addHandler(h)
+        try:
+            logger.info("order filled", extra={"tw_bus": True})   # the bot publishes this one itself
+            logger.warning("futures are not tradable")             # a plain record is forwarded
+            await asyncio.sleep(0.05)
+        finally:
+            logger.removeHandler(h)
+            unsub()
+        return [e.get("msg") for e in seen]
+
+    msgs = asyncio.run(go())
+    # (the app under test may have its own handler on the same logger, so count kinds, not copies)
+    assert "futures are not tradable" in msgs and "order filled" not in msgs, msgs
+
+
+def test_connector_failure_text_is_the_reason_not_the_class_name():
+    from tankerwatch.ingest.base import why
+    assert why(RuntimeError("adsb.lol: HTTP 403 from https://api.adsb.lol/v2/mil")) == "adsb.lol: HTTP 403 from https://api.adsb.lol/v2/mil"
+    assert why(RuntimeError("")) == "RuntimeError"
+    assert why(RuntimeError("x" * 500), 40).endswith("…") and len(why(RuntimeError("x" * 500), 40)) == 40
 def test_finished_replay_ledger_is_readable_by_replay_id(client):
     """Jeffrey's rehearsal 1: a replay's fills live in their own partition, so once the replay handed the clock
     back ``/api/trading/fills?account=jeffrey`` was empty. ``replay_id=`` reads that book; the default stays the

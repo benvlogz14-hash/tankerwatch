@@ -125,7 +125,7 @@ class _BusLogHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:  # noqa: D401
         try:
-            if self._loop.is_closed():
+            if self._loop.is_closed() or getattr(record, "tw_bus", False):   # already published by the source itself
                 return
             source = record.name.split(".")[-1] if record.name.startswith("tankerwatch") else record.name
             entry = make_log_entry(record.getMessage(), _level_name(record.levelno), source,

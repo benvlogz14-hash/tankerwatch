@@ -63,10 +63,9 @@ the replay clock as their `ts`, which is what makes the bot's and Donald's repla
 clock. Modules that decide *what the user may see* from the wall clock should use it so a replay in the past
 hides later items:
 
-- `tankerwatch/analytics/news.py` (Donald's news reader: "items in the last 24 h", `latest_ts`, freshness) —
-  not on this branch; when it lands, replace `realnow()` with `realnow_capped()` wherever it decides which
-  items are "recent" or stamps `latest_ts`, e.g. `cutoff = realnow_capped() - timedelta(hours=24)` and
-  `items = [i for i in items if cutoff <= i.ts <= realnow_capped()]`, so a replay in the past hides later news;
+- `tankerwatch/ingest/news.py` (the news reader: "items in the last N hours", `latest_ts`, freshness) already
+  uses it: the recency cutoff is `realnow_capped() - timedelta(hours=hours)`, so a replay in the past hides
+  later news;
 - the fallback briefing (`analytics/briefing_fallback.py`) caps its raw `MAX(ts)` reads on `positions` and
   `region_stats` at `read_cap()` too, so a briefing built during a replay sees only the replayed past;
 - the briefing's "as of" and freshness checks if they ever compare against `realnow()`;
@@ -275,8 +274,9 @@ process clock to the replay and back; `clock_state()` → `{factor, paused, sim_
 backs the Simulation screen's controls in `tankerwatch/api_sim.py`: `POST /api/sim/speed {factor}` (clamped
 1..600; pausing is its own verb), `POST /api/sim/pause {paused}` (resume continues at the speed before the pause)
 and `GET /api/sim/status` (`clock_state()` plus `replay`: the running replay's status or `null`). `speed` and
-`pause` answer **404** without a simulator (live/hybrid) and **409** while a replay owns the clock; the replay
-restores the speed it found when it hands the clock back. While released or paused the loop writes and
+`pause` answer **409** outside `data_mode: simulation` (live/hybrid) and while a replay owns the clock, and
+**503** when the simulator connector is missing (`docs/SIMULATION.md`); the replay restores the speed it found
+when it hands the clock back. While released or paused the loop writes and
 publishes nothing, and `kv sim:clock` keeps the simulator's own time, so a replay never moves the simulation.
 
 ### Score

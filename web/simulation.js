@@ -113,12 +113,19 @@
     try {
       const [sum, past] = await Promise.all([call('/api/research/summary'), call('/api/research/runs?limit=200')]);
       if (S !== s) return;
-      s.brief.textContent = sum.missing ? 'The findings are not in this version of the app yet.' : (typeof sum.brief === 'string' && sum.brief.trim()) || 'No findings have been written yet.';
+      s.brief.textContent = sum.missing ? 'The findings are not in this version of the app yet.' : plainBrief(typeof sum.brief === 'string' ? sum.brief : '') || 'No findings have been written yet.';
       for (const r of (past.runs || []).slice().reverse()) if (obj(r).metrics && !(runs.get(String(r.run_id ?? r.id)) || {}).curve) addRun(r);
       render();
     } catch (e) { if (S === s) s.brief.textContent = `Could not load the findings. ${e.message}`; }
   }
 
+  /* The brief is written as markdown for the repo; on screen it reads as plain text: no #, **, backticks or file paths. */
+  function plainBrief(text) {
+    const isPath = l => /^\s*(?:[-*]\s*)?`?(?:data\/|docs\/|tankerwatch\/|KNOWLEDGE\.md|knowledge\.json|BRIEF\.md)/.test(l) || /git-ignored|proprietary/i.test(l);
+    return String(text || '').split('\n').filter(l => !isPath(l))
+      .map(l => l.replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').replace(/`+/g, '').replace(/^\s*[-*]\s+/, '• '))
+      .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
   function useSim(s, d) {
     const t = ms(d.sim_time), at = performance.now(), was = s.clock;
     // Report the pace actually measured between two clock readings, not just the number asked for.
@@ -258,7 +265,7 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.font = `${em}px Tahoma, Verdana, sans-serif`; g.fillStyle = '#000'; g.lineJoin = 'round';
     const list = drawn(), on = list.find(r => r.id === (s.hover || s.pick));
-    if (!list.length && !bench) { s.geo = null; g.textAlign = 'center'; g.fillText('Each finished run draws its line here.', W / 2, H / 2); return; }
+    if (!list.length && !bench) { s.geo = null; g.textAlign = 'center'; g.fillText('Runs that finish while this page is open draw their line here.', W / 2, H / 2); return; }
     let lo = -.02, hi = .02, days = 1;
     const shown = on || list[list.length - 1] || {curve: bench, hold: bench};
     for (const r of list.length ? list : [shown]) for (const l of [r.curve, r.hold || []]) for (const [d, v] of l) { lo = Math.min(lo, v); hi = Math.max(hi, v); days = Math.max(days, d); }
@@ -313,7 +320,7 @@
     s.noSim = missing('Fleet speed control is not in this version of the app yet, so these buttons are off. The map still shows the fleet at its normal pace.');
     s.speed = h('input', {type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, 'aria-label': 'Fleet speed', oninput: () => {
       s.held = performance.now(); showSpeed(s, SPEEDS[s.speed.value]); clearTimeout(s.wait);
-      s.wait = setTimeout(() => send('sim', '/api/sim/speed', {factor: SPEEDS[s.speed.value]}, `Fleet speed set to x${SPEEDS[s.speed.value]}.`), 200); }});
+      s.wait = setTimeout(() => send('sim', '/api/sim/speed', {factor: SPEEDS[s.speed.value]}, `Fleet speed set to ${speedLabel(SPEEDS[s.speed.value])}.`), 200); }});
     s.speedText = h('b'); s.paceText = h('div', {class: 'muted'});
     s.simPause = button('Pause', () => send('sim', '/api/sim/pause', {paused: !s.sim.paused}, s.sim.paused ? 'Fleet resume asked for.' : 'Fleet pause asked for.'));
     s.fleetSet = h('fieldset', {class: 'rows', style: 'border:0;padding:0;margin:0;min-width:0'}, h('div', {}, 'Speed ', s.speedText), s.speed, s.paceText, h('div', {class: 'bar'}, s.simPause));
@@ -383,7 +390,9 @@
     const body = {grid: want.grid, runs: want.runs, days: want.days, scenarios: [...want.scenarios], jobs: want.jobs};
     return send('research', '/api/research/sweep', body, `Sweep asked for: ${body.runs} runs of ${body.days} days.`);
   }
-  function showSpeed(s, f) { s.speedText.textContent = `x${f}`; s.speed.setAttribute('aria-valuetext', `times ${f}`); }
+  /* The factor is fleet-MINUTES per real second (api_sim.py), so x60 means one fleet hour every second: say so. */
+  const speedLabel = f => `${f} fleet-min per second (1 s = ${f >= 60 && f % 60 === 0 ? `${f / 60} h` : f === 1 ? '1 min' : `${f} min`})`;
+  function showSpeed(s, f) { s.speedText.textContent = speedLabel(f); s.speed.setAttribute('aria-valuetext', speedLabel(f)); }
   function vessels(s) {
     const all = [...window.TW.store.vessels.values()].filter(v => num(v.lat) != null);
     for (const v of all) if (!trails.has(v.mmsi)) addPoint(v, v.state);

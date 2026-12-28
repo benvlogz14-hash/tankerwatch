@@ -64,3 +64,16 @@ def test_page_handles_every_message_the_controller_sends():
     js = (root / "web" / "simulation.js").read_text(encoding="utf-8")
     assert not {e for e in sent if f"data.event === '{e}'" not in js}
     assert "data.runs" in js      # runs that share one message must not be lost
+
+
+def test_speed_label_says_what_the_factor_means():
+    """api_sim's factor is fleet-MINUTES per real second (x60 = one fleet hour each second); the slider label,
+    the simulator LED detail and the replay date pickers must not pretend otherwise."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    js = (root / "web" / "simulation.js").read_text()
+    assert "fleet-min per second" in js and "`x${f}`" not in js
+    sim = (root / "tankerwatch" / "ingest" / "simulator.py").read_text()
+    assert "fleet-min/s" in sim and "} time\")" not in sim
+    replay = (root / "web" / "replay.js").read_text()
+    assert "window.TW.nowMs" in replay   # pickers clamp to the app's own clock, which runs ahead of the PC's

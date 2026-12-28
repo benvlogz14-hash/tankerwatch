@@ -5,9 +5,10 @@ trading signal, and paper-trade it — from a retro Win95-style desktop app that
 
 TankerWatch ingests live AIS ship positions (and ADS-B aircraft positions), estimates each
 tanker's cargo from its reported draught and speed, aggregates that into supply-on-water
-features by region, blends them with price momentum into a signal, and runs a paper-trading
-bot on WTI/Brent futures (or the USO/BNO ETF proxies). Everything also works in a fully
-synthetic **simulation mode** with no internet and no API keys.
+features by region, blends them with price momentum into a signal, and runs a **long-only
+paper-trading bot on the USO/BNO oil funds** (R1/R2: never borrow, no shorts, no futures — `CL=F`
+and `BZ=F` are reference prices only). Everything also works in a fully synthetic
+**simulation mode** with no internet and no API keys.
 
 > Repo: https://github.com/benvlogz14-hash/tankerwatch — see `AGENTS.md` for how the two
 > founders' Claude sessions coordinate on this codebase.
@@ -28,49 +29,29 @@ Three facts shape everything in this app:
    fleet aggregates as the real product.
 2. **No trading strategy is guaranteed.** The backtest is walk-forward with no look-ahead, but
    it is still a backtest on a short history. Expect the live signal to be noisier than the
-   equity curve suggests.
-3. **Default is paper trading.** Live orders require two explicit config changes
-   (`trading.live_enabled: true` and `trading.live_ack: "I UNDERSTAND"`). See
-   `docs/TRADING_RISK.md` before you flip either.
+   equity curve suggests. **Simulated results prove nothing:** correlation in simulation mode is
+   manufactured, so a simulated P&L, backtest or equity curve shows that the plumbing works, not
+   that there is an edge. Simulated days never count towards the practice protocol (R6).
+3. **Real money is OFF (R7).** Everything you see is paper trading by default. A live order
+   needs three gates at once: `trading.live_enabled: true`, `trading.live_ack: "I UNDERSTAND"`
+   **and** a practice verdict of `eligible` from `GET /api/trading/practice` (at least 90 days on
+   real data, beating buy-and-hold USO). The ceiling is 100 % of the account in one fund, so
+   every oil move hits the whole account. See `docs/TRADING_RISK.md` before you flip anything.
 
 ## Screens
 
-Screenshots go in `docs/img/` (not yet captured — see the Windows packaging task in
-`AGENTS.md`). Until then, here is the dashboard as a mock-up:
+![TankerWatch dashboard in simulation mode](docs/img/dashboard.png)
 
-```
-┌─ TankerWatch ─────────────────────────────────────────────────── ▁ ▢ ✕ ┐
-│ File  View  Data  Trading  Help                                          │
-│ [▶ Start] [■ Stop] [⚓ Fleet] [🗺 Map] [~ Signals] [$ Trading] [⚙ Keys]  │
-├──────────────┬───────────────────────────────────────────────────────────┤
-│ ▾ TANKER.WATCH│ TANKER.WATCH / DASHBOARD                                 │
-│  ├ Dashboard │ ┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌───────┐ │
-│  ├ Map       │ │LADEN@SEA ││FLOATING  ││LOADINGS  ││ WTI      ││SIGNAL │ │
-│  ├ Fleet     │ │ 1.42 Gbbl││  61 Mbbl ││ 38 Mb/d  ││ $71.20   ││ -0.31 │ │
-│  ├ Cargo     │ │ ▲ +0.8%  ││ ▼ -2.1%  ││ ▲ +4.0%  ││ ▲ +0.6%  ││ SHORT │ │
-│  ├ Markets   │ └──────────┘└──────────┘└──────────┘└──────────┘└───────┘ │
-│  ├ Compare   │ ┌─ WORLD ──────────────────────────┐┌─ SIGNAL ──────────┐ │
-│  ├ Tracker   │ │  ▪ laden  ▪ ballast  ▪ partial   ││ Supply on water   │ │
-│  ├ Signals   │ │      ▪▪ ▪     ▪▪▪▪    ▪          ││ rose 0.8% w/w and │ │
-│  ├ Trading   │ │  ▪▪▪    ▪▪▪ ▪▪  ▪▪▪▪▪▪  ▪▪       ││ floating storage  │ │
-│  ├ Connectors│ │         ▪▪▪▪▪▪▪▪▪▪    ▪▪▪        ││ built: bearish.   │ │
-│  └ Settings  │ └──────────────────────────────────┘└───────────────────┘ │
-│              │ ┌─ LOG ───────────────────────────────────────────────────┐│
-│              │ │ 23:41:02 aisstream  live  412 msg/min                   ││
-│              │ │ 23:41:10 cargo      VLCC 9xxxxxx 18.9m -> 1.96 Mbbl 0.71││
-│              │ │ 23:41:30 signal     recomputed: -0.31 (short, 0.42)  █  ││
-│              │ └─────────────────────────────────────────────────────────┘│
-├──────────────┴───────────────────────────────────────────────────────────┤
-│ ● aisstream ● flights ● prices ○ weather │ SIM │ 23:41 UTC │ 3 new msgs  │
-└──────────────────────────────────────────────────────────────────────────┘
-```
+The dashboard in simulation mode: fleet KPI tiles, the world map with laden/ballast tankers and
+aircraft, the current signal gauge, and the Paper Desk (practice money only).
 
 Screens (hash-routed): `#dashboard` `#map` `#fleet` `#cargo` `#markets` `#compare` `#tracker`
-`#signals` `#trading` `#connectors` `#settings`.
+`#signals` `#trading` `#news` `#simulation` `#connectors` `#settings`, plus the Terminal button in
+the corner. One line per screen in `docs/SCREENS.md`; a JPEG of each in `buildlog/shots/`.
 
 ## Quick start (Windows)
 
-1. Install Python 3.12 or newer from https://www.python.org/downloads/ and tick **Add to PATH**.
+1. Install Python 3.13 from https://www.python.org/downloads/ and tick **Add to PATH**.
 2. Download or `git clone` this repo.
 3. Double-click **`run.bat`**. It creates `.venv`, installs `requirements.txt`, copies
    `config.example.yaml` to `config.yaml`, and opens the app window (or your browser at
@@ -132,8 +113,8 @@ Full install notes and troubleshooting: `docs/SETUP.md`.
 | `tankerwatch/ingest/` | One connector per data source + the simulator. |
 | `tankerwatch/analytics/` | Cargo physics, regions, fleet stats, signals/backtest, jet-fuel proxy, compare, voyages, optional AI analyst. |
 | `tankerwatch/trading/` | Broker protocol, paper/Alpaca/IBKR brokers, risk manager, bot. |
-| `web/` | Retro UI: `index.html`, `styles.css`, `app.js`, `map.js`, `charts.js`, `icons.js`. |
-| `docs/` | `SETUP`, `COSTS`, `METHOD`, `API_KEYS`, `TRADING_RISK`. |
+| `web/` | Retro UI: `index.html`, `styles.css`, `app.js` (shell + core screens), `map.js`, `charts.js`, `charts-interactive.js`, `icons.js`; one file per plug-in screen: `markets.js`, `compare.js`, `tracker.js`, `news.js`, `simulation.js`, `replay.js`, `research.js`, `paperdesk.js`, `terminal.js`, `voice-input.js`. |
+| `docs/` | `SETUP`, `COSTS`, `METHOD`, `API_KEYS`, `TRADING_RISK`, `SCREENS`, `SIMULATION`, `REPLAY`, `REPLAY-PROTOCOL`, `RESEARCH`. |
 | `tests/` | pytest; `python -m pytest -q`. |
 
 ## Data modes
@@ -152,8 +133,11 @@ Set it in `config.yaml`, on the Settings screen, or with `python app.py --mode l
 - `docs/API_KEYS.md` — tonight's checklist: every key, where to get it, where to paste it
 - `docs/COSTS.md` — $0 / $50 / $150 monthly stacks
 - `docs/METHOD.md` — the physics and statistics, with formulas and known weaknesses
-- `docs/TRADING_RISK.md` — risk limits, paper-vs-live gating, contract specs, the warning
-- `SPEC.md` — the build contract every module follows
+- `docs/TRADING_RISK.md` — the founders' rules R1–R7, risk limits, paper-vs-live gating, the warning
+- `docs/SCREENS.md` — one line per screen and the routes it reads
+- `docs/SIMULATION.md`, `docs/REPLAY.md`, `docs/REPLAY-PROTOCOL.md` — simulator controls, blind replay
+- `docs/RESEARCH.md` — the offline research engine (thousands of rule-abiding simulations)
+- `SPEC.md` — the build contract every module follows (Addendum 3 overrides the earlier trading text)
 - `CHANGELOG.md`
 
 ## License

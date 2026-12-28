@@ -34,7 +34,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import read_cap
 from ..models import PricePoint, end_of_day, utcnow
-from .base import Connector
+from .base import Connector, why
 from .flights import RequestMeter
 
 log = logging.getLogger("tankerwatch.ingest.prices")
@@ -316,8 +316,13 @@ class PricesConnector(Connector):
                                            meter=self.yahoo_meter)
             return parse_yahoo_chart(payload, symbol, source=f"yahoo:{interval}")
         except Exception as e:  # noqa: BLE001
-            log.info("yahoo direct fetch failed for %s (%s); trying yfinance", symbol, e)
-            return await self._fetch_yfinance(symbol, range_, interval)
+            log.debug("yahoo direct fetch failed for %s (%s); trying yfinance", symbol, e)
+            rows = await self._fetch_yfinance(symbol, range_, interval)
+            if rows:
+                return rows
+            # Neither route produced a bar: say why (the direct error), so the poll can count it and the LED
+            # goes red with a reason instead of sitting on "connecting - 0 symbols" for ever.
+            raise RuntimeError(f"yahoo: {why(e, 100)}") from e
 
     async def _fetch_yfinance(self, symbol: str, range_: str, interval: str) -> list[PricePoint]:
         """Fallback via the yfinance package (run in a worker thread). Returns [] if unavailable."""
@@ -325,6 +330,9 @@ class PricesConnector(Connector):
             import yfinance as yf  # noqa: WPS433 - optional, lazy
         except Exception:  # noqa: BLE001
             return []
+        # yfinance shouts two red ERROR lines per symbol when offline ("possibly delisted"); that is misleading on a
+        # console with no internet, so it stays quiet and the poll reports one summary warning instead.
+        logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
         source = f"yfinance:{interval}"
         daily = is_daily_source(source)
@@ -354,7 +362,7 @@ class PricesConnector(Connector):
         try:
             return await asyncio.to_thread(_pull)
         except Exception as e:  # noqa: BLE001
-            log.warning("yfinance fallback failed for %s: %s", symbol, e)
+            log.debug("yfinance fallback failed for %s: %s", symbol, e)   # the poll logs one summary line
             return []
 
     async def fetch_history(self, symbol: str, days: int = 365) -> list[PricePoint]:
@@ -423,6 +431,7 @@ class PricesConnector(Connector):
         client = client or httpx.AsyncClient(headers=BROWSER_HEADERS)
         errors: list[str] = []
         rows: list[PricePoint] = []
+        yahoo_failed: dict[str, str] = {}
         try:
             for sym in self.symbols:
                 try:
@@ -433,8 +442,14 @@ class PricesConnector(Connector):
                         rows.extend(hist)
                     rows.extend(await self.fetch_yahoo(client, sym, "1d", "5m"))
                 except Exception as e:  # noqa: BLE001
-                    errors.append(f"yahoo {sym}: {type(e).__name__}")
-                    log.warning("yahoo %s failed: %s", sym, e)
+                    yahoo_failed[sym] = why(e, 100)
+                    log.debug("yahoo %s failed: %s", sym, e)
+            if yahoo_failed:
+                # one line per poll, not two per symbol
+                first = next(iter(yahoo_failed.values()))
+                errors.append(f"yahoo: {len(yahoo_failed)} of {len(self.symbols)} symbols failed ({first})")
+                log.warning("prices: yahoo failed for %d of %d symbols (%s): %s", len(yahoo_failed), len(self.symbols),
+                            ", ".join(list(yahoo_failed)[:6]) + ("…" if len(yahoo_failed) > 6 else ""), first)
             try:
                 rows.extend(await self.fetch_eia(client))
             except Exception as e:  # noqa: BLE001

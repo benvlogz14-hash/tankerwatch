@@ -93,7 +93,7 @@ a 4 m sea slows to 9 kn, which is why the weather connector exists.
 ```
 confidence = age_factor · dims_quality          (halved if the draught is implausible)
 
-age_factor:   1.0 fresh → 0.4 at stale_draught_hours (72 h, config cargo.stale_draught_hours),
+age_factor:   1.0 fresh → 0.6 at stale_draught_hours (72 h, config cargo.stale_draught_hours; code STALE_AGE_FLOOR),
               0.85 when the age is unknown
 dims_quality: 1.0 measured L×B×DWT | 0.85 class inferred from L×B | 0.7 class only | 0.5 nothing known
 implausible:  draught > 1.15 × design or < 0.25 × design (typo, wrong units, wrong class) ⇒ × 0.5
@@ -106,8 +106,9 @@ weights every fleet aggregate: a vessel at 0.3 contributes 0.3 of its barrels.
 ## 2. Fleet aggregates (`analytics/fleet.py`)
 
 Computed per region (`analytics/regions.py`: Persian Gulf, Red Sea, US Gulf, North Sea,
-West Africa, Med, Singapore, China, ...) and globally, every 60 s in simulation and every
-10 min live.
+West Africa, Med, Singapore, China, ...) and globally, every 6 *simulated* hours in simulation
+(6 real seconds at the default ×60 speed) and every 10 min live (`scheduler.py` `SIM_INTERVALS_H` /
+`LIVE_INTERVALS`). The signal job runs every simulated day in simulation and hourly live.
 
 | Feature | Definition |
 |---|---|
@@ -153,28 +154,37 @@ Default weights and the reasoning:
 | loadings | −0.20 | Exporters loading hard → bearish a few weeks out |
 | discharges | +0.10 | Strong discharges = demand pull → mildly bullish |
 | jet_fuel | +0.10 | More flights → more jet demand → bullish |
-| momentum | +0.20 | 20-day CL=F return; trend following, dampens fighting the tape |
+| momentum | +0.20 | 10-day CL=F return (`signals.MOMENTUM_WINDOW`); trend following, dampens fighting the tape |
 
 Direction: `long` if signal > +0.25, `short` if < −0.25, else `flat`. Strength =
-min(|signal| / 1.5, 1). The `explanation` field is generated from the three largest
+min(|signal| / 2.0, 1). (The bot maps `short` and `flat` to "sell to cash and wait": R2, long-only.) The `explanation` field is generated from the three largest
 |w_i · z_i| terms in plain English ("Supply on water is 1.4σ above its 60-day mean, the
 largest bearish contributor...").
 
 ### 3.3 Backtest protocol
 
-Walk-forward, no look-ahead:
+The Signals screen's backtest (`analytics/signals.py::backtest_frame`, `GET /api/signals/backtest`) is a
+**research harness for the signal, not a replay of the bot**. Walk-forward, no look-ahead:
 
 1. For each day D in the stored history, compute features using only data with ts < D 00:00 UTC.
 2. Standardize with the trailing window ending at D−1.
-3. Signal at D becomes the position held from the D open to the D+1 open (one-day lag so the
-   fill is realistic).
-4. P&L = position × next-day return × notional; commissions $2.50/contract and one tick of
-   slippage per side are charged.
+3. Signal at D becomes the position held through D+1: `clamp(value, −1, 1)` of one fully invested
+   unit of the CL=F **reference** price (one-day lag so the fill is realistic). This rule goes
+   **short** when the signal is bearish — something the bot is forbidden to do (R1 no futures,
+   R2 long-only), so the card says so on screen.
+4. P&L = position × next-day return; every unit of turnover costs `COST_PER_TRADE` (0.02 %,
+   ≈ one tick of slippage plus a $2.50/contract futures commission).
 5. Report: Sharpe (daily returns × √252), max drawdown, hit rate, trade count, and the
-   parameters used.
+   parameters used. With fewer than `MIN_HISTORY_DAYS` (10) days the signal stays flat and the
+   report shows Sharpe 0.0 rather than a number.
+
+The bot's own rule — long-only USO/BNO, whole shares, cash account, sell to cash on a bearish or
+neutral signal — is what `research/sweeps.py` evaluates (`docs/RESEARCH.md`), and the blind replay
+(`docs/REPLAY.md`) runs the real bot on past dates.
 
 In simulation mode the history is synthetic and correlated by construction; a good simulated
-Sharpe proves the plumbing, not the edge. Run at least 60 live days before believing a number.
+Sharpe proves the plumbing, not the edge. Simulated days never count towards the practice
+protocol (R6). Run at least 60 live days before believing a number.
 
 ## 4. Known weaknesses and how to improve them
 
@@ -186,7 +196,7 @@ Sharpe proves the plumbing, not the edge. Run at least 60 live days before belie
 | **Port polygon errors** — coarse boxes | Anchored ships inside a box are not storage; ships just outside count as loading | Generous boxes; floating-storage needs 7 days | Replace boxes with real port and anchorage polygons (e.g. from OSM `seamark:` data) |
 | **Class inference** — ~15% of tankers broadcast no dimensions | DWT wrong by a class step (±40%) | Weighted by lower confidence (0.70) | Resolve by IMO via Datalastic/VesselFinder once, cache forever |
 | **Grade mixing** — one bbl/t for all cargo | ±5% barrel error by region | Config override | Region → typical API gravity table |
-| **Short history** | Z-scores unstable in the first 60 days | Backtest refuses to report Sharpe with < 30 days | Backfill with purchased history |
+| **Short history** | Z-scores unstable in the first 60 days | Signal stays `flat` with < 10 days (`MIN_HISTORY_DAYS`); the backtest then reports Sharpe 0.0, not a number | Backfill with purchased history |
 | **Signal is slow** — supply changes play out over weeks | Daily signal whipsaws on noise | Momentum term; `flat` band ±0.25 | Weekly rebalancing, or require two consecutive days in the same direction |
 
 None of this is unknown to the commercial providers; it is why they cost what they cost. The

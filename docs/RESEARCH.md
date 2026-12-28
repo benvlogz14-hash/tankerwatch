@@ -74,8 +74,8 @@ before `t` with `analytics.signals.signal_from_frame` (the same walk-forward con
 `signals.backtest_frame`, whose `clamp(value, -1, 1)` long/short position rule is *not* used because it would
 break R1/R2). The account then follows:
 
-* **R1/R2** cash instrument, long-only, whole shares: traded instrument is a USO proxy = `WTI close / 9`
-  (fixed ratio). `value > entry_threshold` and feed fresh -> buy up to `max_gross_pct` of equity (`sizing`
+* **R1/R2** cash instrument, long-only, whole shares: traded instrument is a USO proxy = `WTI close × 1.1`
+  (`sweeps.USO_PER_WTI`, fixed ratio, as in the simulator). `value > entry_threshold` and feed fresh -> buy up to `max_gross_pct` of equity (`sizing`
   `binary` = full cap, `scaled` = cap x min(1, value)); `value < exit_threshold` -> sell everything to cash
   (after `hold_min_days`). A buy never spends more cash than there is.
 * **R3** whole-account ceiling: grid values of `max_gross_pct` are <= 1.0 and hard-clamped; if a price move
@@ -107,17 +107,19 @@ that varies is `max_gross_pct`; everything else in R1-R5 is fixed.
   `source != 'simulator'`). Price-only (ship features NaN -> only momentum can fire); this is R6's "price-side
   backtest over real prices". Skipped with a note until >= 60 real closes exist.
 
-## Hooks for the integration agent (not built here - add them when wiring the app)
+## How the app wires it in (status of the original integration hooks)
 
-The research package touches no existing file. These are the exact calls to add:
+The research package touches no existing file; the app reaches it through `tankerwatch/api_research.py`
+(routes) and `research/control.py` (controller, bound in `api.py` at start-up). Status of each hook:
 
-1. **Config** (`tankerwatch/config.py` `DEFAULTS` and `config.example.yaml`):
-   ```python
-   "research": {"nightly": False, "runs": 200},
-   ```
-   `sweeps.run_default()` already reads `settings.get("research.runs")` with a fallback of 200.
+1. **Config — do not add a `research:` section to `config.yaml`.** `config.DEFAULTS` has no `research` key
+   and `config.validate_shape()` rejects unknown sections, so a `research:` block makes every Settings save
+   and `PUT /api/config` fail. `sweeps.run_default()` falls back to 200 runs; the Simulation screen's form
+   and the CLI (`--runs`) set the count per sweep.
 
-2. **API** (`tankerwatch/api.py`):
+2. **API — built** (`tankerwatch/api_research.py`: `GET /api/research/summary`, `GET /api/research/runs`,
+   `POST /api/research/sweep`, `POST /api/research/pause`, `POST /api/research/stop`,
+   `GET /api/research/status`). The original sketch, kept for the return shapes:
    ```python
    from .research import knowledge as research_knowledge
 
@@ -136,7 +138,8 @@ The research package touches no existing file. These are the exact calls to add:
    "share_beating_benchmark", "median_max_drawdown", "best_params", "best_median_vs_benchmark",
    "best_std_vs_benchmark", "most_sensitive_param", "open_questions", "last_sweep_ts", "last_sweep_notes"}`.
 
-3. **Scheduler** (`tankerwatch/scheduler.py`), a nightly job gated on `research.nightly`:
+3. **Scheduler — not built.** There is no nightly job; sweeps start from the Simulation screen or the CLI.
+   If one is added later, gate it on a config key that is also added to `DEFAULTS`, e.g.:
    ```python
    if settings.get("research.nightly", False):
        from .research import knowledge as research_knowledge, sweeps as research_sweeps
@@ -149,9 +152,9 @@ The research package touches no existing file. These are the exact calls to add:
    pool uses the spawn context (workers re-import `__main__`); a script that starts the server at top level
    would be re-run by every pool worker.
 
-4. **Research screen** (Donald, Addendum 2 style, after Tracker): read `/api/research/summary` for the KPI
-   tiles (runs, violations, median vs benchmark, best params) and `/api/research/runs?limit=200` for the
-   table; `BRIEF.md` can be shown verbatim in a terminal-style panel.
+4. **Research screen — built** as the **Findings** tab of the Simulation screen (`web/research.js`): KPI
+   tiles from `/api/research/summary`, the run table from `/api/research/runs?limit=200`, and the plain
+   warning that simulations on past or made-up prices do not predict profit.
 
 ## Controller (`research/control.py`): start / pause / stop from the API, live progress on the bus
 
@@ -198,7 +201,7 @@ bounded number of in-flight runs (`2 x jobs`) through `apply_async` instead of `
 stops new work and a stop loses at most `2 x jobs` runs. `last_sweep.json` carries two new keys, `planned_runs` and
 `stopped`. The CLI and `run_default()` are unchanged.
 
-### Hooks for the integration agent (controller)
+### Controller wiring (all built; kept as the reference for what the app does)
 
 1. `tankerwatch/api.py` (or Donald's `api_research.py`) at start-up, after the bus exists and inside the running loop:
    ```python

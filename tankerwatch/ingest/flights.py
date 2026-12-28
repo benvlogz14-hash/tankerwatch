@@ -35,7 +35,7 @@ from ..bus import bus
 from ..config import settings
 from ..db import get_db
 from ..models import Aircraft, utcnow
-from .base import Connector
+from .base import Connector, why
 
 log = logging.getLogger("tankerwatch.ingest.flights")
 
@@ -420,7 +420,7 @@ class FlightsConnector(Connector):
                     batch.extend(await self.fetch_opensky(client))
                     self._next_opensky_at = now_m + self.opensky_interval()
                 except Exception as e:  # noqa: BLE001
-                    errors.append(f"opensky: {type(e).__name__}")
+                    errors.append(f"opensky: {why(e)}")
                     log.warning("opensky fetch failed: %s", e)
                     self._next_opensky_at = now_m + self.opensky_interval()
                 if self.opensky_meter.total != hits_before:
@@ -429,7 +429,7 @@ class FlightsConnector(Connector):
                 try:
                     batch.extend(await self.fetch_adsblol(client))
                 except Exception as e:  # noqa: BLE001
-                    errors.append(f"adsblol: {type(e).__name__}")
+                    errors.append(f"adsblol: {why(e)}")
                     log.warning("adsb.lol fetch failed: %s", e)
             if errors and not batch:
                 raise RuntimeError("; ".join(errors))

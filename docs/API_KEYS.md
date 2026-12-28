@@ -18,7 +18,7 @@ Time budget: the free ones (1–6) take about 15 minutes total. Items 7–9 are 
 | 7 | **AISHub** (optional) | Second AIS source | Free *if you share a feed* | https://www.aishub.net/join-us (needs an AIS receiver reporting to them) | `keys.aishub_username`; set `connectors.aishub.enabled: true` | 1 request/min |
 | 8 | **Anthropic** (optional) | AI analyst notes on each signal | Pay-as-you-go, $5 minimum | https://console.anthropic.com → API Keys → Create Key | `keys.anthropic`; set `connectors.ai_analyst.enabled: true` | None; see `COSTS.md` estimate (~$6–13/mo) |
 | 9 | **Datalastic** (optional, paid) | Vessel particulars (DWT), history | Paid; 14-day trial | https://datalastic.com/pricing → trial → dashboard → API key | `keys.datalastic`; set `connectors.datalastic.enabled: true` | Credit-metered; 600 calls/min |
-| 10 | **Interactive Brokers** (optional) | CL/BZ futures (paper first) | Free account; ~$10/mo data bundle | https://www.interactivebrokers.com → Open Account → enable Paper Trading → install TWS or IB Gateway | No key. `trading.broker: ibkr`, `trading.ibkr.host/port/client_id` (paper port 7497, live 7496); `pip install ib_insync` | Delayed data free; real-time needs the bundle |
+| 10 | **Interactive Brokers** (optional) | Alternative broker for USO/BNO (paper first); CL/BZ futures are reference prices only, never traded (R1) | Free account; ~$10/mo data bundle | https://www.interactivebrokers.com → Open Account → enable Paper Trading → install TWS or IB Gateway | No key. `trading.broker: ibkr`, `trading.ibkr.host/port/client_id` (paper port 7497, live 7496); `pip install ib_insync` | Delayed data free; real-time needs the bundle |
 
 ## Step-by-step for the four that matter
 
@@ -26,7 +26,7 @@ Time budget: the free ones (1–6) take about 15 minutes total. Items 7–9 are 
 
 1. https://aisstream.io → **Sign in with GitHub** (it only uses GitHub for login).
 2. Top-right menu → **API Keys** → **Create new API key**. Copy the long string.
-3. App → Connectors → `aisstream` row → paste → **Test** (should say "subscribed, N messages").
+3. App → Connectors → `aisstream` row → paste → **Test** (should say "ok: N messages in 5s (...)").
 4. Leave `connectors.aisstream.bounding_boxes: world` for the whole globe.
 
 ### 2. OpenSky (5 min)

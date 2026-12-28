@@ -213,7 +213,11 @@
     moveTo(slotId) {
       const host = $('#map-host'); const slot = document.getElementById(slotId);
       if (!host || !slot) return;
-      if (host.parentElement !== slot) slot.appendChild(host);
+      if (host.parentElement !== slot) {
+        // A vessel popup opened on one screen must not follow the shared map onto the next one.
+        try { if (window.TWMap && typeof TWMap.select === 'function') TWMap.select(null); } catch (e) { /* ignore */ }
+        slot.appendChild(host);
+      }
       this.invalidate();
     },
     invalidate() {
@@ -346,6 +350,19 @@
       document.addEventListener('keydown', onKey, true);
       setTimeout(() => { (opts.input ? input : (defBtn || btns.firstChild)).focus(); }, 0);
     });
+  }
+  /** The bot's internal order note ("signal oil_supply_composite long +0.26 | flatten") in plain words. */
+  function plainOrderNote(o) {
+    o = o || {}; const n = String(o.note || '').trim();
+    const m = n.match(/^signal\s+(\S+)\s+(long|short|flat)\s+([+-]?\d+(?:\.\d+)?)(.*)$/i);
+    if (!m) return n || '—';
+    const dir = m[2].toLowerCase(); const score = m[3];
+    let s = dir === 'flat' ? 'Signal went flat (score ' + score + ')' : 'Signal says ' + dir + ' (score ' + score + ')';
+    const side = String(o.side || '').toLowerCase();
+    if (/flatten/i.test(m[4]) || o.flatten) s += ' — closing the position';
+    else if (/trim/i.test(m[4]) || o.kind === 'trim') s += ' — trimming to the size limit';
+    else if ((dir === 'long' && side === 'sell') || (dir === 'short' && side === 'buy')) s += ' — resizing to the new score';
+    return s;
   }
   const confirmBox = (title, message, okLabel, ic) => dialog({ title, message, icon: ic || 'question', buttons: [{ label: okLabel || 'OK', value: true, default: true }, { label: 'Cancel', value: false, cancel: true }] });
   const alertBox = (title, message, ic) => dialog({ title, message, icon: ic || 'info', buttons: [{ label: 'OK', value: true, default: true, cancel: true }] });
@@ -567,7 +584,7 @@
         'Displacement Δ = Cb · L · B · T · ρ (ρ = 1.025 t/m³).\nCargo ≈ Δ(T observed) − Δ(T ballast), scaled so design draught ⇒ ~97% of DWT.\nladen_fraction = (T − 0.42·T_design) / (0.58·T_design), clamped 0..1.\nSpeed is a secondary cue when AIS draught is missing or stale.\nBarrels = tonnes × 7.33 (configurable).', 'info') },
       { label: 'Keyboard shortcuts', action: () => alertBox('Keyboard', 'Alt+F/V/D/T/H  open menus\nAlt+D/M/F/C/S/T/N/E  jump to screen\n↑ ↓ in the tree  move, Enter opens\nF5  refresh screen\nEsc  close menu / dialog', 'info') },
       { sep: true },
-      { label: 'About TankerWatch', action: () => alertBox('About TankerWatch', 'TankerWatch 1.0\nTanker tracking, cargo-on-water estimation and oil-futures paper trading.\nSimulation mode works fully offline.', 'ship') }
+      { label: 'About TankerWatch', action: () => alertBox('About TankerWatch', 'TankerWatch ' + (store.version || '0.1.0') + '\nTanker tracking, cargo-on-water estimation and paper trading of oil funds (USO/BNO) with practice money.\nFutures are reference prices only; real money is off. Simulation mode works fully offline.', 'ship') }
     ] }
   ];
 
@@ -754,6 +771,12 @@
   /* ======================================================================
    * Shared loaders
    * ==================================================================== */
+  /** Show the 'simulated results prove nothing' line (docs/TRADING_RISK.md) while data_mode is simulation. */
+  function simNote(id) {
+    const el = document.getElementById(id); if (!el) return;
+    el.hidden = store.dataMode !== 'simulation';
+  }
+
   async function loadStatus() {
     const st = await tryGet('/api/status', null);
     if (!st) { if (store.apiOnline !== false) { store.apiOnline = false; log('api: unreachable — showing empty states', 'warn'); } return null; }
@@ -764,6 +787,8 @@
       if (isNum(st.clock_offset_s)) clockOffsetMs = st.clock_offset_s * 1000;
       else if (st.ts) { const t = toMs(st.ts); if (t) clockOffsetMs = t - Date.now(); }
       store.dataMode = st.data_mode || st.mode || (st.config && st.config.data_mode) || store.dataMode;
+      if (st.version) store.version = String(st.version);
+      simNote('dash-sim-note'); simNote('trading-sim-note');   // status may land after the first PnL render
       if (st.counts) store.counts = st.counts;
       if (st.vessels !== undefined && typeof st.vessels === 'number') store.counts = Object.assign(store.counts || {}, { vessels: st.vessels });
     }
@@ -776,6 +801,7 @@
     if (cfg) {
       store.config = cfg;
       if (cfg.data_mode) store.dataMode = cfg.data_mode;
+      simNote('dash-sim-note'); simNote('trading-sim-note');
       if (cfg.ui && typeof cfg.ui.crt === 'boolean') setCrt(cfg.ui.crt, false);
       renderLeds();
       if (announce) toast('Configuration reloaded');
@@ -920,6 +946,7 @@
       if (!pf) { this.kpi('tile-pnl', '—', 'broker offline', ''); return; }
       const pnl = num(pf.equity, 0) - startingCash();
       this.kpi('tile-pnl', fmt.money(pnl, 0), 'equity ' + fmt.money(pf.equity, 0), (pf.bot_running ? 'BOT ON' : 'bot off') + (pf.halted ? ' HALTED' : ''), pnl >= 0 ? 'pos' : 'neg');
+      simNote('dash-sim-note');
       const curve = asList(pf.equity_curve || store.equityCurve || [], 'equity_curve');
       if (curve.length) charts.spark($('#spark-pnl'), curve.slice(-80).map((p) => num(Array.isArray(p) ? p[1] : (p.equity !== undefined ? p.equity : p.value), 0)));
     },
@@ -1161,7 +1188,7 @@
         if (c && typeof c === 'object') {
           const w = num(c.weight, num(weights[name]));
           const z = num(c.zscore, num(c.z));
-          return { name, value: num(c.value), z, weight: w, contribution: num(c.contribution, (w !== null && z !== null) ? w * z : null) };
+          return { name, value: num(c.value, num(c.raw)), z, weight: w, contribution: num(c.contribution, (w !== null && z !== null) ? w * z : null) };
         }
         const z = num(c); const w = num(weights[name]);
         return { name, value: z, z, weight: w, contribution: (w !== null && z !== null) ? w * z : null };
@@ -1237,6 +1264,8 @@
       $('#bot-stop').addEventListener('click', () => this.stopBot());
       $('#bot-reset').addEventListener('click', () => this.resetBot());
       const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.addEventListener('click', () => this.unhaltBot());
+      const rz = $('#bot-reset-halt'); if (rz) rz.addEventListener('click', () => this.resetZeroHalt());
+      $('#orders-body').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) this.showWhy(tr.dataset.id); });
       $('#live-toggle').addEventListener('click', () => this.toggleLive());
       $('#orders-refresh').addEventListener('click', () => this.refresh());
       $('#ord-type').addEventListener('change', (e) => { $('#ord-limit').disabled = e.target.value !== 'limit'; });
@@ -1270,14 +1299,16 @@
       } else {
         const pnl = num(pf.equity, 0) - startingCash();
         this.tile('pf-equity', fmt.money(pf.equity, 0), 'PnL ' + fmt.money(pnl, 0), pnl >= 0 ? 'pos' : 'neg');
+        simNote('trading-sim-note');
         this.tile('pf-cash', fmt.money(pf.cash, 0), 'start ' + fmt.money(startingCash(), 0));
         this.tile('pf-daily', fmt.money(pf.daily_pnl, 0), 'limit ' + fmt.pct(cfg.daily_loss_limit_pct, 1), num(pf.daily_pnl, 0) >= 0 ? 'pos' : 'neg');
         const dd = num(pf.max_drawdown, 0);
         this.tile('pf-dd', fmt.pct(Math.abs(dd) > 1 ? dd / 100 : dd, 1), 'kill at ' + fmt.pct(cfg.max_drawdown_pct, 0), Math.abs(dd) > 0.05 ? 'neg' : null);
-        this.tile('pf-broker', String(pf.broker || cfg.broker || 'paper').toUpperCase(), live ? 'LIVE' : 'paper · ' + (cfg.instrument || 'CL=F'));
+        this.tile('pf-broker', String(pf.broker || cfg.broker || 'paper').toUpperCase(), live ? 'LIVE' : 'paper · ' + (cfg.instrument || 'USO'));
         this.tile('pf-bot', pf.halted ? 'HALTED' : pf.bot_running ? 'RUNNING' : 'STOPPED', pf.halted ? (pf.halt_reason || 'risk halt') : pf.bot_running ? 'signal-driven' : 'idle', pf.halted ? 'neg' : pf.bot_running ? 'pos' : null);
         $('#bot-start').disabled = !!pf.bot_running; $('#bot-stop').disabled = !pf.bot_running;
         const unhalt = $('#bot-unhalt'); if (unhalt) unhalt.disabled = !pf.halted;
+        const rz = $('#bot-reset-halt'); if (rz) rz.disabled = !pf.zero_halted;
         $('#trading-meta').textContent = (pf.broker || 'paper') + ' · ' + fmt.dateTime(pf.ts) + ' UTC';
         const pos = asList(pf.positions, 'positions');
         if (pos.length) {
@@ -1288,7 +1319,7 @@
       const orders = store.orders.slice().sort((a, b) => (toMs(b.ts) || 0) - (toMs(a.ts) || 0));
       if (orders.length) {
         $('#orders-table').parentElement.classList.remove('hidden'); emptyBox($('#orders-empty'), null);
-        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono">' + esc(String(o.id || '').slice(0, 8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td>' + esc(o.broker) + '</td></tr>').join('');
+        $('#orders-body').innerHTML = orders.slice(0, 300).map((o) => '<tr' + (o.has_briefing ? ' class="clickable" data-id="' + esc(o.id) + '" title="Click for the briefing behind this trade"' : '') + '><td>' + esc(fmt.dateTime(o.ts)) + '</td><td class="mono" title="' + esc(o.id || '') + '">' + esc(String(o.id || '').slice(-8)) + '</td><td>' + esc(o.symbol) + '</td><td>' + esc(o.side) + '</td><td class="num">' + esc(fmt.fixed(o.qty, 2)) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.limit_price != null ? fmt.fixed(o.limit_price, 2) : '—') + '</td><td><span class="state-chip ' + esc(o.status === 'partial' ? 'partial-fill' : o.status) + '">' + esc(o.status) + '</span></td><td title="' + esc(o.note || '') + '">' + esc(plainOrderNote(o)) + (o.has_briefing ? ' <span class="muted">(details…)</span>' : '') + '</td><td>' + esc(o.broker) + '</td></tr>').join('');
       } else { $('#orders-table').parentElement.classList.add('hidden'); emptyBox($('#orders-empty'), 'No orders yet.', { icon: 'list', title: 'Orders' }); }
       const sym = $('#ord-symbol'); if (sym && !sym.dataset.set && cfg.instrument) { sym.value = cfg.instrument; sym.dataset.set = '1'; }
     },
@@ -1316,6 +1347,27 @@
       try { await api.post('/api/trading/bot/unhalt'); toast('Kill switch cleared'); log('bot: kill switch cleared (risk state reset)'); }
       catch (e) { toast('Unhalt failed: ' + e.message, true); }
       this.refresh();
+    },
+    /** R4: the zero-balance halt is cleared only by a founder, on purpose (POST /api/trading/reset_halt). */
+    async resetZeroHalt() {
+      const ok = await confirmBox('Reset zero halt', 'The paper account hit zero and the bot stopped (rule R4). Clear that halt and let the bot trade the paper account again? Reset the paper account first if you want fresh starting cash.', 'Reset halt', 'warning');
+      if (!ok) return;
+      try { await api.post('/api/trading/reset_halt'); toast('Zero halt cleared'); log('bot: zero halt cleared by founder'); }
+      catch (e) { toast('Reset halt failed: ' + e.message, true); }
+      this.refresh();
+    },
+    /** The "why" of a bot trade: its note and the stored pre-trade briefing (SPEC: shown in the UI as the why of each trade). */
+    async showWhy(id) {
+      const o = store.orders.find((x) => String(x.id) === String(id)); if (!o) return;
+      let b = null; try { b = o.briefing_json ? JSON.parse(o.briefing_json) : null; } catch (e) { b = null; }
+      const lines = [plainOrderNote(o) + '.', 'Order: ' + o.side + ' ' + fmt.fixed(o.qty, 2) + ' ' + o.symbol + ' (' + o.status + ', ' + fmt.dateTime(o.ts) + ' UTC).'];
+      if (b) {
+        lines.push('', 'Data check before the trade: ' + (b.ready ? 'ready' : 'NOT ready') + (b.simulated ? ' (simulated data)' : '') + '.');
+        if (b.summary) lines.push(String(b.summary));
+        const src = Array.isArray(b.sources) ? b.sources : [];
+        if (src.length) { lines.push(''); src.forEach((x) => { if (x && x.summary) lines.push('• ' + (x.label || x.name) + ': ' + x.summary); }); }
+      } else lines.push('', 'No briefing was stored with this order.');
+      await alertBox('Why this trade — ' + String(o.id || '').slice(-8), lines.join('\n'), 'info');
     },
     async toggleLive() {
       const cfg = (store.config && store.config.trading) || {};
@@ -1373,7 +1425,7 @@
       simulator: { url: '', unlocks: 'Offline synthetic fleet — always available' },
       ai_analyst: { url: 'https://console.anthropic.com', unlocks: 'AI analyst commentary on signals (optional)' },
       alpaca: { url: 'https://alpaca.markets', unlocks: 'Paper/live ETF trading (USO, BNO)' },
-      ibkr: { url: 'https://www.interactivebrokers.com', unlocks: 'CL/BZ futures via TWS / Gateway' },
+      ibkr: { url: 'https://www.interactivebrokers.com', unlocks: 'USO/BNO via TWS / Gateway (reference prices only for CL/BZ; the bot never trades futures)' },
       paper: { url: '', unlocks: 'Internal paper broker' }
     },
     init() {
@@ -1409,7 +1461,7 @@
           const infoHtml = '<div class="conn-detail">' + esc(info.unlocks) + (info.url ? ' · <a href="' + esc(info.url) + '" target="_blank" rel="noopener">get key</a>' : '') + (info.url2 ? ' · <a href="' + esc(info.url2) + '" target="_blank" rel="noopener">alt</a>' : '') + '</div>';
           const keyHtml = (kdefs.length ? '<div class="conn-keys">' + kdefs.map(([k, label]) =>
             '<div class="field-row"><input type="password" data-key="' + esc(k) + '" data-name="' + esc(c.name) + '" placeholder="' + esc(keys[k] ? 'saved ' + keys[k] : label) + '" aria-label="' + esc(label) + '" value="' + esc(draft[k] || '') + '" autocomplete="off"></div>'
-          ).join('') + '<div class="field-row"><button class="btn sm" data-act="savekey" data-name="' + esc(c.name) + '">Save key</button>' + (c.key_present ? '<span class="tag">key ok</span>' : '<span class="tag" style="color:#C00000">no key</span>') + '</div></div>'
+          ).join('') + '<div class="field-row"><button class="btn sm" data-act="savekey" data-name="' + esc(c.name) + '">Save key</button>' + (c.requires_key ? (c.key_present ? '<span class="tag">key ok</span>' : '<span class="tag" style="color:#C00000">no key</span>') : (kdefs.some(([k]) => keys[k]) ? '<span class="tag">key ok</span>' : '<span class="tag muted">optional</span>')) + '</div></div>'
             : '<span class="muted">no key needed</span>') + infoHtml;
           return '<tr data-name="' + esc(c.name) + '">' +
             '<td><span class="led ' + esc(c.state) + '" title="' + esc(c.state) + '"></span></td>' +
@@ -1451,9 +1503,10 @@
       const keys = {}; let n = 0;
       $$('input[data-key]', tr).forEach((i) => { if (i.value.trim()) { keys[i.dataset.key] = i.value.trim(); n++; } });
       if (!n) { toast('Enter a key first', true); return; }
+      // Clear the fields before the (slow: scheduler restart) PUT, or the 10 s re-render keeps the typed key as a draft.
+      $$('input[data-key]', tr).forEach((i) => { i.value = ''; });
       try {
         await api.put('/api/config', { keys });
-        $$('input[data-key]', tr).forEach((i) => { i.value = ''; });
         toast('Key saved for ' + name); log('config: key saved for ' + name);
         await this.refresh();
       } catch (e) { toast('Save failed: ' + e.message, true); }
@@ -1622,6 +1675,6 @@
     set selectedMmsi(v) { store.selectedMmsi = v == null ? null : Number(v); },
     selectVessel(mmsi) { store.selectedMmsi = Number(mmsi); navigate('cargo'); },
     screens, mapBridge, registerScreen, registerDashboardCard, unregisterDashboardCard, dashboardCards,
-    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress
+    dispatchWs: onWsMessage, setLargeText, setCrt, emptyBox, renderProgress, plainOrderNote, nowMs
   };
 })();

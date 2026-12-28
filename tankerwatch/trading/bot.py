@@ -960,7 +960,9 @@ class TradingBot:
 
     async def _log(self, level: str, text: str) -> None:
         entry: dict[str, Any] = {"ts": datetime.now(timezone.utc).isoformat(), "level": level, "source": "bot", "text": text}
-        getattr(log, {"warn": "warning"}.get(level, level), log.info)(text)
+        # tw_bus: this entry is published to the bus below; the scheduler's log handler must not forward the
+        # record as well, or every bot line shows twice on the dashboard.
+        getattr(log, {"warn": "warning"}.get(level, level), log.info)(text, extra={"tw_bus": True})
         await bus.publish("log", entry)
 
 

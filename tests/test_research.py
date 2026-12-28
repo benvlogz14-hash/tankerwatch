@@ -400,3 +400,26 @@ def test_no_ai_or_network_imports():
     src = "\n".join(p.read_text() for p in pkg.glob("*.py"))
     for forbidden in ("anthropic", "ai_analyst", "httpx", "websockets", "requests", "urllib.request", "aiohttp"):
         assert forbidden not in src, forbidden
+
+
+def test_sim_scenario_backfill_publishes_nothing_on_the_process_bus(tmp_path):
+    """A research sweep started from the Simulation screen builds its 'sim' scenario in the app process. The
+    throw-away simulator writes history into its own SQLite file but must not publish price bars on the shared bus:
+    the live bot marked its USO position at those past-stamped, other-world prices and tripped the kill switch
+    ('equity ... 18.9% below peak 127,974') seconds after 'research: sweep ... started'."""
+    import asyncio
+    from tankerwatch.bus import bus
+    from tankerwatch.research import scenarios
+
+    async def go():
+        seen: list = []
+        unsub = bus.subscribe("price", lambda t, d: seen.append(d))
+        try:
+            frame = await scenarios._sim_backfill_frame(1, 12, 20, 5, tmp_path)
+            await asyncio.sleep(0.05)
+        finally:
+            unsub()
+        return len(frame), len(seen)
+
+    rows, published = asyncio.run(go())
+    assert rows == 12 and published == 0

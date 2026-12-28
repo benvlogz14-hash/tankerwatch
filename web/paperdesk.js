@@ -105,7 +105,7 @@
     s.msg = h('div', {class: 'tw-pd-msg', role: 'status'});
     s.position = h('div');
     s.bot = h('button', {type: 'button', onclick: toggleBot});
-    s.botText = h('span', {class: 'muted'});
+    s.botText = h('span', {class: 'muted'}); s.botBriefText = h('div', {class: 'muted'});
     s.resetHalt = h('button', {type: 'button', hidden: true, onclick: resetHalt}, 'Reset zero halt');
     s.fillRows = h('tbody');
     el.replaceChildren(h('section', {class: 'tw-pd', 'aria-label': 'Paper Desk'},
@@ -114,7 +114,7 @@
       h('div', {class: 'tw-pd-row'}, h('label', {}, 'Instrument', s.symbol), h('label', {}, 'Quantity', s.qty), s.buy, s.sell),
       s.preview, s.msg, s.position,
       h('div', {class: 'tw-pd-x'}, h('table', {}, h('thead', {}, h('tr', {}, ['Time (UTC)', 'Trade', 'Price', 'Fee'].map((t, i) => h('th', {class: i > 1 ? 'num' : null}, t)))), s.fillRows)),
-      h('div', {class: 'tw-pd-row'}, s.bot, s.resetHalt, s.botText)));
+      h('div', {class: 'tw-pd-row'}, s.bot, s.resetHalt, s.botText), s.botBriefText));
 
     const say = (text, bad) => { s.msg.textContent = text; s.msg.classList.toggle('bad', !!bad); };
     const held = () => { const p = rows(s.portfolio, 'positions').find(x => x.symbol === s.symbol.value); return p ? p.qty : 0; };
@@ -147,7 +147,8 @@
       const b = s.botState;
       s.bot.disabled = s.busy || !b || !isPaper(b);
       s.bot.textContent = b && b.bot_running ? 'Stop bot' : 'Start bot';
-      s.botText.textContent = !b ? '' : b.halted ? `Bot halted: ${b.halt_reason || 'risk limit reached'}` : `Bot is ${b.bot_running ? 'running' : 'stopped'}.${s.botNote ? ` Last decision: ${s.botNote}` : ''}`;
+      s.botText.textContent = !b ? '' : b.halted ? `Bot halted: ${b.halt_reason || 'risk limit reached'}` : `Bot is ${b.bot_running ? 'running' : 'stopped'}.${s.botNote ? ` Last decision: ${s.botNote}.` : ''}`;
+      s.botBriefText.textContent = b && !b.halted && s.botBrief ? `Data check: ${s.botBrief}` : '';
       const zero = !!(b && b.zero_halted) || !!(p && p.zero_halted);  // R4: only a founder clears it, from here, after confirming
       s.resetHalt.hidden = !zero; s.resetHalt.disabled = s.busy || !zero;
     }
@@ -156,12 +157,15 @@
       if (!alive()) return;
       const id = ++s.req, acct = encodeURIComponent(s.account);
       try {
-        const [accounts, portfolio, fills, bot, orders] = await Promise.all([call('/api/trading/accounts'), call(`/api/trading/portfolio?account=${acct}`),
-          call(`/api/trading/fills?account=${acct}`), call('/api/trading/portfolio?account=bot'), call('/api/trading/orders?account=bot')]);
+        const [accounts, portfolio, fills, bot, orders, brief] = await Promise.all([call('/api/trading/accounts'), call(`/api/trading/portfolio?account=${acct}`),
+          call(`/api/trading/fills?account=${acct}`), call('/api/trading/portfolio?account=bot'), call('/api/trading/orders?account=bot'),
+          call('/api/trading/briefing').catch(() => null)]);
         if (id !== s.req || !alive()) return;
         s.accounts = rows(accounts, 'accounts'); s.portfolio = portfolio; s.fills = newest(rows(fills, 'fills'), 5); s.botState = bot;
         const last = newest(rows(orders, 'orders'), 1)[0];
-        s.botNote = last ? last.note || `${last.side} ${last.qty} ${last.symbol} (${last.status})` : '';
+        const plain = window.TW && window.TW.plainOrderNote ? window.TW.plainOrderNote(last) : (last && last.note);
+        s.botNote = last ? (plain && plain !== '—' ? plain : `${last.side} ${last.qty} ${last.symbol} (${last.status})`) : '';
+        s.botBrief = brief && typeof brief.summary === 'string' ? brief.summary : '';
         for (const x of rows(portfolio, 'positions')) if (x.market_price) s.marks[x.symbol] = x.market_price;
         if (s.failed) { s.failed = false; say(''); }
       } catch (e) { if (id === s.req) { s.failed = true; say(`Could not load the practice accounts. ${e.message}`, true); } }

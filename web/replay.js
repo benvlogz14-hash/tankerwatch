@@ -30,7 +30,9 @@
   const pct = (v, sign) => num(v) == null ? 'n/a' : `${sign && v > 0 ? '+' : ''}${v.toFixed(1)}%`   /* the score is already in percent */;
   const when = v => { const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'n/a'; };
   const dayEnd = v => { const t = when(v); return t.slice(11, 16) === '23:59' ? `End of ${t.slice(0, 10)}` : t; };
-  const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  // The app's clock can run days ahead of the PC's (simulated fleet), and history goes up to that clock.
+  const appNow = () => { const t = window.TW && window.TW.nowMs ? window.TW.nowMs() : Date.now(); return Number.isFinite(t) ? t : Date.now(); };
+  const daysAgo = n => new Date(appNow() - n * 864e5).toISOString().slice(0, 10);
   const KEY = 'tw-replay-id';
   function recall() { try { return localStorage.getItem(KEY); } catch { return null; } }
   function keep(id) { kept.id = id; try { id == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, id); } catch { /* private window */ } }
@@ -105,6 +107,7 @@
   }
   function draw(s) {
     s.none.hidden = !s.missing;
+    if (s.startDate) { s.startDate.max = daysAgo(1); s.endDate.max = daysAgo(0); }
     s.fields.disabled = s.go.disabled = !!(s.missing || s.on || s.busy || s.missing === undefined);
     s.stop.disabled = !s.on || !!s.busy;
     s.run.hidden = !s.on;
@@ -125,7 +128,7 @@
     if (!s.notesBox.hidden) s.notes.replaceChildren(...notes.map(n => h('li', {}, h('b', {}, `${when(n.ts)}, ${WHO[n.account] || n.account || 'unknown'}`), `\n${n.text ?? ''}`)));
     s.result.hidden = !s.score || s.on;
     if (!s.result.hidden) {
-      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
+      s.body.replaceChildren(...Object.entries(WHO).map(([k, name]) => { const r = (k === 'benchmark_uso' ? s.score[k] : (s.score.accounts || {})[k]) || {}; return h('tr', {}, h('td', {}, name), h('td', {}, k === 'benchmark_uso' && num(r.bars) != null && r.bars < 2 ? 'n/a (buys at the first close after the start day; needs 2 closes)' : pct(r.return_pct, true)), h('td', {}, pct(num(r.max_drawdown_pct) == null ? null : Math.abs(r.max_drawdown_pct))),
         h('td', {}, num(r.n_trades) ?? (k === 'benchmark_uso' ? '' : 'n/a'))); }));
       s.verdict.textContent = typeof s.score.verdict === 'string' ? s.score.verdict : '';
     }
@@ -167,7 +170,7 @@
     s.none = h('div', {class: 'err', role: 'status', hidden: true}, 'Replay is not in this version of the app yet, so these controls are off.');
     s.go = h('button', {type: 'submit'}, 'Start replay'); s.stop = h('button', {type: 'button', onclick: () => act(`${path(kept.id)}/stop`, {})}, 'Stop');
     s.fields = h('fieldset', {style: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 14px'},
-      field('Start on', h('input', {type: 'date', required: true, max: daysAgo(1)}), 'start'), field('End on (blank for today)', h('input', {type: 'date', max: daysAgo(0)}), 'end'),
+      field('Start on', s.startDate = h('input', {type: 'date', required: true, max: daysAgo(1)}), 'start'), field("End on (blank for the app's today)", s.endDate = h('input', {type: 'date', max: daysAgo(0)}), 'end'),
       field('Pace', h('select', {}, Object.entries(SPEEDS).map(([v, t]) => h('option', {value: v}, t))), 'speed'));
     s.clock = h('div', {class: 'clock'}); s.bar = h('progress', {max: 100, value: 0, 'aria-label': 'Replay progress'}); s.span = h('p', {});
     s.run = h('div', {class: 'box', hidden: true}, h('h3', {}, 'Replay clock'), s.clock, s.bar, s.span, h('p', {}, 'Nothing after this moment is shown anywhere in the app. ', h('a', {href: '#dashboard'}, 'Trade it on the Paper Desk.')));

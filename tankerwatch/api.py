@@ -187,10 +187,20 @@ def _scrub_config_update(update: dict[str, Any]) -> dict[str, Any]:
 
 #: The acknowledgement POST /api/trading/reset_halt requires in its body (R4: a founder resets, UI button + confirm).
 RESET_HALT_CONFIRM = "RESET"
+def effective_instrument(bot: Any = None) -> str:
+    """The cash oil fund the bot really trades (R1): ``TradingBot.instrument`` when a bot exists, else the
+    configured ``trading.instrument`` with a futures symbol (``CL=F``, ``BZ=F``, ...) folded back to USO exactly
+    as the bot does, so ``/api/status`` never reports an instrument nobody trades."""
+    if bot is not None:
+        with contextlib.suppress(Exception):
+            return str(bot.instrument)
+    from .trading.broker import TRADABLE_DEFAULT, is_future
+    raw = str(settings.get("trading.instrument", TRADABLE_DEFAULT[0]) or TRADABLE_DEFAULT[0]).upper()
+    return TRADABLE_DEFAULT[0] if is_future(raw) else raw
 
 
 class OrderRequest(BaseModel):
-    symbol: str = Field(default_factory=lambda: str(settings.get("trading.instrument", "CL=F")))
+    symbol: str = Field(default_factory=lambda: str(settings.get("trading.instrument", "USO")))
     side: str = Field(pattern="^(buy|sell)$")
     #: ``allow_inf_nan=False``: a NaN quantity or limit passes every ``<=`` / ``>`` comparison in check_rules and a NaN
     #: limit is stored as NULL, which used to poison PaperBroker.mark() for the whole process after a restart.
@@ -321,7 +331,8 @@ def create_app() -> FastAPI:
         }
         bot_info: dict[str, Any] = {"available": sched.bot is not None, "running": False, "halted": False,
                                     "halt_reason": "", "broker": settings.get("trading.broker", "paper"),
-                                    "instrument": settings.get("trading.instrument", "CL=F"),
+                                    "instrument": effective_instrument(sched.bot),
+                                    "configured_instrument": str(settings.get("trading.instrument", "USO") or "USO"),
                                     "live_enabled": bool(settings.get("trading.live_enabled", False))
                                     and settings.get("trading.live_ack") == "I UNDERSTAND"}
         # The ceilings *in effect* (R3): config values above 1.0 are clamped to 1.0 wherever they are read.
@@ -1053,6 +1064,15 @@ def create_app() -> FastAPI:
     @app.post("/api/connectors/{name}/{action}")
     async def api_connector_action(request: Request, name: str, action: str) -> Any:
         sched = sched_of(request)
+        if name == "bot":
+            # The Connectors screen shows the trading bot as a synthetic row (Scheduler.bot_status); its buttons
+            # drive the strategy loop, not a data connector.
+            if action in ("start", "stop"):
+                return await api_bot_action(request, action)
+            if action == "test":
+                st = sched.bot_status()
+                return {"name": "bot", "ok": st.state != "error", "detail": st.detail, "status": dump(st)}
+            raise HTTPException(404, "unknown action; use test|start|stop")
         if name not in sched.connectors:
             raise HTTPException(404, f"unknown connector '{name}'" +
                                 (f" ({sched.skipped[name]})" if name in sched.skipped else ""))

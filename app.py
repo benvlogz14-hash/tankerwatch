@@ -65,6 +65,21 @@ def wait_for_port(host: str, port: int, timeout: float = 30.0) -> bool:
     return False
 
 
+def port_in_use(host: str, port: int) -> bool:
+    """True when nothing can bind host:port right now (another TankerWatch, or something else, holds it).
+
+    uvicorn binds from its own thread, so ``wait_for_port`` alone cannot tell "our server is up" from
+    "a stale copy already answers there"; this is checked before the server thread starts.
+    """
+    bind_host = host or "0.0.0.0"
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind((bind_host, port))
+    except OSError:
+        return True
+    return False
+
+
 class ServerThread:
     """uvicorn.Server driven from a daemon thread with a cooperative shutdown."""
 
@@ -186,9 +201,13 @@ def main(argv: Optional[list[str]] = None) -> int:
                         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     log = logging.getLogger("tankerwatch.app")
 
+    if port_in_use(host, port):
+        log.error("server did not start on %s:%d (port in use?) — another TankerWatch may already be running; "
+                  "close it or start with --port %d", host, port, port + 1)
+        return 2
     server = ServerThread(host, port, log_level)
     server.start()
-    if not wait_for_port(host, port):
+    if not wait_for_port(host, port) or not server.thread.is_alive():
         log.error("server did not start on %s:%d (port in use?)", host, port)
         server.stop()
         return 2
