@@ -374,4 +374,10 @@ Owner: Jeffrey (backend, in the rules-engine commit); Donald (Simulation screen 
   (first bar strictly after the order's timestamp), with fees, never at a price already shown; the fill records which bar.
   First session is a REHEARSAL on simulated data (no real prices or ship history are loaded yet); its score does not count.
   Protocol: docs/REPLAY-PROTOCOL.md (Donald, PR #18).
+- **Replay step mode + notes (Donald's #19, agreed 02:25 UTC):** `POST /api/sim/replay {start, end?, mode: "step", symbols}`
+  (or `speed` instead of `mode`); `GET /api/sim/replay/{id}` returns `mode`, `waiting`, and a `clock` that does not change
+  while waiting; `POST /api/sim/replay/{id}/note {account, text}` stored in table `replay_notes(replay_id, ts, account, text)`
+  stamped with the REPLAY clock, never editable; `POST /api/sim/replay/{id}/step` (no body) advances one trading day and is
+  refused with 409 and a plain message when the current day has no `donald` note; `/score` also returns
+  `notes: [{ts, account, text}]`.
 
