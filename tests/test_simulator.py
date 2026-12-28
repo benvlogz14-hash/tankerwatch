@@ -311,7 +311,8 @@ def test_backfill_writes_history(tmp_db: Database):
     cl = run(tmp_db.prices("CL=F", 1000))
     bz = run(tmp_db.prices("BZ=F", 1000))
     assert len(cl) >= days and len(bz) >= days
-    assert all(b.ts.hour == 0 and b.ts.minute == 0 for b in cl)
+    # daily bars are stamped at the END of their day (23:59:59 UTC, Donald's finding 4a), never at midnight
+    assert all((b.ts.hour, b.ts.minute, b.ts.second) == (23, 59, 59) for b in cl)
     assert all(a.ts == b.ts and 3.0 - 0.02 <= b.close - a.close <= 5.0 + 0.02 for a, b in zip(cl, bz))
     assert all(a.ts < b.ts for a, b in zip(cl, cl[1:]))
     assert len(run(tmp_db.prices("USO", 1000))) >= days and len(run(tmp_db.prices("BNO", 1000))) >= days
@@ -486,4 +487,38 @@ def test_connector_writes_tagged_prices(tmp_db):
     run(c.emit_price_tick(300.0))
     rows = run(tmp_db.prices("CL=F", 10))
     assert {r.source for r in rows} == {"simulator:1d", "simulator:tick"}
-    assert sorted(rows, key=lambda r: r.ts)[0].source == "simulator:1d"
+    # the day's bar is stamped at the end of the day, so it sorts after the noon tick (finding 4a)
+    by_ts = sorted(rows, key=lambda r: r.ts)
+    assert by_ts[-1].source == "simulator:1d" and by_ts[-1].ts == datetime(2026, 6, 1, 23, 59, 59, tzinfo=timezone.utc)
+    assert by_ts[0].source == "simulator:tick" and by_ts[0].ts == datetime(2026, 6, 1, 12, tzinfo=timezone.utc)
+
+
+def test_daily_bar_is_published_only_once_its_day_is_over(tmp_db):
+    """Finding 4a: the bar written at the rollover into day D is stamped D 23:59:59; it is stored at once but
+    published on the bus only when the simulated clock has passed that stamp (the next rollover)."""
+    from tankerwatch import models
+    from tankerwatch.bus import bus
+
+    c = SimulatorConnector(fleet_size=4, aircraft=1, seed=5)
+    c._db = tmp_db
+    got: list = []
+    unsub = bus.subscribe("price", lambda topic, data: got.append(data))
+    try:
+        day1 = datetime(2026, 6, 1, tzinfo=timezone.utc)
+        c.sim_time = day1
+        models.set_clock_offset(c.sim_time - models.realnow())
+        bars = run(c.emit_daily(day1))
+        assert all(b.ts == datetime(2026, 6, 1, 23, 59, 59, tzinfo=timezone.utc) for b in bars)
+        assert got == [] and len(c._unpublished_daily) == len(bars)          # stored, not yet visible
+        assert run(tmp_db.prices("USO", 5)) == []                             # the read cap hides it too
+        # the clock passes the end of day 1: the stored bar becomes readable and is published
+        c.sim_time = datetime(2026, 6, 2, tzinfo=timezone.utc)
+        models.set_clock_offset(c.sim_time - models.realnow())
+        bars2 = run(c.emit_daily(c.sim_time))
+        assert [b.ts for b in got] == [b.ts for b in bars] and {b.symbol for b in got} == {b.symbol for b in bars}
+        assert [b.source for b in run(tmp_db.prices("USO", 5))] == ["simulator:1d"]
+        assert c._unpublished_daily == bars2
+    finally:
+        unsub()
+        models.set_clock_offset(None)
+

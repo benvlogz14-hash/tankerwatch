@@ -6,6 +6,7 @@ stamped exactly midnight UTC with open/high/low is a daily bar, and so is a row 
 """
 from __future__ import annotations
 
+import logging
 import math
 import random
 import re
@@ -16,10 +17,31 @@ from typing import Any, Iterable, Optional
 from ..bus import bus
 from ..config import settings
 from ..db import Database, _dt, _iso
-from ..models import PricePoint, utcnow
+from ..models import PricePoint, end_of_day, utcnow
+
+log = logging.getLogger("tankerwatch.analytics.markets")
 
 OIL = "CL=F"
 FUTURES = {"CL=F", "BZ=F"}
+#: Symbols the fleet simulator prices itself when nothing else is known (``ingest.simulator.PriceModel.SYMBOLS``).
+_SIMULATOR_SYMBOLS_FALLBACK = frozenset({"CL=F", "BZ=F", "USO", "BNO"})
+_shadow_series_removed = False
+
+
+def simulator_symbols() -> frozenset[str]:
+    """Symbols the fleet simulator writes its own daily bars and ticks for, when it is enabled in simulation mode.
+
+    The Markets module must never write a second, made-up series for them (Donald's PR #20 finding 4 / HANDOFF-C):
+    the simulator is the only writer of the traded instrument's prices, so a replay never fills at a shadow bar.
+    Empty outside simulation mode or when the simulator connector is switched off.
+    """
+    if settings.data_mode != "simulation" or not settings.get("connectors.simulator.enabled", True):
+        return frozenset()
+    try:
+        from ..ingest.simulator import PriceModel
+        return frozenset(PriceModel.SYMBOLS)
+    except Exception:  # noqa: BLE001 - the simulator module is optional
+        return _SIMULATOR_SYMBOLS_FALLBACK
 MAX_SYMBOLS = 40
 _SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9.=\-]{0,11}$|^\^[A-Z0-9]{1,11}$")
 _TAG_RE = re.compile(r":(?:(\d+)(m|h|d)|tick)$")
@@ -319,13 +341,15 @@ def synth_bars(symbol: str, oil_returns: dict[str, float], now: datetime, intrad
         path = [math.exp(prev + steps[k] + (closes[i] - prev - steps[-1]) * k / n) for k in range(n + 1)]
         path = path[:max(2, min(n, int((now - start).total_seconds() // 300) + 1) + 1)]
         volume = r.uniform(0.7, 1.3) * (300_000 if symbol in FUTURES else 9_000_000)
-        out.append(PricePoint(symbol=symbol, ts=start, open=path[0], high=max(path), low=min(path), close=path[-1],
+        # The daily bar is stamped at the END of its day (finding 4a): it holds the day's close, which exists only
+        # once the day is over, so under the clock cap it is visible from 23:59:59 and never during the session.
+        out.append(PricePoint(symbol=symbol, ts=end_of_day(day), open=path[0], high=max(path), low=min(path), close=path[-1],
                               volume=round(volume), source="sim:1d"))
         if i >= len(days) - intraday_days:
             for k in range(len(path) - 1):
                 a, b = path[k], path[k + 1]
                 wick = abs(b - a) * r.uniform(0, 0.6)
-                # Offset by a second so the opening 5-minute bar does not collide with the daily bar's key.
+                # :01 stamps, the same bucket convention as SimEquityFeed.on_price's live 5-minute bars.
                 out.append(PricePoint(symbol=symbol, ts=start + timedelta(seconds=300 * k + 1), open=a, high=max(a, b) + wick,
                                       low=min(a, b) - wick, close=b, volume=round(volume / n * r.uniform(0.5, 1.5)), source="sim:5m"))
     return out
@@ -336,8 +360,12 @@ async def ensure_simulated(db: Database, symbols: list[str] | None = None, days:
     if settings.data_mode != "simulation":
         return []
     now = utcnow()
+    owned = simulator_symbols()
+    await _remove_shadow_series(db, owned)
     missing = []
     for s in symbols or watchlist():
+        if s in owned:
+            continue        # the fleet simulator is the only writer of the traded instruments (PR #20 finding 4)
         closes = await daily_closes(db, s, days)
         if len(closes) < 20:
             missing.append(s)
@@ -361,6 +389,26 @@ async def ensure_simulated(db: Database, symbols: list[str] | None = None, days:
             continue  # the simulator owns WTI once it has written any
         await db.add_prices(synth_bars(s, returns, now))
     return missing
+
+
+async def _remove_shadow_series(db: Database, owned: frozenset[str]) -> int:
+    """One-off per process: drop the made-up ``sim:*`` rows an earlier version wrote for the simulator's own
+    symbols (a second USO series next to the simulator's ``simulator:*`` rows; PR #20 finding 4). Returns rows removed."""
+    global _shadow_series_removed
+    if _shadow_series_removed or not owned:
+        return 0
+    _shadow_series_removed = True
+    try:
+        marks = ",".join("?" for _ in owned)
+        cur = await db.conn.execute(f"DELETE FROM prices WHERE source LIKE 'sim:%' AND symbol IN ({marks})", tuple(sorted(owned)))
+        await db.conn.commit()
+        n = max(cur.rowcount or 0, 0)
+    except Exception as e:  # noqa: BLE001
+        log.debug("markets: shadow series clean-up skipped: %s", e)
+        return 0
+    if n:
+        log.warning("markets: removed %d made-up sim:* price rows for %s (the simulator owns these symbols)", n, ", ".join(sorted(owned)))
+    return n
 
 
 class SimEquityFeed:
@@ -394,9 +442,10 @@ class SimEquityFeed:
         move = math.log(p.close / prev)
         bucket = datetime.fromtimestamp(int(p.ts.timestamp()) // 300 * 300 + 1, timezone.utc)
         updated = []
+        owned = simulator_symbols()
         for s in watchlist():
-            if s == OIL:
-                continue
+            if s == OIL or s in owned:
+                continue    # the simulator prices its own symbols (USO, BNO, BZ=F): no beta-derived shadow bars for them
             bar = self._bars.get(s)
             if bar is None:
                 bar = await self.db.latest_price(s)

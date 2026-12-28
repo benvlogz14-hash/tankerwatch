@@ -12,7 +12,9 @@ Every ``poll_seconds`` the connector:
    tier's 25 requests/day.
 
 Rows are stored with ``db.add_prices`` and the newest :class:`PricePoint` per symbol is
-published on the ``'price'`` topic. :meth:`PricesConnector.fetch_history` is the backfill
+published on the ``'price'`` topic. **Daily bars (``*:1d``) are stamped 23:59:59 UTC of their trading
+day** (:func:`tankerwatch.models.end_of_day`; Donald's finding 4a), so under the clock cap a day's close
+is visible only once the day is over; intraday bars keep their exact timestamps. :meth:`PricesConnector.fetch_history` is the backfill
 entry point used by analytics.
 
 No network access happens at import time; ``yfinance`` is imported lazily.
@@ -31,7 +33,7 @@ from ..bus import bus
 from ..config import settings
 from ..db import get_db
 from ..models import read_cap
-from ..models import PricePoint, utcnow
+from ..models import PricePoint, end_of_day, utcnow
 from .base import Connector
 from .flights import RequestMeter
 
@@ -99,12 +101,24 @@ def _parse_day(s: str) -> Optional[datetime]:
         return None
 
 
+def is_daily_source(source: Optional[str]) -> bool:
+    """True when the bar-size tag at the end of ``source`` is a whole number of days (``yahoo:1d``, ``yfinance:1d``)."""
+    tag = str(source or "").rsplit(":", 1)[-1].lower()
+    return len(tag) >= 2 and tag.endswith("d") and tag[:-1].isdigit()
+
+
 def parse_yahoo_chart(payload: dict[str, Any], symbol: Optional[str] = None,
                       source: str = "yahoo") -> list[PricePoint]:
     """Parse a Yahoo ``/v8/finance/chart`` response into PricePoints (oldest first).
 
     Reads ``chart.result[0].timestamp`` and ``indicators.quote[0]`` (open/high/low/close/volume).
     Bars whose close is null (Yahoo pads holidays and the live partial bar) are skipped.
+
+    **Daily bars are stamped at the end of their trading day** (finding 4a): when ``source`` carries a day-sized
+    tag (``yahoo:1d``), each bar's ``ts`` becomes 23:59:59 UTC of the exchange-local calendar day Yahoo stamped
+    it on (``meta.gmtoffset`` gives the exchange offset; Yahoo stamps daily bars at the session open, e.g. 14:30
+    UTC for US funds). Intraday bars keep their exact timestamps. A bar labelled ``D`` holds D's close, so under
+    the read cap it is visible only once D is over, never during the day it describes.
     """
     chart = (payload or {}).get("chart") or {}
     if chart.get("error"):
@@ -123,13 +137,19 @@ def parse_yahoo_chart(payload: dict[str, Any], symbol: Optional[str] = None,
     def at(arr: list, i: int) -> Optional[float]:
         return _f(arr[i]) if i < len(arr) else None
 
+    daily = is_daily_source(source)
+    gmtoffset = _f(meta.get("gmtoffset")) or 0.0
     out: list[PricePoint] = []
     for i, t in enumerate(stamps):
         close = at(closes, i)
         tf = _f(t)
         if close is None or tf is None:
             continue
-        out.append(PricePoint(symbol=sym, ts=datetime.fromtimestamp(tf, tz=timezone.utc),
+        ts = datetime.fromtimestamp(tf, tz=timezone.utc)
+        if daily:
+            # the exchange-local calendar day of the bar, stamped at its end
+            ts = end_of_day((ts + timedelta(seconds=gmtoffset)).date())
+        out.append(PricePoint(symbol=sym, ts=ts,
                               open=at(opens, i), high=at(highs, i), low=at(lows, i), close=close,
                               volume=at(vols, i), source=source))
     out.sort(key=lambda p: p.ts)
@@ -306,6 +326,9 @@ class PricesConnector(Connector):
         except Exception:  # noqa: BLE001
             return []
 
+        source = f"yfinance:{interval}"
+        daily = is_daily_source(source)
+
         def _pull() -> list[PricePoint]:
             df = yf.Ticker(symbol).history(period=range_, interval=interval, auto_adjust=False)
             rows: list[PricePoint] = []
@@ -317,9 +340,12 @@ class PricesConnector(Connector):
                     continue
                 ts = idx.to_pydatetime()
                 ts = ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
-                rows.append(PricePoint(symbol=symbol, ts=ts.astimezone(timezone.utc), open=_f(r.get("Open")),
+                # daily rows: yfinance indexes them at midnight in the exchange's zone; the bar belongs to that
+                # local calendar day and is stamped at its end (finding 4a). Intraday rows keep their instant.
+                ts = end_of_day(ts) if daily else ts.astimezone(timezone.utc)
+                rows.append(PricePoint(symbol=symbol, ts=ts, open=_f(r.get("Open")),
                                        high=_f(r.get("High")), low=_f(r.get("Low")), close=close,
-                                       volume=_f(r.get("Volume")), source=f"yfinance:{interval}"))
+                                       volume=_f(r.get("Volume")), source=source))
             rows.sort(key=lambda p: p.ts)
             return rows
 
@@ -425,23 +451,25 @@ class PricesConnector(Connector):
             db = db or await get_db()
             if rows:
                 await db.add_prices(rows)
-            latest = latest_per_symbol(rows)
+            # Clock-capped publishing: a bar newer than the simulated/replay clock is stored (history must be
+            # complete) but never pushed to the bot, the briefing or the Markets screen. Daily bars are stamped at
+            # the END of their day, so today's still-running Yahoo bar sits in the future until the day is over:
+            # the "latest" quote is the newest row that is visible now (normally the newest 5-minute bar).
+            cap = read_cap()
+            latest = latest_per_symbol([p for p in rows if p.ts <= cap])
             for sym, p in latest.items():
                 prev = self.latest.get(sym)
                 if prev is None or p.ts >= prev.ts:
                     self.latest[sym] = p
             if rows:
                 self.mark_live(len(rows))
-            # Clock-capped publishing: a bar newer than the simulated/replay clock is stored (history must be
-            # complete) but never pushed to the bot, the briefing or the Markets screen. While a replay owns
-            # the clock nothing is published at all - the replay driver re-publishes the stored bars itself.
-            cap = read_cap()
+            # While a replay owns the clock nothing is published at all - the replay driver re-publishes the
+            # stored bars itself.
             if _replay_active():
                 log.debug("prices: replay active, %d rows stored and not published", len(rows))
             else:
                 for p in latest.values():
-                    if p.ts <= cap:
-                        await bus.publish("price", p)
+                    await bus.publish("price", p)
             self.last_poll_at = utcnow()
             self.last_errors = errors
             self.status.detail = self._detail(errors)
