@@ -1045,7 +1045,7 @@
       rows.slice(0, LIMIT).forEach((v) => {
         const tr = document.createElement('tr'); tr.className = 'clickable'; tr.tabIndex = 0; tr.dataset.mmsi = v.mmsi;
         if (v.mmsi === store.selectedMmsi) tr.classList.add('selected');
-        tr.innerHTML = this.COLS.map((c) => '<td' + (c.num ? ' class="num"' : '') + '>' + (c.html ? c.fmt(v) : esc(c.fmt(v))) + '</td>').join('');
+        tr.innerHTML = this.COLS.map((c) => '<td' + (c.num ? ' class="num"' : '') + (c.html ? '' : ' title="' + esc(c.fmt(v)) + '"') + '>' + (c.html ? c.fmt(v) : esc(c.fmt(v))) + '</td>').join('');
         frag.appendChild(tr);
       });
       body.innerHTML = ''; body.appendChild(frag);
@@ -1224,7 +1224,7 @@
         ['Hit rate', bt.hit_rate != null ? fmt.pct(bt.hit_rate, 0) : '—'], ['Trades', trades === null ? '—' : fmt.int(trades)],
         ['Final equity', curve.length ? fmt.money(curve[curve.length - 1][1], 0) : '—'], ['Return', curve.length > 1 && curve[0][1] ? fmt.signed((curve[curve.length - 1][1] / curve[0][1] - 1) * 100, 1) + '%' : '—']
       ];
-      if (bt.params && typeof bt.params === 'object') for (const [k, v] of Object.entries(bt.params).slice(0, 4)) stats.push([k, typeof v === 'number' ? fmt.fixed(v, 2) : String(v)]);
+      if (bt.params && typeof bt.params === 'object') for (const [k, v] of Object.entries(bt.params).slice(0, 4)) stats.push([k, typeof v === 'number' ? fmt.fixed(v, 2) : v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => a + ' ' + (typeof b === 'number' ? fmt.fixed(b, 2) : String(b))).join(', ') : String(v)]);
       $('#bt-stats').innerHTML = stats.map(([k, v]) => '<div class="stat"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>').join('');
     }
   };

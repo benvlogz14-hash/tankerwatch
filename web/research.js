@@ -301,7 +301,7 @@
       const g = canvas.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = '#fff'; g.fillRect(0, 0, w, ht);
-      g.font = `${Math.max(12, rem * 0.9)}px "Courier New","Lucida Console",monospace`;
+      g.font = `${rem}px "Courier New","Lucida Console",monospace`;
       const ty = ticks(range.y0, range.y1, 6), tx = ticks(0, range.x1, 4);
       const fmt = (v, t) => `${(v * 100).toFixed(t.digits)}%`.replace(/^-(0(\.0+)?%)$/, '$1');
       const L = Math.ceil(Math.max(...ty.out.map(v => g.measureText(fmt(v, ty)).width))) + 12, B = ht - rem * 3.2, T = rem * 1.9, R = w - rem * 1.6;

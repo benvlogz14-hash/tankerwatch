@@ -9,6 +9,14 @@
   const C = {navy: '#000080', teal: '#008080', red: '#C00000', green: '#008000', amber: '#FFB000', magenta: '#800080',
              ink: '#000000', muted: '#4A4A4A', grid: '#C0C0C0', white: '#FFFFFF'};
   const PAD = {l: 8, r: 74, t: 10, b: 24};  // at a 12px font; Chart.scale() grows r and b with the page's text size
+  const hatchCache = {};
+  function hatch(g, color) {  // 1px diagonal hatch in the series colour: a band you can see without a pastel tint
+    if (hatchCache[color]) return hatchCache[color];
+    const c = document.createElement('canvas'); c.width = c.height = 4;
+    const p = c.getContext('2d'); p.fillStyle = color;
+    p.fillRect(0, 3, 1, 1); p.fillRect(1, 2, 1, 1); p.fillRect(2, 1, 1, 1); p.fillRect(3, 0, 1, 1);
+    return (hatchCache[color] = g.createPattern(c, 'repeat'));
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const snap = v => Math.round(v) + 0.5;  // 1px lines land on whole pixels
   const two = n => String(n).padStart(2, '0');
@@ -76,7 +84,7 @@
     }
     /** Follow the page's root font size, so the Large text setting reaches the canvas too. */
     scale() {
-      this.fontPx = Math.max(12, Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.89) || 12);
+      this.fontPx = Math.max(13.5, parseFloat(getComputedStyle(document.documentElement).fontSize) || 13.5);
       const k = this.fontPx / 12;
       this.pad = {l: PAD.l, t: PAD.t, r: Math.round(PAD.r * k), b: Math.round(PAD.b * k)};
     }
@@ -134,8 +142,8 @@
         const a = m.bandX(b.start), z = m.bandX(b.end, true);
         if (z <= a) continue;
         const px = X(a), pw = X(z) - px, col = b.direction === 'long' ? C.green : C.red;
-        g.globalAlpha = 0.1; g.fillStyle = col; g.fillRect(px, y0, pw, yb - y0);
-        g.globalAlpha = 1; g.fillRect(px, b.direction === 'long' ? yb - 4 : y0, pw, 4);  // position as well as color
+        g.fillStyle = hatch(g, col); g.fillRect(px, y0, pw, yb - y0);
+        g.fillStyle = col; g.fillRect(px, b.direction === 'long' ? yb - 4 : y0, pw, 4);  // position as well as color
       }
       g.restore();
 
@@ -290,10 +298,10 @@
     paint(g, p) {
       for (const s of this.series) {
         if (!s.band || s.band.length < 2) continue;
-        g.globalAlpha = 0.13; g.fillStyle = s.color; g.beginPath();
+        g.fillStyle = hatch(g, s.color); g.beginPath();
         s.band.forEach((b, i) => g[i ? 'lineTo' : 'moveTo'](p.X(b[0]), p.Y(b[2])));
         [...s.band].reverse().forEach(b => g.lineTo(p.X(b[0]), p.Y(b[1])));
-        g.fill(); g.globalAlpha = 1;
+        g.fill();
       }
       for (const s of this.series) {
         g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 1; g.beginPath();

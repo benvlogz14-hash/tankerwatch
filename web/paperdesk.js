@@ -8,23 +8,23 @@
   const MULTIPLIER = {'CL=F': 1000, 'BZ=F': 1000, 'MCL=F': 100};
   const NAMES = {donald: 'Donald', jeffrey: 'Jeffrey', bot: 'Signal bot'};
   const STORE = 'tankerwatch.paperdesk.account', POLL_MS = 15000;
-  const CSS = `.tw-pd{color:#000;font:13.5px/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;display:flex;flex-direction:column;gap:9px;padding:9px;background:#F0F0F0}
+  const CSS = `.tw-pd{color:#000;font:1rem/1.45 Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;display:flex;flex-direction:column;gap:9px;padding:9px;background:#F0F0F0}
 .tw-pd *{box-sizing:border-box;border-radius:0}.tw-pd [hidden]{display:none!important}
 .tw-pd-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px 10px}
 .tw-pd label{display:flex;flex-direction:column;gap:2px}
-.tw-pd select,.tw-pd input{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px}
+.tw-pd select,.tw-pd input{font:inherit;color:#000;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;padding:3px 5px;height:auto;line-height:1.3}
 .tw-pd input{width:84px}
 .tw-pd button{font:inherit;color:#000;background:#C0C0C0;border:2px solid;border-color:#fff #808080 #808080 #fff;padding:4px 13px;cursor:pointer}
 .tw-pd button:active,.tw-pd button.on{border-color:#808080 #fff #fff #808080;background:#DFDFDF}
-.tw-pd button:disabled{color:#5A5A5A;cursor:default}
+.tw-pd button:disabled{color:#4A4A4A;text-shadow:1px 1px 0 #fff;cursor:default}
 .tw-pd button.buy,.tw-pd button.sell{font-weight:bold;min-width:74px}
-.tw-pd button.buy:enabled{color:#006000}.tw-pd button.sell:enabled{color:#A00000}
+.tw-pd button.buy:enabled{color:#004C00}.tw-pd button.sell:enabled{color:#A00000}
 .tw-pd :focus-visible{outline:1px dotted #000;outline-offset:-4px}
 .tw-pd-tag{background:#FFB000;font-weight:bold;padding:2px 8px}
 .tw-pd-accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px}
 .tw-pd-accts button{text-align:left;padding:6px 9px}.tw-pd-accts b{display:block}
 .tw-pd .num{font-family:"Courier New","Lucida Console",monospace;white-space:nowrap}
-.tw-pd .up{color:#006000}.tw-pd .down{color:#A00000}
+.tw-pd .up{color:#004C00}.tw-pd .down{color:#A00000}
 .tw-pd table{width:100%;border-collapse:collapse;background:#fff}.tw-pd-x{overflow-x:auto}
 .tw-pd th,.tw-pd td{border:1px solid #808080;padding:4px 7px;text-align:left}.tw-pd th{background:#C0C0C0}
 .tw-pd td.num,.tw-pd th.num{text-align:right}

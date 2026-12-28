@@ -32,11 +32,11 @@
 .tw-tk-pins{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .tw-tk-pins li{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 4px 4px 8px;background:var(--g);border:2px solid;border-color:#fff var(--gd) var(--gd) #fff}
 .tw-tk-pins .tw-mc-btn{padding:0 7px}
-.tw-tk-pins .bad{color:var(--dn);font-weight:bold}
-.tw-tk-num{display:inline-block;flex:none;width:20px;height:20px;border:1px solid #000;color:#fff;font:bold 12px/18px Tahoma,Verdana,sans-serif;text-align:center}
+.tw-tk-pins .bad{color:var(--dn);font-weight:bold;background:#fff;border:1px solid var(--dn);padding:0 5px}
+.tw-tk-num{display:inline-block;flex:none;width:22px;height:22px;border:1px solid #000;color:#fff;font:bold 1rem/20px Tahoma,Verdana,sans-serif;text-align:center}
 .tw-tk-num.dark{color:#000}
 .tw-tk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.tw-tk-row .hint{color:#4A4A4A;font-size:0.926rem}
+.tw-tk-row .hint{color:#4A4A4A;font-size:1rem}
 .tw-tk .tw-tk-map{height:380px;isolation:isolate;background:var(--teal,#008080);border:2px solid;border-color:var(--gd) #fff #fff var(--gd);font:1rem/1.4 Tahoma,Verdana,sans-serif}
 .tw-tk .tw-tk-map:focus-visible{outline:2px dotted #000;outline-offset:1px}
 .tw-tk-map>p{margin:0;padding:12px;background:#fff}
@@ -44,16 +44,16 @@
 .tw-tk .tw-tk-map .leaflet-bar{border:0;border-radius:0;box-shadow:none}
 .tw-tk .tw-tk-map .leaflet-bar a{width:28px;height:28px;font:bold 18px/22px Tahoma,Verdana,sans-serif;text-indent:0;color:#000;background:var(--g);border:2px solid;border-color:#fff var(--gd) var(--gd) #fff;border-radius:0}
 .tw-tk .tw-tk-map .leaflet-bar a:focus-visible{outline:1px dotted #000;outline-offset:-5px}
-.tw-tk .tw-tk-map .leaflet-bar a.leaflet-disabled{color:var(--gd)}
-.tw-tk .tw-tk-map .leaflet-tooltip{border:1px solid #000;border-radius:0;box-shadow:none;background:#FFFFFF;color:#000;padding:4px 7px;font-size:0.963rem}
+.tw-tk .tw-tk-map .leaflet-bar a.leaflet-disabled{color:#4A4A4A}
+.tw-tk .tw-tk-map .leaflet-tooltip{border:1px solid #000;border-radius:0;box-shadow:none;background:#FFFFFF;color:#000;padding:4px 7px;font-size:1rem}
 .tw-tk .tw-tk-map .leaflet-tooltip::before{display:none}
 .tw-tk-tick i{display:block;width:7px;height:7px;background:#fff;border:1px solid #000}
-.tw-tk-tick span{position:absolute;padding:0 3px;background:#fff;border:1px solid #000;color:#000;font:12px/16px "Courier New","Lucida Console",monospace;white-space:nowrap}
+.tw-tk-tick span{position:absolute;padding:0 3px;background:#fff;border:1px solid #000;color:#000;font:1rem/1.3 "Courier New","Lucida Console",monospace;white-space:nowrap}
 .tw-tk-stop i{display:block;width:13px;height:13px;background:#fff;border:3px solid;outline:1px solid #000}
 .tw-tk .tw-mc-plot.short{height:170px;margin-top:2px}
 .tw-tk-table td{white-space:nowrap}
 .tw-tk-table .tw-tk-num{margin-right:7px;vertical-align:middle}
-.tw-tk-manual{width:100%;height:110px;font:0.926rem "Courier New","Lucida Console",monospace}`;
+.tw-tk-manual{width:100%;height:110px;font:1rem "Courier New","Lucida Console",monospace}`;
 
   let S = null, pins = null, notice = '', assets = null;
 
@@ -82,7 +82,7 @@
   const fixed = (v, d) => finite(v) ? v.toFixed(d) : '–';
   const className = c => c && c !== 'UNKNOWN' ? String(c) : '';
   const label = p => p.name || `MMSI ${p.mmsi}`;
-  const badge = p => { const e = h('span', {class: `tw-tk-num${p.slot === 2 ? ' dark' : ''}`}, String(p.slot + 1)); e.style.background = COLORS[p.slot]; return e; };
+  const badge = p => { const e = h('span', {class: `tw-tk-num${p.slot === 2 || p.slot === 4 ? ' dark' : ''}`}, String(p.slot + 1)); e.style.background = COLORS[p.slot]; return e; };
 
   // ---- pins: they outlive the screen, so pin() works before mount
   function loadPins() {
@@ -488,10 +488,10 @@
       }
     }
     for (const {p, t, ll, c} of marks) {
-      const text = step < DAY ? timeText(t) : dayText(t), w = text.length * 7.3 + 10;
-      const side = [[6, -10], [-w / 2, -27], [-w / 2, 7], [-w - 6, -10]].find(([dx, dy]) => !hits(c.x + dx, c.y + dy, w, 20));  // right, above, below, left
+      const text = step < DAY ? timeText(t) : dayText(t), w = text.length * 8.2 + 10;   // 13.5px Courier New is ~8.1px per glyph
+      const side = [[6, -11], [-w / 2, -29], [-w / 2, 7], [-w - 6, -11]].find(([dx, dy]) => !hits(c.x + dx, c.y + dy, w, 22));  // right, above, below, left
       const tag = side && h('span', {}, text);
-      if (side) { taken.push([c.x + side[0], c.y + side[1], w, 20]); tag.style.cssText = `left:${side[0] + 5}px;top:${side[1] + 4}px`; }
+      if (side) { taken.push([c.x + side[0], c.y + side[1], w, 22]); tag.style.cssText = `left:${side[0] + 5}px;top:${side[1] + 4}px`; }
       L.marker(ll, {icon: icon('tw-tk-tick', 7, h('i'), tag), keyboard: false})
         .bindTooltip(tip(label(p), `${timeText(t)} UTC`)).addTo(s.ticks);
     }

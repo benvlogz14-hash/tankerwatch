@@ -36,19 +36,19 @@
 
   var CSS = [
     '.tw-map{background:' + COLORS.sea + ';image-rendering:pixelated;}',
-    '.tw-map .leaflet-container{font-family:Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;font-size:12px;}',
+    '.tw-map .leaflet-container{font-family:Tahoma,Verdana,"MS Sans Serif","Segoe UI",sans-serif;font-size:1rem;}',
     '.tw-map .tw-glyph-canvas{pointer-events:none;}',
     '.tw-popup .leaflet-popup-content-wrapper{border-radius:0;background:#C0C0C0;color:#000;padding:0;',
     'border:2px solid;border-color:#fff #808080 #808080 #fff;box-shadow:none;}',
-    '.tw-popup .leaflet-popup-content{margin:0;line-height:1.35;min-width:200px;}',
+    '.tw-popup .leaflet-popup-content{margin:0;line-height:1.35;min-width:240px;}',
     '.tw-popup .leaflet-popup-tip{background:#C0C0C0;border:1px solid #808080;box-shadow:none;border-radius:0;}',
-    '.tw-popup .leaflet-popup-close-button{color:#000;font:bold 12px Tahoma,Verdana,sans-serif;top:3px;right:3px;',
-    'width:16px;height:14px;line-height:14px;background:#C0C0C0;border:1px solid;border-color:#fff #808080 #808080 #fff;padding:0;text-align:center;}',
-    '.tw-popup-title{background:linear-gradient(90deg,#000080,#1084D0);color:#fff;font:bold 12px Tahoma,Verdana,sans-serif;',
-    'padding:3px 22px 3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    '.tw-popup-title small{font-weight:normal;opacity:.85;margin-left:6px;}',
+    '.leaflet-container .tw-popup a.leaflet-popup-close-button{color:#000;font:bold 1rem/16px Tahoma,Verdana,sans-serif;top:4px;right:4px;',
+    'width:18px;height:16px;background:#C0C0C0;border:1px solid;border-color:#fff #808080 #808080 #fff;padding:0;text-align:center;text-decoration:none;}',
+    '.tw-popup-title{background:#000080;color:#fff;font:bold 1rem/1.3 Tahoma,Verdana,sans-serif;',
+    'padding:3px 26px 3px 6px;white-space:normal;overflow-wrap:anywhere;}',
+    '.tw-popup-title small{display:block;font-weight:normal;font-size:1rem;}',
     '.tw-popup-body{padding:6px;}',
-    '.tw-popup-table{border-collapse:collapse;width:100%;font:12px Tahoma,Verdana,sans-serif;}',
+    '.tw-popup-table{border-collapse:collapse;width:100%;font:1rem Tahoma,Verdana,sans-serif;}',
     '.tw-popup-table td{padding:2px 4px;border-bottom:1px dotted #808080;}',
     '.tw-popup-table td:first-child{color:#4A4A4A;}',
     '.tw-popup-table td:last-child{text-align:right;font-family:"Courier New","Lucida Console",monospace;}',
@@ -599,7 +599,7 @@
         ['Course', v.cog_deg == null ? '—' : Math.round(v.cog_deg) + '°'],
         ['Confidence', v.confidence == null ? '—' : Math.round(v.confidence * 100) + ' %']
       ]);
-      this._popup = L.popup({ className: 'tw-popup', closeButton: true, autoPan: true, maxWidth: 280, offset: [0, -6] })
+      this._popup = L.popup({ className: 'tw-popup', closeButton: true, autoPan: true, autoPanPadding: [12, 12], keepInView: true, maxWidth: 300, offset: [0, -6] })
         .setLatLng(latlng).setContent(html).openOn(this.map);
     },
 
@@ -610,7 +610,7 @@
         ['Heading', a.heading_deg == null ? '—' : Math.round(a.heading_deg) + '°'],
         ['On ground', a.on_ground ? 'yes' : 'no']
       ]);
-      this._popup = L.popup({ className: 'tw-popup', closeButton: true, autoPan: true, maxWidth: 280, offset: [0, -6] })
+      this._popup = L.popup({ className: 'tw-popup', closeButton: true, autoPan: true, autoPanPadding: [12, 12], keepInView: true, maxWidth: 300, offset: [0, -6] })
         .setLatLng(latlng).setContent(html).openOn(this.map);
     }
   };
