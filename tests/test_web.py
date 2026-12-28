@@ -25,7 +25,7 @@ PALETTE = {
     "#FFB000", "#C00000", "#008000", "#33FF33", "#800080", "#F0F0F0", "#4A4A4A",  # muted per Addendum 2
     "#F7F7F7",  # zebra row colour mandated by the spec's table rules
 }
-SCREENS = ["dashboard", "map", "fleet", "cargo", "signals", "trading", "connectors", "settings"]
+SCREENS = ["today", "dashboard", "map", "fleet", "cargo", "signals", "trading", "connectors", "settings"]
 PLANNED = ["markets", "compare", "tracker"]  # Addendum 2 modules: routed slots, bodies built by other sessions
 ICON_NAMES = ["ship", "plane", "barrel", "globe", "chart", "signal", "terminal", "gear", "key", "plug",
               "play", "stop", "floppy", "folder", "warning"]
@@ -71,7 +71,7 @@ def test_index_has_all_screens_and_scripts():
 
 
 MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
-                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js"]   # terminal.js LAST
+                  "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "today.js"]   # terminal.js LAST
 
 
 def test_index_loads_addendum_modules_lazily_in_order():
@@ -223,7 +223,7 @@ def test_ui_renders_every_screen_without_js_errors(static_server, tmp_path):
         seen[s] = await page.evaluate((h) => document.getElementById('screen-' + h).classList.contains('active'), s);
       }
       // keyboard: tree arrows + Enter navigates; Alt+V opens the View menu
-      await page.focus('[data-root]'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+      await page.focus('[data-root]'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');  // Today, Dashboard, Map
       await page.waitForTimeout(150);
       const treeHash = await page.evaluate(() => location.hash);
       await page.keyboard.press('Alt+V'); await page.waitForTimeout(100);

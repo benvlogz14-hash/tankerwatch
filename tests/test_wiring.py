@@ -31,9 +31,9 @@ def test_every_script_and_stylesheet_is_loaded_once():
 def test_scripts_load_in_order():
     at = {name: i for i, name in enumerate(_tags())}
     for first, then in (("app.js", "markets.js"), ("charts-interactive.js", "markets.js"), ("charts-interactive.js", "compare.js"),
-                        ("charts-interactive.js", "tracker.js"), ("app.js", "simulation.js"), ("app.js", "replay.js"), ("replay.js", "simulation.js"), ("app.js", "news.js"), ("voice-input.js", "terminal.js")):
+                        ("charts-interactive.js", "tracker.js"), ("app.js", "simulation.js"), ("app.js", "replay.js"), ("replay.js", "simulation.js"), ("app.js", "news.js"), ("voice-input.js", "terminal.js"), ("terminal.js", "today.js")):
         assert at[first] < at[then], f"{first} must load before {then}"
-    assert _tags()[-1] == "terminal.js"
+    assert _tags()[-1] == "today.js"   # Today reads the Terminal button and every screen header, so it loads last
 
 
 def test_every_route_the_screens_call_exists():

@@ -536,6 +536,7 @@
    * Chrome: menus, toolbar, tree, window buttons
    * ==================================================================== */
   const SCREENS = [
+    { id: 'today', label: 'Today', icon: 'info', key: 'O' },
     { id: 'dashboard', label: 'Dashboard', icon: 'grid', key: 'D' },
     { id: 'map', label: 'Map', icon: 'globe', key: 'M' },
     { id: 'fleet', label: 'Fleet', icon: 'ship', key: 'F' },
@@ -635,7 +636,7 @@
     const tb = $('#toolbar'); if (!tb) return;
     tb.innerHTML = '';
     SCREENS.filter((s) => !s.planned).forEach((s, i) => {
-      if (i === 1 || i === 4 || i === 6) { const sep = document.createElement('span'); sep.className = 'tsep'; tb.appendChild(sep); }
+      if (i === 2 || i === 5 || i === 7) { const sep = document.createElement('span'); sep.className = 'tsep'; tb.appendChild(sep); }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'tbtn'; b.dataset.screen = s.id;
       b.title = s.label + ' (Alt+' + s.key + ')';
       b.innerHTML = icon(s.icon, 24) + '<span>' + esc(s.label) + '</span>';
@@ -749,8 +750,8 @@
    * ==================================================================== */
   let current = null;
   function screenFromHash() {
-    const h = (location.hash || '#dashboard').replace(/^#/, '').split(/[/?]/)[0];
-    return SCREENS.some((s) => s.id === h) ? h : 'dashboard';
+    const h = (location.hash || '#today').replace(/^#/, '').split(/[/?]/)[0];
+    return SCREENS.some((s) => s.id === h) ? h : 'today';
   }
   function navigate(id) { if (location.hash !== '#' + id) location.hash = '#' + id; else route(); }
   function route() {
