@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 11:30 UTC
-- now: Race fixes checked and signed (PR 38). Ready for Ryan and Ben to start
-- next: waiting on reviews
-- blocked: PR 30, 32 to 38 review and merge; the ship key
-- need from you: nothing right now
+- updated: 2026-12-29 17:51 UTC
+- now: Second million done (PR 39): 14 pass on real prices, 15 on mixed-up prices, so luck
+- next: Check decades.py again once the mixing is fixed
+- blocked: PR 30, 32 to 38 and 39 wait for an OK; the ship key
+- need from you: decades.py: mix all markets in the same order before you trust its result (details on PR 38)
