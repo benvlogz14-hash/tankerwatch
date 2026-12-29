@@ -46,9 +46,27 @@ def test_written_days_never_change_and_gaps_are_marked_late():
     assert race.standings(j, p)["health"]["late_days"] == 2
 
 
-def test_the_verdict_is_the_one_of_day_63():
-    p = _prices(); at63 = race.standings(_run(p, 1020, 1085), p); later = race.standings(_run(p, 1020, 1100), p)
-    assert at63["days_traded"] == 63 and [x.get("passed") for x in at63["pots"]] == [x.get("passed") for x in later["pots"]]
+def test_the_verdict_is_written_once_and_kept():
+    p = _prices(); j = _run(p, 1020, 1084); assert not race.judge(j, p)                       # 62 days traded: too early
+    j = _run(p, 1020, 1085); holed = {f: s.drop(s.index[1050]) for f, s in p.items()}
+    assert not race.judge(j, holed) and race.standings(j, holed)["verdict"] is None           # a price is missing: wait
+    assert race.judge(j, p); want = json.dumps(j["verdict"]); assert not race.judge(j, p)
+    j["verdict"]["calm_down"]["passed"] = True; race.record(j, p, _at(p["USO"].index[1099]))   # later days, a restart, no internet
+    assert json.loads(want)["day"] == p["USO"].index[1084].isoformat() and [x.get("passed") for x in race.standings(j)["pots"]][1] is True
+
+
+def test_a_price_that_comes_in_late_is_added_and_marked():
+    p = _prices(); gone = p["BNO"].index[1025]; q = {"USO": p["USO"], "BNO": p["BNO"].drop(gone)}; j = _run(q, 1020, 1025)
+    race.record(j, {f: s[s.index <= p["USO"].index[1027]] for f, s in q.items()}, _at(p["USO"].index[1027]))
+    assert gone.isoformat() not in j["days"] and race.standings(j, q)["health"]["lost_days"] == [gone.isoformat()] and not race.standings(j, q)["health"]["ok"]
+    race.record(j, {f: s.iloc[:1028] for f, s in p.items()}, _at(p["USO"].index[1027]))
+    assert j["days"][gone.isoformat()]["late"] and race.standings(j, p)["health"]["lost_days"] == []
+
+
+def test_late_means_after_the_next_close():
+    at = lambda *a: datetime(2026, 1, *a, tzinfo=timezone.utc)
+    assert not race.is_late(date(2026, 1, 5), at(6, 1)) and race.is_late(date(2026, 1, 5), at(9, 1))           # Monday
+    assert not race.is_late(date(2026, 1, 9), at(12, 15)) and race.is_late(date(2026, 1, 9), at(12, 21))       # Friday
 
 
 def test_a_share_split_does_not_move_the_pots():

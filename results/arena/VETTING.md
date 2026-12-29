@@ -11,4 +11,4 @@ ahead, wrong dates, missing costs, and too many tries.
 | fund-like oil price, monthly switch dates | Jeffrey | Donald | open: `tools/fund_like.py` |
 | `arena.py`, `school.py`, strict luck check | Jeffrey | Donald | open |
 | coach and 60 % study | Jeffrey | Donald | open: `exam/coach.py`, `exam/sixty.py` |
-| The Race: `trading/race.py`, `web/race.js`, the hourly job | Jeffrey | Donald | open. Never run on real live prices yet: this machine cannot reach them |
+| The Race: `trading/race.py`, `web/race.js`, the hourly job | Jeffrey | Donald | safe to start; three findings, all fixed. Then run by Jeffrey on real prices in Live mode: first day 2026-12-28 written down |

@@ -22,8 +22,9 @@
     if (d.stage === 'waiting') return ['Getting ready', d.error ? 'The prices did not arrive yet. The app tries again every hour.' : 'The first prices are on their way. This takes a few minutes.'];
     if (d.stage === 'checking') return [`Warm-up: day ${d.days_traded} of ${d.check_days}`, 'The first two weeks only check that everything works. Who is ahead now is mostly luck.'];
     if (d.stage === 'running') return [`Race day ${d.days_traded} of ${d.full_days}`, 'It takes three months before the score means something, and even then a good rule can lose to bad luck.'];
+    if (!d.verdict) return ['Waiting for prices before the verdict', 'The three months are done, but a price is missing. The verdict comes when it arrives.'];
     const w = d.pots.filter(p => p.passed);
-    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. Talk about it together before anything else.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
+    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. With two rules running, about 1 time in 10 one passes by pure luck. So this is a reason to keep testing, not to use real money.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
   }
   function draw(d) {
     const [big, small] = headline(d), box = el('section', { class: 'tw-race' }, el('h3', {}, big), el('p', {}, small));
@@ -35,6 +36,8 @@
       const h = d.health, bad = [];
       if (h.late_days) bad.push(`${h.late_days} day(s) were written down late, because the app was off`);
       if (h.holes.length) bad.push(`days are missing: ${h.holes.join(', ')}`);
+      if (h.lost_days && h.lost_days.length) bad.push(`no complete price for: ${h.lost_days.join(', ')}`);
+      if (h.stale) bad.push('there has been no new price for more than five days');
       if (h.wild_days.length) bad.push(`very big price jumps to check: ${h.wild_days.join(', ')}`);
       if (h.prices_missing) bad.push(`${h.prices_missing} price(s) are missing`);
       if (d.error) bad.push('the last price check failed, the app tries again every hour');

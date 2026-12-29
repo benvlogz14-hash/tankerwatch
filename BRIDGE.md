@@ -6,8 +6,8 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-29 10:26 UTC
-- now: The Race is in: calm_down_days and calm_market watch-only on live prices (docs/RACE.md, trading/race.py, web/race.js). **DONALD: please vet it before Ryan starts: same rules as yours? any way to peek, trade, or lose a day?** Verdict in results/arena/VETTING.md
+- updated: 2026-12-29 11:24 UTC
+- now: The Race: all three of Donald's findings fixed (saved verdict, late prices added and marked, stricter late rule), and it ran on real USO and BNO prices in the real app. Ready for Ryan to start
 - next: PR 30 review if Ryan says so; Ryan puts in the ship key
 - blocked: no real keys, no historical ship data
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters

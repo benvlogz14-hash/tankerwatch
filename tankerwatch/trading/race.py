@@ -52,18 +52,27 @@ def growth(wish: np.ndarray, ret: np.ndarray) -> np.ndarray:
     return lag * ret.reshape(-1, *([1] * (wish.ndim - 1))) - np.abs(lag - prev) * COST
 
 
+def is_late(d: date, now: datetime) -> bool:
+    """True when the next weekday's close had already passed: the wish of day d is traded there. A holiday can only make this stricter."""
+    n = d + timedelta(days=1)
+    while n.weekday() > 4:
+        n += timedelta(days=1)
+    return now >= datetime(n.year, n.month, n.day, 20, tzinfo=timezone.utc)
+
+
 def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime) -> int:
-    """Write down the wishes for every finished day not in the journal yet. Old entries never change. Returns how many were added."""
+    """Write down the wishes for every finished day not in the journal yet, also one whose price came in late (marked ``late``).
+    Old entries never change. Returns how many were added."""
     p = pd.DataFrame(prices).dropna()
     if set(p.columns) != set(FUNDS) or len(p) < WARMUP:
         raise ValueError(f"the race needs {WARMUP} days of prices for {' and '.join(FUNDS)}, got {len(p)}")
-    days = journal.setdefault("days", {}); last = max(days) if days else None
-    new = [d for d in p.index if (d.isoformat() > last if last else d == p.index[-1])]
+    days = journal.setdefault("days", {}); start = journal.get("start")
+    new = [d for d in p.index if (d.isoformat() >= start and d.isoformat() not in days if start else d == p.index[-1])]
     if not new:
         return 0
     journal.setdefault("start", new[0].isoformat()); wishes = {f: {k: r[2](p[f]) for k, r in RULES.items()} for f in FUNDS}
     for d in new:
-        days[d.isoformat()] = {"saved": now.isoformat(timespec="seconds"), "late": d != new[-1] or (now.date() - d).days > 4,
+        days[d.isoformat()] = {"saved": now.isoformat(timespec="seconds"), "late": is_late(d, now),
                                **{f: {"price": round(float(p[f][d]), 4), **{k: round(float(w[d]), 4) for k, w in wishes[f].items()}} for f in FUNDS}}
     return len(new)
 
@@ -85,18 +94,28 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
             c = np.mean([growth(np.column_stack([w[f][np.maximum(at - s, 0)] for s in SHIFTS]), ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
         out["pots"].append({"id": k, "label": label, "about": about, "money": round(float(eq[-1]), 2), "line": [round(float(x), 2) for x in eq], "beats_copies": luck,
                             "worst_fall": round(float((1 - eq / np.maximum.accumulate(np.append(POT, eq))[1:]).max()), 4), "in_oil": {f: days[idx[-1]][f][k] for f in FUNDS}})
-    h = out["pots"][0]["money"]
+    h, v = out["pots"][0]["money"], journal.get("verdict"); out["verdict"] = v
     for x in out["pots"][1:]:
-        x["ahead"] = round(x["money"] - h, 2); x["passed"] = traded == FULL_DAYS and x["money"] > h and (x["beats_copies"] or 0) >= 95
-    if traded > FULL_DAYS:          # the verdict is the one of day 63 and stays: looking again every day would let luck in
-        at63 = standings({"days": {d: days[d] for d in idx[:FULL_DAYS + 2]}}, prices)
-        for x, y in zip(out["pots"][1:], at63["pots"][1:]):
-            x["passed"] = y["passed"]
+        x["ahead"] = round(x["money"] - h, 2); x["passed"] = bool(v and v[x["id"]]["passed"])
     holes = [f"{a} to {b}" for a, b in zip(idx, idx[1:]) if (date.fromisoformat(b) - date.fromisoformat(a)).days > 5]
+    lost = sorted({d.isoformat() for x in (prices or {}).values() for d in x.index if idx[0] < d.isoformat() < idx[-1]} - set(idx))
     wild = [d for i, d in enumerate(idx) if any(abs(ret[f][i]) > 0.2 for f in FUNDS)]
-    out["health"] = {"late_days": sum(bool(days[d]["late"]) for d in idx), "holes": holes, "wild_days": wild, "prices_missing": have.count(False), "last_saved": days[idx[-1]]["saved"]}
-    out["health"]["ok"] = not (holes or wild or have.count(False) or out["health"]["late_days"])
+    out["health"] = {"late_days": sum(bool(days[d]["late"]) for d in idx), "holes": holes, "wild_days": wild, "prices_missing": have.count(False), "lost_days": lost, "last_saved": days[idx[-1]]["saved"]}
+    out["health"]["ok"] = not (holes or wild or lost or have.count(False) or out["health"]["late_days"])
     return out
+
+
+def judge(journal: dict[str, Any], prices: dict[str, pd.Series]) -> bool:
+    """Write the day-63 verdict down, once, and only when every price it needs is there. True when it was written now."""
+    idx = sorted(journal.get("days", {}))[:FULL_DAYS + 2]
+    if "verdict" in journal or len(idx) < FULL_DAYS + 2:
+        return False
+    s = standings({"start": journal["start"], "days": {d: journal["days"][d] for d in idx}}, prices)
+    if s["health"]["prices_missing"] or any(x["beats_copies"] is None for x in s["pots"][1:]):
+        return False
+    journal["verdict"] = {"day": idx[-1], "hold": s["pots"][0]["money"], **{x["id"]: {"money": x["money"], "beats_copies": x["beats_copies"],
+                          "passed": x["ahead"] > 0 and x["beats_copies"] >= 95} for x in s["pots"][1:]}}
+    return True
 
 
 _lock = asyncio.Lock(); _prices: dict[str, pd.Series] = {}; _error: str | None = None
@@ -120,8 +139,8 @@ async def step(db: Any, now: datetime | None = None) -> int:
             journal = json.loads(await db.get_kv(KEY) or "{}"); last = max(journal.get("days", {}) or [""]); due = now.date() - timedelta(days=1)
             if _prices and last >= due.isoformat():
                 return 0
-            fresh = await fetch(now.date()); added = record(journal, fresh, now); _prices, _error = fresh, None
-            if added:
+            fresh = await fetch(now.date()); added = record(journal, fresh, now); judged = judge(journal, fresh); _prices, _error = fresh, None
+            if added or judged:
                 await db.set_kv(KEY, json.dumps(journal))
             return added
         except Exception as e:  # noqa: BLE001
@@ -131,4 +150,7 @@ async def step(db: Any, now: datetime | None = None) -> int:
 async def status(db: Any, live: bool) -> dict[str, Any]:
     if not live:
         return {"stage": "off", "live": False, "pots": [], "days": 0, "error": None, "check_days": CHECK_DAYS, "full_days": FULL_DAYS}
-    j = json.loads(await db.get_kv(KEY) or "{}"); out = standings(j, _prices or None); out.update(live=True, error=_error); return out
+    j = json.loads(await db.get_kv(KEY) or "{}"); out = standings(j, _prices or None); out.update(live=True, error=_error)
+    if out.get("health"):
+        out["health"]["stale"] = (datetime.now(timezone.utc).date() - date.fromisoformat(out["dates"][-1])).days > 5; out["health"]["ok"] &= not out["health"]["stale"]
+    return out

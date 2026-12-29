@@ -9,7 +9,8 @@
 
 **What to expect** (3.4 million rehearsed races, started on every day from 2007 to April 2024, `results/arena/exam/rehearsal.txt`; they overlap, so they are not
 independent): after two weeks a rule is ahead of holding only about 3 times in 10, because it owns less oil and oil often rises. Its strength is losing
-less in crashes. About 1 race in 10 passes on day 63, against 1 in 20 for a lucky copy. So failing on day 63 does not prove a rule is bad, and passing is a
+less in crashes. About 1 race in 10 passes on day 63, against 1 in 20 for a lucky copy.
+Two rules run at once, so the chance that at least one passes by luck alone is up to 1 in 10. So failing on day 63 does not prove a rule is bad, and passing is a
 reason to keep testing, not proof.
 
 This does not replace the founders' rules (`docs/TRADING_RISK.md`): real money needs the 90-day practice run, and that clock starts with live ships and prices.
