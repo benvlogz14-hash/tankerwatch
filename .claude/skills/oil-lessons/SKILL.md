@@ -13,6 +13,8 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
 
+- **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. Hindsight pick, not tested blind, and outside today's founders' rules. `endless/spread.txt`
+
 ## Does not work
 - **Calls an hour ahead:** worse than a coin, and fees took $1,000 down to $67. A day ahead: a coin flip. `calls/`
 - **Take-profits of 3 %, stops of 3 to 5 %, leaving within five days.** `ten_million/`
@@ -20,6 +22,9 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Daily ship counts:** no use day to day. A total stop (Hormuz, 1 March 2026) shows at once, but the price moved the same day, and there were 29 to 66 false alarms in 2021-2025. `hundred_million/`
 - **Shorting oil.** Also forbidden by the founders' rules.
 - **The curve rule outside oil:** beat holding in 10 of 26 markets. `curve_world/`
+
+- **Breeding ever better versions of the week-ahead call** (5 billion runs): $10,000 or more in practice, below holding in the oil exam. Only a bit steadier. `endless/`
+- **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)
 - They were often one market, few years, or the best of many tries. Oil itself has up months more than half the time, so a rule that mostly owns oil scores well for free.

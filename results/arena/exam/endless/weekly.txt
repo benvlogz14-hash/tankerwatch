@@ -1,0 +1,15 @@
+
+1997-2026
+  week-ahead call  day: 51% up, average +0.52, worst -110 | week: 51% up, average +2.71, worst -186 | month: 55% up, average +11.96, worst -326 | year: 67% up, average +168.61, worst -547
+  100-day average  day: 36% up, average +0.37, worst -93 | week: 38% up, average +1.90, worst -181 | month: 39% up, average +8.50, worst -186 | year: 40% up, average +103.13, worst -201
+  just holding     day: 52% up, average +0.49, worst -240 | week: 53% up, average +2.55, worst -251 | month: 55% up, average +11.50, worst -414 | year: 67% up, average +162.24, worst -547
+
+last ten years
+  week-ahead call  day: 52% up, average +0.79, worst -93 | week: 52% up, average +4.06, worst -117 | month: 60% up, average +17.79, worst -199 | year: 70% up, average +220.87, worst -111
+  100-day average  day: 38% up, average +0.28, worst -93 | week: 39% up, average +1.48, worst -118 | month: 42% up, average +6.85, worst -174 | year: 40% up, average +74.88, worst -168
+  just holding     day: 54% up, average +0.76, worst -240 | week: 54% up, average +3.87, worst -251 | month: 61% up, average +17.47, worst -414 | year: 70% up, average +214.30, worst -346
+
+2026
+  week-ahead call  day: 54% up, average +3.05, worst -93 | week: 57% up, average +14.43, worst -117 | month: 67% up, average +68.89, worst -199 | year: 100% up, average +923.71, worst +924
+  100-day average  day: 47% up, average +1.95, worst -93 | week: 47% up, average +9.41, worst -118 | month: 58% up, average +45.11, worst -174 | year: 100% up, average +490.85, worst +491
+  just holding     day: 54% up, average +3.05, worst -93 | week: 57% up, average +14.43, worst -117 | month: 67% up, average +68.89, worst -199 | year: 100% up, average +923.71, worst +924

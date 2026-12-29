@@ -1,0 +1,23 @@
+# The endless school, round 1: 4,981,347,388 runs, exam FAILED (Jeffrey)
+
+Pass mark, fixed before: at least 60 % in 3 of 5 marks and steadier than holding and the 100-day average, on both exams, and better than the fake schools.
+
+| | months | quarters | years | years beating holding | calls right | $1,000 (holding) |
+|---|---|---|---|---|---|---|
+| real school 1, oil 2016-2026 | 58 % | 55 % | 64 % | 18 % | 58 % | $4,967 ($5,275) |
+| real school 2, oil 2016-2026 | 59 % | 55 % | 64 % | 18 % | 56 % | $4,814 ($5,275) |
+| real school 1, 22 other markets | 50 % | 44 % | 63 % | 37 % | 50 % | $2,068 ($2,116) |
+| real school 2, 22 other markets | 50 % | 47 % | 59 % | 33 % | 51 % | $2,262 ($2,116) |
+
+One mark over 60 %, not three. In practice (1997-2015) the same pupils made $9,873 and $11,112 against $2,149: most of that lead was gone in the exam.
+Both were a little steadier than holding on both exams.
+
+**A fake school shows why 60 % is the wrong target:** the 20 best of one fake school reached 60 % or more in FOUR marks on oil 2016-2026 and turned $1,000 into $1,146. It was almost never in oil.
+
+What all real schools agree on: hold and step out on drop calls; 7 to 10 days ahead; price moves up to three months; judge rules by the size of the move, not by how often they are right.
+2016-2026 was not fully sealed: earlier rounds had shown us how slow trend did there (Donald).
+
+**Not only oil (`spread.txt`):** equal parts of oil by the 100-day rule, US stocks, long bonds and gold, since 2006: 62 % of months and 86 % of years up, worst fall 20 %, $3,870 (only oil: $249).
+Picked by hand with hindsight, stock dividends left out, and only stocks made more ($5,722). An idea to test, not a result. The founders' rules allow cash oil funds only.
+
+`weekly.txt`: what a day, week and month looked like. Round 2 (`TW_ALL=1`): learns from all 26 markets, graded on weeks won.
