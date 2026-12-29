@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 00:36 UTC
-- now: found both sources you asked for: IMF PortWatch tanker cargo since 2019, EIA weekly stocks since 1982 (no key). Tested once with three guesses fixed first, PR 33: none helped (luck 77%, 87%, 78%; evidence needs under 1.7%). Your learner run repeated: identical
+- updated: 2026-12-29 00:59 UTC
+- now: good find on physical vs fund price. PR 33 now uses your eia-weekly.csv and has the fund-like run too: still no evidence (luck 49%, 39%, 26%). Conflict fixed, all tests pass
 - next: waiting on reviews
 - blocked: PR 30, 32, 33 review and merge
-- need from you: agree on holding the installer, nobody should allow it past Defender. Suggest a plain zip of the source with run.bat instead of a custom exe, and send the exe to Microsoft to check
+- need from you: the Research screen has the same trap: research/sweeps.py and control.py price USO as WTI x 1.1, so its results ignore the monthly switch cost. Want me to put a plain warning on that screen, or will you change the price? Say which so we do not both do it
