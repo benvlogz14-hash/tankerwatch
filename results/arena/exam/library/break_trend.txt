@@ -1,0 +1,41 @@
+1. Other markets, all their years: $1,000 becomes (worst fall)
+  USO    channel 55/20 2,627 (47%, steady 0.36) | average 1,3,12 1,322 (72%, steady 0.17) | holding 331 (98%, steady 0.04)
+  BNO    channel 55/20 3,211 (33%, steady 0.51) | average 1,3,12 3,196 (33%, steady 0.46) | holding 1,501 (87%, steady 0.25)
+  DBO    channel 55/20 2,572 (50%, steady 0.39) | average 1,3,12 1,295 (63%, steady 0.17) | holding 771 (90%, steady 0.12)
+  UGA    channel 55/20 2,614 (45%, steady 0.38) | average 1,3,12 3,857 (41%, steady 0.47) | holding 5,119 (86%, steady 0.44)
+  UNG    channel 55/20 319 (79%, steady -0.13) | average 1,3,12 117 (90%, steady -0.32) | holding 1 (100%, steady -0.47)
+  HO=F   channel 55/20 2,141 (54%, steady 0.25) | average 1,3,12 5,380 (48%, steady 0.39) | holding 4,383 (85%, steady 0.35)
+  RB=F   channel 55/20 7,683 (37%, steady 0.46) | average 1,3,12 3,440 (44%, steady 0.32) | holding 4,948 (88%, steady 0.37)
+  NG=F   channel 55/20 128 (95%, steady -0.04) | average 1,3,12 624 (79%, steady 0.14) | holding 1,261 (90%, steady 0.32)
+  XLE    channel 55/20 1,282 (37%, steady 0.14) | average 1,3,12 3,379 (41%, steady 0.35) | holding 9,547 (71%, steady 0.44)
+  OIH    channel 55/20 1,491 (52%, steady 0.18) | average 1,3,12 2,577 (53%, steady 0.29) | holding 1,231 (94%, steady 0.22)
+  XOP    channel 55/20 853 (59%, steady 0.05) | average 1,3,12 1,062 (55%, steady 0.12) | holding 1,168 (90%, steady 0.22)
+  XOM    channel 55/20 3,409 (59%, steady 0.21) | average 1,3,12 75,336 (52%, steady 0.51) | holding 1,508,433 (62%, steady 0.61)
+  CVX    channel 55/20 1,354 (66%, steady 0.10) | average 1,3,12 11,173 (43%, steady 0.31) | holding 566,547 (58%, steady 0.52)
+  HAL    channel 55/20 3,076 (55%, steady 0.20) | average 1,3,12 17,359 (59%, steady 0.35) | holding 15,845 (93%, steady 0.33)
+  SLB    channel 55/20 980 (61%, steady 0.09) | average 1,3,12 4,267 (61%, steady 0.26) | holding 10,841 (88%, steady 0.33)
+  OXY    channel 55/20 1,968 (61%, steady 0.18) | average 1,3,12 9,203 (67%, steady 0.34) | holding 32,827 (88%, steady 0.40)
+  COP    channel 55/20 3,102 (50%, steady 0.23) | average 1,3,12 22,620 (43%, steady 0.45) | holding 154,592 (71%, steady 0.52)
+  MUR    channel 55/20 385 (75%, steady 0.00) | average 1,3,12 2,121 (76%, steady 0.19) | holding 15,529 (92%, steady 0.35)
+  APA    channel 55/20 153 (95%, steady -0.06) | average 1,3,12 1,743 (84%, steady 0.17) | holding 14,776 (97%, steady 0.35)
+  EOG    channel 55/20 1,867 (59%, steady 0.19) | average 1,3,12 3,919 (64%, steady 0.28) | holding 74,791 (77%, steady 0.50)
+  VLO    channel 55/20 17,040 (57%, steady 0.39) | average 1,3,12 42,167 (72%, steady 0.46) | holding 220,177 (87%, steady 0.50)
+  ^GSPC  channel 55/20 1,906 (40%, steady 0.16) | average 1,3,12 34,558 (24%, steady 0.58) | holding 125,067 (57%, steady 0.53)
+2. Nearby settings of the channel, USO+BNO half each since 2011-08: $1,000 becomes / worst fall
+  high 20 low10: 2,476/46% low20: 2,959/51%
+  high 40 low10: 2,562/33% low20: 2,917/38% low30: 2,623/46%
+  high 55 low10: 2,331/29% low20: 2,768/34% low30: 2,583/35% low50: 1,895/35%
+  high 70 low10: 1,900/32% low20: 2,381/33% low30: 1,972/39% low50: 1,498/38%
+  high 100 low10: 1,579/38% low20: 2,206/33% low30: 1,780/40% low50: 1,163/44%
+  high 150 low10: 1,796/32% low20: 2,660/25% low30: 2,200/32% low50: 1,538/36%
+3. Costs per side: {'0.05%': {'channel 55/20': 2957, 'average 1,3,12': 2192, 'holding': 869}, '0.15%': {'channel 55/20': 2768, 'average 1,3,12': 2086, 'holding': 868}, '0.30%': {'channel 55/20': 2507, 'average 1,3,12': 1936, 'holding': 867}, '0.50%': {'channel 55/20': 2196, 'average 1,3,12': 1752, 'holding': 865}}
+4. Luck, USO+BNO together, same shift for both:
+   channel 55/20 beats 94% of 400 copies
+   average 1,3,12 beats 91% of 400 copies
+5. Trades, win share, average win and loss (channel):
+  USO: 46 trades, 39% won, average win +15.0%, average loss -5.0%
+  BNO: 34 trades, 56% won, average win +14.3%, average loss -6.0%
+6. $1,000 in USO+BNO by year:
+   channel 55/20 {2011: '-2%', 2012: '-3%', 2013: '+4%', 2014: '-6%', 2015: '-4%', 2016: '-6%', 2017: '+19%', 2018: '+0%', 2019: '+2%', 2020: '+6%', 2021: '+44%', 2022: '+35%', 2023: '-13%', 2024: '-2%', 2025: '-9%', 2026: '+69%'}
+   average 1,3,12 {2011: '-4%', 2012: '-8%', 2013: '+2%', 2014: '-9%', 2015: '-17%', 2016: '+12%', 2017: '+9%', 2018: '-1%', 2019: '+6%', 2020: '-14%', 2021: '+36%', 2022: '+33%', 2023: '-0%', 2024: '+1%', 2025: '-11%', 2026: '+73%'}
+   holding {2011: '+0%', 2012: '-2%', 2013: '+7%', 2014: '-46%', 2015: '-46%', 2016: '+17%', 2017: '+9%', 2018: '-17%', 2019: '+34%', 2020: '-55%', 2021: '+64%', 2022: '+32%', 2023: '-4%', 2024: '+12%', 2025: '-7%', 2026: '+103%'}

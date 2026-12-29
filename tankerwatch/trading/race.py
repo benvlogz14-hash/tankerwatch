@@ -1,4 +1,4 @@
-"""The Race: the two best rules from the arena on live prices, with pretend money. It only watches: no orders, no advice.
+"""The Race: the two best rules from the arena and one from the textbooks on live prices, with pretend money. It only watches: no orders, no advice.
 
 Every pot starts with $1,000, half for USO and half for BNO. After each finished trading day every rule says what share it wants in the
 fund. That wish is written down before the next price is known, trades one day later and costs 0.15 % per dollar traded, as in the arena.
@@ -40,10 +40,17 @@ def calm_market(p: pd.Series) -> pd.Series:
     return (sum(parts) / 3).fillna(0)
 
 
+def new_high(p: pd.Series) -> pd.Series:
+    """Textbook trend rule: buy at a new 55-day high, sell at a new 20-day low (``results/arena/exam/library``). Settings as published."""
+    up, out = p > p.rolling(55).max().shift(1), p < p.rolling(20).min().shift(1)
+    return pd.Series(np.where(up, 1.0, np.where(out, 0.0, np.nan)), p.index).ffill().fillna(0)
+
+
 RULES: dict[str, tuple[str, str, Callable[[pd.Series], pd.Series]]] = {
     "hold": ("Just holding", "Buys on day one and never touches it. This is the one to beat.", hold),
     "calm_down": ("Calm-down rule", "Owns less oil when recent drops are wilder than normal.", calm_down),
-    "calm_market": ("Calm-market rule", "Owns less oil when prices swing more than normal, up or down.", calm_market)}
+    "calm_market": ("Calm-market rule", "Owns less oil when prices swing more than normal, up or down.", calm_market),
+    "new_high": ("New-high rule", "Buys when oil hits a 55-day high, sells at a 20-day low. Often owns nothing.", new_high)}
 
 
 def growth(wish: np.ndarray, ret: np.ndarray) -> np.ndarray:
@@ -88,15 +95,15 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
     ds = [date.fromisoformat(d) for d in idx]; have = [d in full.index for d in ds]
     ret = {f: (full[f].reindex(ds).pct_change(fill_method=None).fillna(0).to_numpy(float)) for f in FUNDS}
     for k, (label, about, fn) in RULES.items():
-        res = np.mean([growth(np.array([days[d][f][k] for d in idx], float), ret[f]) for f in FUNDS], 0); eq = POT * np.cumprod(1 + res); luck = None
+        res = np.mean([growth(np.array([days[d][f].get(k, 0.0) for d in idx], float), ret[f]) for f in FUNDS], 0); eq = POT * np.cumprod(1 + res); luck = None
         if k != "hold" and prices and traded >= 1 and all(have):
             at = full.index.get_indexer(ds); w = {f: fn(full[f]).to_numpy(float) for f in FUNDS}
             c = np.mean([growth(np.column_stack([w[f][np.maximum(at - s, 0)] for s in SHIFTS]), ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
         out["pots"].append({"id": k, "label": label, "about": about, "money": round(float(eq[-1]), 2), "line": [round(float(x), 2) for x in eq], "beats_copies": luck,
-                            "worst_fall": round(float((1 - eq / np.maximum.accumulate(np.append(POT, eq))[1:]).max()), 4), "in_oil": {f: days[idx[-1]][f][k] for f in FUNDS}})
+                            "worst_fall": round(float((1 - eq / np.maximum.accumulate(np.append(POT, eq))[1:]).max()), 4), "in_oil": {f: days[idx[-1]][f].get(k, 0.0) for f in FUNDS}})
     h, v = out["pots"][0]["money"], journal.get("verdict"); out["verdict"] = v
     for x in out["pots"][1:]:
-        x["ahead"] = round(x["money"] - h, 2); x["passed"] = bool(v and v[x["id"]]["passed"])
+        x["ahead"] = round(x["money"] - h, 2); x["passed"] = bool(v and v.get(x["id"], {}).get("passed"))
     holes = [f"{a} to {b}" for a, b in zip(idx, idx[1:]) if (date.fromisoformat(b) - date.fromisoformat(a)).days > 5]
     lost = sorted({d.isoformat() for x in (prices or {}).values() for d in x.index if idx[0] < d.isoformat() < idx[-1]} - set(idx))
     wild = [d for i, d in enumerate(idx) if any(abs(ret[f][i]) > 0.2 for f in FUNDS)]

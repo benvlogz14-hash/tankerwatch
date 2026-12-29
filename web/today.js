@@ -21,7 +21,7 @@
     markets:    ['Markets', 'Prices of oil and oil companies. USO and BNO are the only two the bot may ever buy, and never with borrowed money. CL=F and BZ=F are oil futures, shown for reference only.'],
     compare:    ['Compare', 'What did the ships look like on days when oil fell a lot, compared with normal days? If the pattern repeats, the signal is worth something. If not, it is noise.'],
     tracker:    ['Tracker', 'Pin up to six ships and watch their path, speed and draught over time. Useful to check one ship the Fleet table says is odd.'],
-    race:       ['Race', 'Two trading rules and a pot that just holds oil, each with a pretend $1,000 on live prices. The first two weeks only check that it works. After three months each rule passes or fails.'],
+    race:       ['Race', 'Three trading rules and a pot that just holds oil, each with a pretend $1,000 on live prices. The first two weeks only check that it works. After three months each rule passes or fails.'],
     trading:    ['Trading', 'The bot\'s practice account: $100,000 of pretend money. Equity is what it is worth now. Every order shows why it was placed. Real money is off and stays off until Ryan and Ben unlock it. "Where orders go" says which book takes the orders right now. "Open in my broker" opens the same trade on your own broker\'s page. You place it there by hand.'],
     simulation: ['Simulation', 'Where we test. "Live runs" shows the made-up fleet moving, and tries the trading rules on many made-up or reshuffled markets; "Replay" lets Donald or Jeffrey trade past days blind; "Findings" is what the research engine learned. Nothing here is real.'],
     news:       ['News', 'Headlines tagged by topic. For reading only: news never touches the trading signal, by rule.'],

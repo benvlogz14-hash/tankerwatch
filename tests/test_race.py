@@ -102,3 +102,18 @@ def test_too_little_history_is_refused():
 def test_the_race_cannot_trade():
     src = open(race.__file__).read()
     assert "broker" not in src and "submit" not in src and "order(" not in src
+
+
+def test_an_older_journal_without_the_new_rule_still_works():
+    p = _prices(); j = _run(p, 1020, 1030)
+    for d in j["days"].values():
+        for f in race.FUNDS:
+            d[f].pop("new_high")
+    race.record(j, {f: s.iloc[:1031] for f, s in p.items()}, _at(p["USO"].index[1030])); out = race.standings(j, p)
+    assert out["pots"][-1]["id"] == "new_high" and out["pots"][-1]["money"] == 1000 and out["days"] == 11
+
+
+def test_new_high_buys_the_high_and_sells_the_low():
+    days = [d.date() for d in pd.bdate_range("2022-01-03", periods=120)]
+    p = pd.Series([50.0] * 60 + [51.0 + i for i in range(30)] + [80.0 - 2 * i for i in range(30)], days); w = race.new_high(p)
+    assert w.iloc[59] == 0 and w.iloc[60] == 1 and w.iloc[89] == 1 and w.iloc[-1] == 0
