@@ -1,4 +1,4 @@
-"""What Donald found in the Race:  python results/arena/vetting/race_check.py   (from the repository root)"""
+"""What Donald found in the Race, now fixed:  python results/arena/vetting/race_check.py   (from the repository root)"""
 import sys
 
 sys.path[:0] = [".", "tests"]
@@ -8,10 +8,11 @@ from test_race import _at, _prices, _run
 
 from tankerwatch.trading import race
 
+passed = lambda j, q: [x["passed"] for x in race.standings(j, q)["pots"][1:]]  # noqa: E731
 for seed in range(1, 60):                                     # 1. the first made-up market in which a rule passes
-    p = _prices(seed=seed); j = _run(p, 1020, 1090); passed = lambda q: [x["passed"] for x in race.standings(j, q)["pots"][1:]]  # noqa: E731
-    if any(passed(p)):
-        print("1. verdict with prices", passed(p), "| offline or just restarted", passed(None), "| one old price missing", passed({f: s.drop(s.index[1040]) for f, s in p.items()}))
+    p = _prices(seed=seed); j = _run(p, 1020, 1090); holed = {f: s.drop(s.index[1040]) for f, s in p.items()}; early = race.judge(j, holed); race.judge(j, p)
+    if any(passed(j, p)):
+        print("1. judged with a price missing:", early, "| verdict with prices", passed(j, p), "| offline or just restarted", passed(j, None), "| one old price missing", passed(j, holed))
         break
 p = _prices(); days = p["USO"].index; j = _run(p, 1020, 1050)  # 2. BNO's price for one day arrives a day late
 race.record(j, {"USO": p["USO"].iloc[:1052], "BNO": p["BNO"].iloc[:1052].drop(days[1050])}, _at(days[1051]))
