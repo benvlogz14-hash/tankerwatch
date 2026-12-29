@@ -14,7 +14,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
 
-- **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. Hindsight pick, not tested blind, and outside today's founders' rules. `endless/spread.txt`
+- **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. The four were a lucky pick (steadier than 99 % of baskets with oil), and choosing the best basket from the past does not work; expect the middle basket, 57 % of months up. Not tested blind, and outside today's founders' rules. `endless/spread.txt`, `endless/baskets.txt`; live in `results/live/`
   Checked by Donald on 1988-2005, which nobody had looked at: 61 % of months, worst fall 17 %. Stocks and bonds alone won as many months; the best trios of the past were average later. `endless/donald/`
 
 ## Does not work
@@ -29,6 +29,8 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **300 million runs of rounds 1, 3 and 5 against luck:** a little steadier than mixed-up prices, but no more money than holding. `hundred_million/donald/`
 - **Breeding ever better versions of the week-ahead call** (5 billion runs): $10,000 or more in practice, below holding in the oil exam. Only a bit steadier. `endless/`
   Donald's two schools (3.9 billion runs) failed too, and fake schools reached the same practice grades. `endless/donald/`
+- **Learning from 26 markets, or aiming at winning weeks:** no better on oil than learning from oil (5.5 billion runs). `endless/` round 2
+  Donald's schools 21 and 22 (6.4 billion) say the same; the steadiest pupil on oil came from a fake school. All schools: 20.8 billion runs, nobody passed. `endless/donald/`
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)

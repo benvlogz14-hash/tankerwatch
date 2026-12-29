@@ -37,8 +37,10 @@ Learned from 26 markets, graded on weeks won. These years were already opened, s
 | **fake** school 22 | 62 % | 62 % | $1,281 ($2,657) | 0.60 (0.38) | 0.21 |
 
 - **On oil the steadiest pupil of the four came from a fake school.** Eight years of one market cannot tell skill from luck.
-- **On the 22 other markets there is a small sign of something real:** all six real pupils I have the numbers for (rounds 1 and 2) were a little steadier than holding there (0.26 to 0.34 against 0.25),
-  and five of six fake pupils were not. The sixth fake was hardly ever invested. It is a smoother ride, not more money: $1,818 to $2,262 against $2,116.
+- **No clear sign of skill on the 22 other markets either.** All pupils of both rounds, Jeffrey's and mine: 8 real ones average 0.29, 8 fake ones 0.25, holding 0.25.
+  7 of 8 real pupils were steadier than holding, but the fakes range from 0.08 to 0.54, so a gap of 0.04 can be luck. None made much more money: $1,580 to $2,262 against $2,116.
+
+**All schools together: 20.8 billion runs, 16 pupils, nobody passed.**
 
 # Was "oil by rule, stocks, bonds, gold" a lucky choice of four? (`spread_check.py`, `spread_check.txt`)
 

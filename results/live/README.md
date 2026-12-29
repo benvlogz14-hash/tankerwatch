@@ -10,6 +10,11 @@ Started 2026-12-28, 1 day(s) written down, 0 traded. Last day: 2026-12-28. Every
 | New-high rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 0% |
 | Curve rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 100% |
 | Week-ahead call | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 100% |
+| Four-way mix | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 0% |
+
+Four-way mix: a quarter each in oil (USO, only while it is over its 100-day average), US stocks (SPY), long bonds (TLT) and gold (GLD). Watch only: the founders' rules allow no trades in it. Dividends are left out. Next oil wish: out.
+
+Written down late: 1 day(s).
 
 Drop calls right so far: 0 of 0. Without any call oil was lower a week later in 0 of 0 checks.
 
