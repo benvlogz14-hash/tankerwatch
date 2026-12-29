@@ -66,3 +66,17 @@ rule violations: 0 | average trades: 14.2
 
 Every score, trade count and daily balance is in the JSON file. Run it again with
 `python -m tankerwatch.research.blind results/blind/wti-daily.csv`.
+
+## Bigger learner: 4,824 strategies and a next-day model, 100 blind runs on each price
+
+`python -m tankerwatch.research.learner results/blind/wti-daily.csv results/blind/brent-daily.csv`; every result is in `learner.json`.
+
+| $10 at the start | US oil, 1989-2026 | European oil, 1990-2026 |
+|---|---|---|
+| Just holding oil | $43.67 | $28.99 |
+| Follow the best strategy so far | $20.84 | $10.76 |
+| Average of the steadiest 5 % | $9.33 | $11.43 |
+| Next-day model | $0.51 | $0.14 |
+
+The next-day model was right 50.1 % and 50.5 % of the time; always saying "up" was right 51.8 % and 51.6 %.
+**Past prices alone did not predict the next day.** More tuning on this data is not evidence. New information (ships) would be.

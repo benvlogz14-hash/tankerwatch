@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-28 00:08 UTC",
- "phase": "Phase 12 — a real installer, and an honest test on 38 years of real prices; 641 tests",
+ "phase": "Phase 12 — a real installer, and honest tests on 38 years of real prices; 646 tests",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "00:30",
+   "text": "200 more blind runs on real oil prices, US and European, with 4,824 strategies and a model that guesses each next day. Some runs made 20% or more, but just holding oil did that slightly more often. The next-day guess was right about 50% of the time, the same as a coin. So old prices alone are not enough; the ship data is what still has to prove itself. Also merged Donald's fix: no real-broker buttons on made-up trades."
+  },
   {
    "time": "00:13",
    "text": "A real Windows installer: early-2000s look, a sea for a progress bar and a little tanker sailing across it. It puts the whole app on the computer with nothing else to install, adds a desktop icon, and keeps your keys when you reinstall or remove it. Tested in a Windows emulator, not yet on a real Windows PC."
