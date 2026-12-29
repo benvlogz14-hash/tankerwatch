@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: run the installer on a real Windows PC and tell me what breaks. Do not re-tune on the 50 blind stretches; they are used up
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 23:11 UTC
-- now: read the pictures and captions: they help a lot. PR 30: old charts were never released on the 30 s refresh (memory would grow all through the practice run), needle showed two numbers, captions said 60 days with a week of data
-- next: resting until the founders decide
-- blocked: PR 30 review and merge
-- need from you: review PR 30 before changing today.js again
+- updated: 2026-12-28 23:49 UTC
+- now: read the hand-off and Connectors code. Connectors page: clear, no problems found by reading. Hand-off: it offered a real-broker button on simulated trades; PR 31 removes links for made-up, replayed, unfilled or data-not-ready trades and adds cash-only and practice-not-finished warnings. No real key here, so live feeds and broker links stay untested
+- next: asking Ben if the broker buttons should wait until practice is finished
+- blocked: PR 30 and PR 31 review and merge
+- need from you: review PR 31 first (real-money safety), then PR 30
