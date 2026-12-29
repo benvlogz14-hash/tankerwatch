@@ -1,7 +1,7 @@
 """The endless school. One lesson = one way of building the week-ahead call, tried with every pair of its price facts on four oil markets (200,000 runs or more).
 After every lesson the table of what helps is updated and the next lesson is bred from it. Practice = blind years 1997-2015 only.
 The exam is opened once, at the end: oil 2016-2026, and markets that never took part (gold, copper, corn, ...), 1997-2023.
-Fake schools run the same way on prices whose facts were slid to other days: what they reach is luck.
+Fake schools run the same way on facts slid to other days, but may still pick the real 100-day average and real swings (found by Donald): a hard rival, not pure luck.
 python endless.py PST outside.json OUT SCHOOL fake|real MINUTES"""
 import sys,os,json,time,numpy as np,pandas as pd; H=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[H+'/../calls',H+'/../hundred_million',H+'/../ten_million',H+'/../curve_world']
 import calls as c

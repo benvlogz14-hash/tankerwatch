@@ -24,13 +24,13 @@
     if (d.stage === 'running') return [`Race day ${d.days_traded} of ${d.full_days}`, 'It takes three months before the score means something, and even then a good rule can lose to bad luck.'];
     if (!d.verdict) return ['Waiting for prices before the verdict', 'The three months are done, but a price is missing. The verdict comes when it arrives.'];
     const w = d.pots.filter(p => p.passed);
-    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. With five rules running, about 1 time in 4 one passes by pure luck. So this is a reason to keep testing, not to use real money.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
+    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. With five rules running, about 1 time in 4 one passes by pure luck. So this is a reason to keep testing, not to use real money.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year. A rule that never stepped out just matched holding, which proves nothing either way.'];
   }
   function draw(d) {
     const [big, small] = headline(d), box = el('section', { class: 'tw-race' }, el('h3', {}, big), el('p', {}, small));
     if (d.pots && d.pots.length) {
       box.append(chart(d), el('div', { class: 'tw-race-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Pot', 'Money now', 'Against holding', 'Worst drop', 'In oil now', 'Beats lucky copies'].map(t => el('th', {}, t)))),
-        el('tbody', {}, d.pots.map(p => el('tr', { 'data-pot': p.id }, el('td', {}, el('i', { style: `background:${COLORS[p.id]}` }), el('b', {}, p.label), el('div', {}, p.about)), el('td', { class: 'n' }, money(p.money)),
+        el('tbody', {}, d.pots.map(p => el('tr', { 'data-pot': p.id }, el('td', {}, el('i', { style: `background:${COLORS[p.id]}` }), el('b', {}, p.label), el('div', {}, p.about), p.id !== 'hold' && d.days_traded > 0 && Math.abs(p.ahead) < 0.005 ? el('div', {}, 'Same as holding so far. That is not a fail: it has not stepped out yet.') : null), el('td', { class: 'n' }, money(p.money)),
           el('td', { class: 'n' }, p.id === 'hold' ? '–' : (p.ahead >= 0 ? '+' : '') + money(p.ahead)), el('td', { class: 'n' }, pct(p.worst_fall)), el('td', { class: 'n' }, pct((p.in_oil.USO + p.in_oil.BNO) / 2)),
           el('td', { class: 'n' }, p.beats_copies == null ? '–' : `${p.beats_copies} of 100`)))))));
       const h = d.health, bad = [];

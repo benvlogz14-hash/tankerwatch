@@ -217,12 +217,12 @@
   }
   function weekPanel(d) {
     const r = d.race || {}, w = r.week;
-    if (!r.live) return panel('This week\'s oil call', 'race', 'See the race', fact('Waiting for real prices', '', 'Once a day this says hold, or step out for a week. It only runs in Live mode: go to Connectors and switch to Live. The oil prices are free.'));
+    if (!r.live) return panel('This week\'s oil call', 'race', 'See the race', fact('Waiting for real prices', '', 'Once a day this says whether the test pot keeps its oil or steps out for a week. It only runs in Live mode: go to Connectors and switch to Live. The oil prices are free.'));
     if (!w) return panel('This week\'s oil call', 'race', 'See the race', fact('Getting ready', '', 'The first call comes when the first day of prices is in. The app tries every hour.'));
-    const kids = [['USO', 'US oil'], ['BNO', 'Brent oil']].map(([f, name]) => fact(name, w.drop[f] ? 'STEP OUT' : w.own[f] < 1 ? 'STAY PARTLY OUT' : 'HOLD',
-      w.drop[f] ? `The rules call a drop within a week. The pretend pot owns ${Math.round(w.own[f] * 100)}% now.` : w.own[f] < 1 ? `No new drop call, but one from the last five trading days still counts. The pretend pot owns ${Math.round(w.own[f] * 100)}%.` : 'No drop is called, so the pretend pot keeps its oil.'));
-    kids.push(fact('Drop calls checked so far', w.calls_checked ? `${w.calls_right} of ${w.calls_checked} right` : 'none yet', w.calls_checked ? `Oil fell in ${w.moments_down} of all ${w.moments} weeks checked, so a good caller must beat that. Few calls prove nothing.` : 'A call can be checked six trading days later.'));
-    kids.push(fact('What this is', 'a test', `Made from prices up to ${w.day}. It is being tested with pretend money. It never trades and it is not advice.`));
+    const kids = [['USO', 'US oil'], ['BNO', 'Brent oil']].map(([f, name]) => fact(name, w.drop[f] ? 'the test pot steps out' : w.own[f] < 1 ? 'the test pot stays partly out' : 'the test pot keeps its oil',
+      w.drop[f] ? `The rules call a drop within a week. The pretend pot owns ${Math.round(w.own[f] * 100)}% now.` : w.own[f] < 1 ? `No new drop call, but one from the last five trading days still counts. The pretend pot owns ${Math.round(w.own[f] * 100)}%.` : 'No drop is called for the coming week.'));
+    kids.push(fact('Drop calls checked so far', w.calls_checked ? `${w.calls_right} of ${w.calls_checked} right` : 'none yet', w.calls_checked ? `Without any call, oil was lower a week later in ${w.moments_down} of ${w.moments} checks, so a good caller must beat that. Checks are made every day for both oils and overlap, so few calls prove nothing.` : 'A call can be checked six trading days later.'));
+    kids.push(fact('What this is', 'a test', `Made from prices up to ${w.day}. It looks at prices only, not at the ships. It is being tested with pretend money. It never trades and it is not advice.`));
     return panel('This week\'s oil call', 'race', 'See its score in the race', ...kids);
   }
   function botPanel(d) {
@@ -293,7 +293,7 @@
       el('button', { type: 'button', onclick: showWords }, 'What do the words mean?'),
       el('button', { type: 'button', onclick: () => navigate('dashboard') }, 'The numbers screen')));
     frag.append(el('h3', { class: 'tw-today-h' }, 'The long version: everything, explained'));
-    [weekPanel, shipsPanel, oilPanel, signalPanel, pricesPanel, botPanel, peoplePanel, dataPanel, worldPanel].forEach((fn) => { try { const pnl = fn(d); if (pnl) frag.append(pnl); } catch (e) { frag.append(el('p', { class: 'tw-today-sub' }, 'One section could not be built: ' + e.message)); } });
+    [shipsPanel, oilPanel, signalPanel, pricesPanel, weekPanel, botPanel, peoplePanel, dataPanel, worldPanel].forEach((fn) => { try { const pnl = fn(d); if (pnl) frag.append(pnl); } catch (e) { frag.append(el('p', { class: 'tw-today-sub' }, 'One section could not be built: ' + e.message)); } });
     frag.append(el('h3', { class: 'tw-today-h' }, 'The words'));
     frag.append(el('div', { class: 'tw-tp' }, el('div', { class: 'tw-tp-body' }, ...WORDS.map(([w, m]) => fact(w, '', m)))));
     frag.append(el('p', { class: 'tw-today-foot' }, `This page only reads. It cannot place, suggest or change a trade. Updated ${when(new Date().toISOString())}; it refreshes itself every 30 seconds.`));
