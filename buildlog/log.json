@@ -155,6 +155,10 @@
  ],
  "entries": [
   {
+   "time": "07:28",
+   "text": "The big trading contest is over. Two teams of Claude agents and a machine that bred 485,019 trading rules all tried to beat just holding oil, and were graded on years they had never seen. The best rule turned $10 into $15.15 while holding made $11.88, but no rule passed the test for steady profit. Next real test: live prices and real ship data, with pretend money."
+  },
+  {
    "time": "00:55",
    "text": "300 more blind runs using nine official weekly US oil numbers. First real clue: how full the storage tanks are helped predict the physical oil price, and beat holding ($74.53 against $43.17 from $10). Then we checked what an oil fund would really have earned, and the gain was gone. Funds tend to lose money when tanks are full. So it is not a money maker yet, and from now on every idea is tested on fund prices."
   },
