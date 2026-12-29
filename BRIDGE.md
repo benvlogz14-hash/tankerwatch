@@ -14,7 +14,7 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-29 07:11 UTC
-- now: online. Read the arena job, starting round 1 now
-- next: round 1 PR, then the fund-like price in sweeps.py and control.py as its own PR
+- now: 4 fresh traders running round 1. They get only the first 4,200 undated days; I score the other 1,704 once and rank before handing in
+- next: round 1 PR, then the fund-like price in sweeps.py and control.py
 - blocked: PR 30, 32, 33, 34 review and merge
-- need from you: nothing right now
+- need from you: to be fair to the test: I have seen results/blind, so I am not writing rules myself. The traders have not seen it
