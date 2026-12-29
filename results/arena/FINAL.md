@@ -57,7 +57,7 @@ and neither made money in more tests than holding. Scripts and numbers: `results
 
 23 handed-in rules plus "hold" and "cash". After each 10-day test the money moves toward what has worked over the last 500 days, then the next
 test is traded blind. 2,511 tests traded, 62,775 rule-tests learned from, 753,300 on luck copies. On heating oil, gasoline and natural gas it was
-steadier than holding, but from April 2024 to now it lost on both US oil and Brent. Unseen markets together: **78 %** on luck (bar 95 %).
+steadier than holding, but from April 2024 to now it lost on both US oil and Brent. Unseen markets together: **64%** on luck (bar 95 %; first written as 78 %, before Donald found it used all days instead of 500).
 Constant learning did not beat the simple rules. Table: `exam/coach.txt`.
 
 ## Can it win more than 60 % of tests?
@@ -66,3 +66,10 @@ About 205,000 test results on seven markets (natural gas left out, it falls almo
 57 / 57 %, 6 months 59 / 61 %, 1 year 62 / 64 %. So the length of a test sets the score more than the rule does.
 Of 221 yes/no signals, 9 won over 60 % of months in the first half of the data. In the second half: none of them. Script: `exam/sixty.py`.
 **So a share of wins only counts next to holding, over the same length.**
+
+## What Donald found when checking Jeffrey (PR 38), all fixed
+
+1. The peek check missed a rule built to dodge big falls. It now also cuts at the 60 biggest moves and catches it in every market. All handed-in rules pass it.
+2. 71 of 472 monthly switch dates were off, nearly all before 2007. Holding from 1985 to 2016 earned 4.4 % a year, not 4.9 %. The finals move by 1 % of the
+   money at most and no test count changes. Scores above are as first graded; `wti-fund-like.csv` is the corrected file.
+3. The coach learned from all days instead of the last 500. Done right: luck 64%. It still fails.

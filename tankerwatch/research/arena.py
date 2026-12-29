@@ -35,9 +35,11 @@ def wishes(rule, d: pd.DataFrame) -> np.ndarray:
     return np.clip(np.nan_to_num(w), 0, 1)
 
 
-def peeks(rule, d: pd.DataFrame, w: np.ndarray, checks: int = 12) -> bool:
-    """True if hiding later days changes an earlier wish."""
-    return any(not np.allclose(wishes(rule, d.iloc[:c]), w[:c], atol=1e-6) for c in np.linspace(len(d) * 0.3, len(d) - 1, checks).astype(int))
+def peeks(rule, d: pd.DataFrame, w: np.ndarray, checks: int = 12, moves: int = 60) -> bool:
+    """True if hiding later days changes an earlier wish. Cuts on evenly spread days and just before the biggest price moves."""
+    big = np.argsort(-d["price"].pct_change().abs().fillna(0).to_numpy())[:moves]
+    cuts = {int(c) for c in np.linspace(len(d) * 0.3, len(d) - 1, checks)} | {int(c) - k for c in big for k in (0, 1)}
+    return any(not np.allclose(wishes(rule, d.iloc[:c]), w[:c], atol=1e-6) for c in sorted(cuts) if c > 30)
 
 
 def exam(rule, d: pd.DataFrame, start: int = 750, tests: int = 100, luck: int = 500) -> dict[str, Any]:
