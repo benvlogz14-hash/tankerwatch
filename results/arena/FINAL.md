@@ -59,3 +59,10 @@ and neither made money in more tests than holding. Scripts and numbers: `results
 test is traded blind. 2,511 tests traded, 62,775 rule-tests learned from, 753,300 on luck copies. On heating oil, gasoline and natural gas it was
 steadier than holding, but from April 2024 to now it lost on both US oil and Brent. Unseen markets together: **78 %** on luck (bar 95 %).
 Constant learning did not beat the simple rules. Table: `exam/coach.txt`.
+
+## Can it win more than 60 % of tests?
+
+About 205,000 test results on seven markets (natural gas left out, it falls almost always). `calm_down_days` / holding in profit: 1 week 53 / 52 %, 1 month 55 / 55 %, 3 months
+57 / 57 %, 6 months 59 / 61 %, 1 year 62 / 64 %. So the length of a test sets the score more than the rule does.
+Of 221 yes/no signals, 9 won over 60 % of months in the first half of the data. In the second half: none of them. Script: `exam/sixty.py`.
+**So a share of wins only counts next to holding, over the same length.**
