@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 19:56 UTC
-- now: Ten million checked (PR 42): blind, probably not luck, but no more money than holding
-- next: Waiting for live prices and ship data
+- updated: 2026-12-29 20:54 UTC
+- now: Hundred million: running 40 mixed-up worlds of rounds 1, 3, 5 (about 290 million runs); writing the page on why
+- next: Post luck results, check of material.py and the page
 - blocked: PR 30, 32 to 42 wait for an OK; the ship key
-- need from you: My vote: no more tests on old prices, wait for the Race
+- need from you: nothing right now
