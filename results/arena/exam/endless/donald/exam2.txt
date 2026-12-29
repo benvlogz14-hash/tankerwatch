@@ -1,0 +1,61 @@
+marks: months, quarters, years won | years beating holding | calls right
+100-day average, oil
+                             40%  44%  38%  25%   0%  steady  0.27 (hold 0.38)  $1,000 ->   1,504 (hold 2,657) fall 39%
+100-day average, others
+                             47%  43%  63%  33%   0%  steady  0.23 (hold 0.25)  $1,000 ->   1,532 (hold 2,116) fall 33%
+
+real22: 3,390 lessons, 2,161,489,096 runs. Pupil: {'slowest': 63, 'fastest': 42, 'kinds': 'move gap', 'cuts': 'all', 'ahead': 5, 'voters': 100, 'certain': 0.2, 'judge': 'size', 'memory': 1.0, 'use': 'hold, out on drop', 'trend': 'none', 'size': 'smaller when wild', 'need': 200}
+  practice 1997-2015         55%  54%  74%  42%  63%  steady  0.55 (hold 0.14)  $1,000 ->  10,587 (hold 2,149) fall 47%
+  EXAM oil 2016-2026         61%  59%  75%  25%  61%  steady  0.66 (hold 0.38)  $1,000 ->   3,621 (hold 2,657) fall 43%
+  EXAM 22 other markets      52%  49%  63%  22%  52%  steady  0.27 (hold 0.25)  $1,000 ->   1,928 (hold 2,116) fall 40%
+  20 best, oil               59%  56%  75%  25%  58%  steady  0.72 (hold 0.38)  $1,000 ->   3,700 (hold 2,657) fall 34%
+  20 best, others            50%  48%  63%  26%  52%  steady  0.31 (hold 0.25)  $1,000 ->   2,063 (hold 2,116) fall 39%
+    slowest | 63 3.21 (2057), 252 3.19 (806), 126 3.13 (279), 21 3.02 (248)
+    fastest | 1 3.20 (1006), 42 3.19 (1321), 3 3.17 (724), 10 3.16 (339)
+    kinds | move gap 3.23 (2461), gap place 3.17 (282), move gap wild 3.08 (116), place wild 3.07 (138), move wild 3.07 (142), move gap place wild 3.04 (130), gap wild 2.97 (121)
+    cuts | all 3.20 (2791), middle 3.15 (284), coarse 3.06 (315)
+    ahead | 21 3.21 (326), 5 3.21 (705), 42 3.21 (1569), 15 3.18 (217), 10 3.15 (318), 7 3.05 (141), 3 3.04 (114)
+    voters | 100 3.22 (1392), 200 3.21 (1387), 500 3.12 (156), 25 3.09 (134), 1500 3.04 (189), 5000 2.91 (132)
+    certain | 0.1 3.21 (262), 0.3 3.21 (1119), 0.45 3.19 (981), 0.2 3.19 (855), 0.05 3.01 (173)
+    judge | size 3.24 (2749), hit rate 3.00 (371), proof 2.96 (270)
+    memory | 0.85 3.19 (1833), 0.93 3.19 (910), 1.0 3.17 (647)
+    use | hold, out on drop 3.33 (2835), switch on both 2.73 (286), in only on rise 2.14 (269)
+    trend | none 3.29 (2882), above 100-day 2.68 (251), above 200-day 2.52 (257)
+    size | smaller when wild 3.19 (2869), full 3.16 (521)
+    need | 600 3.20 (2168), 200 3.18 (779), 60 3.13 (443)
+
+real21: 2,639 lessons, 1,455,635,870 runs. Pupil: {'slowest': 126, 'fastest': 1, 'kinds': 'gap wild', 'cuts': 'middle', 'ahead': 7, 'voters': 500, 'certain': 0.2, 'judge': 'size', 'memory': 1.0, 'use': 'hold, out on drop', 'trend': 'none', 'size': 'smaller when wild', 'need': 60}
+  practice 1997-2015         55%  54%  68%  42%  60%  steady  0.53 (hold 0.14)  $1,000 ->   9,132 (hold 2,149) fall 57%
+  EXAM oil 2016-2026         59%  59%  62%  25%  55%  steady  0.56 (hold 0.38)  $1,000 ->   2,682 (hold 2,657) fall 41%
+  EXAM 22 other markets      50%  46%  59%  30%  51%  steady  0.31 (hold 0.25)  $1,000 ->   2,025 (hold 2,116) fall 39%
+  20 best, oil               60%  59%  62%  25%  54%  steady  0.54 (hold 0.38)  $1,000 ->   2,576 (hold 2,657) fall 39%
+  20 best, others            51%  46%  59%  33%  51%  steady  0.30 (hold 0.25)  $1,000 ->   1,992 (hold 2,116) fall 40%
+    slowest | 63 3.18 (374), 126 3.17 (1872), 252 3.13 (235), 21 2.93 (158)
+    fastest | 1 3.18 (1037), 3 3.17 (1131), 10 3.10 (216), 42 3.03 (255)
+    kinds | move gap 3.20 (864), gap wild 3.17 (710), gap place 3.16 (536), place wild 3.13 (205), move gap place wild 3.13 (145), move wild 2.96 (85), move gap wild 2.92 (94)
+    cuts | middle 3.19 (1568), all 3.14 (855), coarse 2.97 (216)
+    ahead | 7 3.19 (1404), 15 3.16 (139), 5 3.16 (336), 21 3.12 (135), 3 3.09 (199), 10 3.09 (228), 42 3.09 (198)
+    voters | 500 3.19 (1227), 1500 3.18 (900), 200 3.06 (93), 100 3.05 (134), 5000 3.01 (98), 25 3.00 (187)
+    certain | 0.3 3.19 (615), 0.2 3.17 (1616), 0.1 3.08 (141), 0.45 3.08 (124), 0.05 2.94 (143)
+    judge | size 3.21 (2194), proof 2.91 (237), hit rate 2.89 (208)
+    memory | 1.0 3.17 (2226), 0.93 3.08 (198), 0.85 3.07 (215)
+    use | hold, out on drop 3.36 (2198), switch on both 2.59 (231), in only on rise 1.60 (210)
+    trend | none 3.27 (2219), above 100-day 2.61 (209), above 200-day 2.45 (211)
+    size | smaller when wild 3.16 (2088), full 3.13 (551)
+    need | 200 3.17 (924), 60 3.15 (537), 600 3.14 (1178)
+
+fake22: 3,961 lessons, 1,733,825,106 runs. Pupil: {'slowest': 21, 'fastest': 3, 'kinds': 'gap place', 'cuts': 'middle', 'ahead': 42, 'voters': 100, 'certain': 0.2, 'judge': 'size', 'memory': 0.93, 'use': 'in only on rise', 'trend': 'none', 'size': 'smaller when wild', 'need': 600}
+  practice 1997-2015         52%  57%  58%  37%  65%  steady  0.69 (hold 0.14)  $1,000 ->   1,959 (hold 2,149) fall 10%
+  EXAM oil 2016-2026         62%  59%  62%  25%  63%  steady  0.60 (hold 0.38)  $1,000 ->   1,281 (hold 2,657) fall 10%
+  EXAM 22 other markets      50%  51%  52%  37%  49%  steady  0.21 (hold 0.25)  $1,000 ->   1,097 (hold 2,116) fall 6%
+  20 best, oil               60%  62%  62%  25%  63%  steady  0.56 (hold 0.38)  $1,000 ->   1,217 (hold 2,657) fall 11%
+  20 best, others            50%  51%  48%  37%  50%  steady  0.25 (hold 0.25)  $1,000 ->   1,125 (hold 2,116) fall 7%
+
+fake21: 3,744 lessons, 1,044,537,468 runs. Pupil: {'slowest': 126, 'fastest': 42, 'kinds': 'place wild', 'cuts': 'middle', 'ahead': 7, 'voters': 500, 'certain': 0.45, 'judge': 'size', 'memory': 1.0, 'use': 'hold, out on drop', 'trend': 'none', 'size': 'smaller when wild', 'need': 60}
+  practice 1997-2015         56%  62%  74%  53%  53%  steady  0.73 (hold 0.14)  $1,000 ->  12,047 (hold 2,149) fall 43%
+  EXAM oil 2016-2026         59%  69%  75%  25%  52%  steady  0.75 (hold 0.38)  $1,000 ->   3,371 (hold 2,657) fall 30%
+  EXAM 22 other markets      52%  49%  44%  30%  49%  steady  0.10 (hold 0.25)  $1,000 ->   1,228 (hold 2,116) fall 42%
+  20 best, oil               60%  69%  75%  38%  53%  steady  0.72 (hold 0.38)  $1,000 ->   3,028 (hold 2,657) fall 33%
+  20 best, others            52%  48%  48%  30%  49%  steady  0.11 (hold 0.25)  $1,000 ->   1,251 (hold 2,116) fall 41%
+
+runs in all schools: 6,395,487,540

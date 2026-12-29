@@ -25,6 +25,21 @@ The pupils were committed before the exam was opened (657532d). Without Jeffrey'
 | slowest price move | 63 days | **252 days** | 63 days | 126 and 252 |
 | forget old years | no | **yes** | no | yes |
 
+# Schools 21 and 22 (round 2, `TW_ALL=1`): 6,395,487,540 runs, not passed
+
+Learned from 26 markets, graded on weeks won. These years were already opened, so this is practice, not an exam. Output: `exam2.txt`, oil 2016 to 2023.
+
+| | months | years | $1,000 (holding) | steady (holding) | 22 other markets, steady (0.25) |
+|---|---|---|---|---|---|
+| real school 21 | 59 % | 62 % | $2,682 ($2,657) | 0.56 (0.38) | 0.31 |
+| real school 22 | 61 % | 75 % | $3,621 ($2,657) | 0.66 (0.38) | 0.27 |
+| **fake** school 21 | 59 % | 75 % | $3,371 ($2,657) | **0.75** (0.38) | 0.10 |
+| **fake** school 22 | 62 % | 62 % | $1,281 ($2,657) | 0.60 (0.38) | 0.21 |
+
+- **On oil the steadiest pupil of the four came from a fake school.** Eight years of one market cannot tell skill from luck.
+- **On the 22 other markets there is a small sign of something real:** all six real pupils I have the numbers for (rounds 1 and 2) were a little steadier than holding there (0.26 to 0.34 against 0.25),
+  and five of six fake pupils were not. The sixth fake was hardly ever invested. It is a smoother ride, not more money: $1,818 to $2,262 against $2,116.
+
 # Was "oil by rule, stocks, bonds, gold" a lucky choice of four? (`spread_check.py`, `spread_check.txt`)
 
 **Partly. Spreading really does make falls smaller, but the 60 % was chosen with hindsight, and oil is not what earns the money.**
