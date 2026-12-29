@@ -80,3 +80,21 @@ Every score, trade count and daily balance is in the JSON file. Run it again wit
 
 The next-day model was right 50.1 % and 50.5 % of the time; always saying "up" was right 51.8 % and 51.6 %.
 **Past prices alone did not predict the next day.** More tuning on this data is not evidence. New information (ships) would be.
+
+## Weekly US oil numbers: 300 blind runs, then the same on fund-like prices
+
+Nine official EIA series (`eia-weekly.csv`: storage, imports, exports, production, refining, use). Code: `tankerwatch/research/stocks.py`; the
+learners were committed before the data was opened, the wider list of series and the study were added after. "Better than wrong years" is the
+share of 200 reruns on shifted years that the real data beat. $10 at the start, main learner ("crowd"):
+
+| Group | physical oil price, 1993-2026 | better than wrong years | what a fund would earn, 1992-2024 | better than wrong years |
+|---|---|---|---|---|
+| storage | $74.53 | 100% | $10.82 | 36% |
+| movement | $11.92 | 38% | $15.99 | 72% |
+| everything | $42.22 | 97% | $13.35 | 44% |
+| just holding | $43.17 | | $19.15 | |
+
+**Storage helped predict the physical oil price, but the bot cannot buy physical oil.** The likely reason the gain vanishes: when tanks are full, later
+delivery costs more than oil today, so a fund pays more at each monthly switch. `wti-fund-like.csv` is the second futures contract rolled at expiry
+(EIA, ends April 2024, no fund fees). The weekly files contain later corrections by the EIA.
+**Test every future idea on the fund-like prices, not the physical price.**
