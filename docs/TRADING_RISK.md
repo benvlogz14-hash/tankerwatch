@@ -111,6 +111,12 @@ account. No broker lets a web link fill in the quantity reliably, so the link on
 for the symbol; if the page does not open on the symbol, search for it there. The URL shapes were
 written from public knowledge and may change when a broker redesigns its site.
 
+**When there are no buttons.** The window says why, and offers no link and no copy button, for a trade
+made on made-up data (simulation or hybrid mode), a trade from a replay, an order that was never
+filled, and any buy while the data check (briefing) is not ready right now. A real trade always
+carries two reminders: buy with your own cash and never on margin, and (until the verdict is
+`eligible`) that the practice run is not finished.
+
 **The rules do not change.** Only USO and BNO can be handed over, and only `buy` or `sell` (never a
 short sale): anything else is refused with a 422 (R1/R2). A hand-off built from a bot order says
 whether a briefing sat behind it (R5); a hand-off you typed in yourself carries the warning

@@ -10,6 +10,8 @@ Rules that bind here (docs/TRADING_RISK.md):
   ``short`` / ``sell_short`` side, or any other symbol, is a ``ValueError``; a plain ``sell`` closes a long.
 * R5: a hand-off built from a bot order echoes whether a briefing sat behind it (``source.has_briefing``). A
   hand-off the person typed in by hand carries a warning saying no briefing sits behind it.
+* No link at all for a trade made on simulated data, in a replay, or never filled, nor for a buy while the current
+  briefing is not ready (``blocked``; decided in ``api.api_trading_handoff``).
 * R7 is untouched: these links never move TankerWatch's own money and never carry a key.
 
 URL shapes: the templates below were written from public knowledge of each broker's website and were NOT
@@ -54,6 +56,16 @@ MY_BROKER_CHOICES: tuple[str, ...] = ("none", *BROKER_APPS.keys())
 FOOTER = ("These buttons only open your broker's page for the symbol. You type the amount and press the "
           "broker's own button. TankerWatch sends nothing through them.")
 
+#: Many broker accounts lend by default ("margin"), and the size was worked out for a $100,000 practice account.
+CASH_ONLY = ("Never borrow: buy only what the cash in your own account can pay for, and do not use margin. This size was "
+             "worked out for a $100,000 practice account, so it may be far too big for yours.")
+
+#: Why a trade may not be copied to a real account at all.
+MADE_UP = ("It rests on made-up data (simulation), so there is nothing real behind it. Copying it would risk real "
+           "money on an invented signal. The broker buttons appear only in live mode.")
+REPLAY = "This trade was made in a replay of past days, so its price is long gone. It cannot be copied to a broker."
+NOT_FILLED = "This order never went through here, so there is no trade to copy."
+
 _SIDES = {"buy": "BUY", "sell": "SELL"}
 
 
@@ -92,8 +104,11 @@ def broker_url(app_id: str, symbol: str) -> str:
 
 
 def build_handoff(symbol: str, side: str, qty: float, price: float | None = None, my_broker: str | None = None,
-                  source: dict | None = None) -> dict[str, Any]:
-    """Plain words + broker links for one trade. See the module docstring for the rules."""
+                  source: dict | None = None, blocked: str | None = None, extra: list[str] | None = None) -> dict[str, Any]:
+    """Plain words + broker links for one trade. See the module docstring for the rules.
+
+    ``blocked`` is the reason this trade must not be copied to a real account: the words stay, the links go.
+    ``extra`` warnings come first."""
     sym = _symbol(symbol)
     sd = _side(side)
     q = _qty(qty)
@@ -109,7 +124,7 @@ def build_handoff(symbol: str, side: str, qty: float, price: float | None = None
     if mine not in MY_BROKER_CHOICES:
         mine = "none"
     links: list[dict[str, Any]] = []
-    for app_id, app in BROKER_APPS.items():
+    for app_id, app in (() if blocked else BROKER_APPS.items()):
         entry = {"id": app_id, "name": app["name"], "url": broker_url(app_id, sym), "note": app["note"]}
         if app_id == mine:
             entry["mine"] = True
@@ -118,7 +133,9 @@ def build_handoff(symbol: str, side: str, qty: float, price: float | None = None
             links.append(entry)
 
     src: dict[str, Any] = dict(source) if source else {"kind": "typed"}
-    warnings: list[str] = []
+    warnings: list[str] = list(extra or [])
+    if sd == "buy":
+        warnings.append(CASH_ONLY)
     if src.get("kind") == "typed":
         warnings.append("This is your own idea, not the bot's: no briefing sits behind it.")
     elif "has_briefing" in src and not src.get("has_briefing"):
@@ -129,4 +146,4 @@ def build_handoff(symbol: str, side: str, qty: float, price: float | None = None
     warnings.append(FOOTER)
 
     return {"symbol": sym, "side": sd, "qty": q, "price": px, "notional": notional, "text": text,
-            "links": links, "warnings": warnings, "source": src}
+            "links": links, "warnings": [] if blocked else warnings, "source": src, "blocked": blocked}

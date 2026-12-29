@@ -21,7 +21,7 @@ import json
 import logging
 import uuid
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -980,6 +980,49 @@ def create_app() -> FastAPI:
                 return float(lp.close)
         return None
 
+    async def _handoff_check(request: Request, handoff: Any, symbol: str, side: str,
+                             order: Optional[dict[str, Any]] = None) -> tuple[Optional[str], list[str]]:
+        """(why this trade must not be copied to a real account or None, extra warnings). Made-up data, a replay or an
+        unfilled order never gets a link; a buy also needs a briefing that is ready now (R5). A sell needs no briefing:
+        getting out is always allowed."""
+        if order and order.get("replay_id"):
+            return handoff.REPLAY, []
+        stored: Any = None
+        if order and order.get("briefing_json"):
+            with contextlib.suppress(ValueError, TypeError):
+                stored = json.loads(order["briefing_json"])
+        if settings.get("data_mode") != "live" or (isinstance(stored, dict) and stored.get("simulated")):
+            return handoff.MADE_UP, []
+        if order and order.get("status") not in ("filled", "partial"):
+            return handoff.NOT_FILLED, []
+        bot_mod = lazy("trading.bot")
+        if str(side).strip().lower() == "buy":
+            try:
+                now = await bot_mod.build_briefing(db_of(request), str(symbol).strip().upper())
+            except Exception as e:  # noqa: BLE001
+                log.warning("handoff: briefing failed: %s", type(e).__name__)
+                now = {}
+            if now.get("simulated"):
+                return handoff.MADE_UP, []
+            if now.get("ready") is not True:
+                why = "; ".join(str(b) for b in now.get("blockers") or []) or "the data check could not be read"
+                return f"The ship and market data are not good enough to buy on right now: {why}.", []
+        extra: list[str] = []
+        try:
+            verdict = (await bot_mod.practice_report(db_of(request), settings, bot_or_none(request))).get("verdict")
+        except Exception:  # noqa: BLE001
+            verdict = None
+        if verdict != "eligible":
+            extra.append("The practice run is not finished, so nobody knows yet whether these trades make money. "
+                         "Your own rule is no real money until it is.")
+        if order and str(side).strip().lower() == "buy":
+            with contextlib.suppress(ValueError, TypeError):
+                ts = datetime.fromisoformat(str(order["ts"]).replace("Z", "+00:00"))
+                days = (datetime.now(timezone.utc) - ts).days
+                if days >= 1:
+                    extra.append(f"This trade is {days} day{'s' if days > 1 else ''} old. The signal may have changed since.")
+        return None, extra
+
     @app.get("/api/trading/handoff")
     async def api_trading_handoff(request: Request, order_id: Optional[str] = Query(None, max_length=64),
                                   symbol: Optional[str] = Query(None, max_length=12),
@@ -988,7 +1031,7 @@ def create_app() -> FastAPI:
         """Plain words + "open my broker" links for one trade, so the person places it by hand in their own
         broker app. TankerWatch sends nothing through these links. ``order_id`` mirrors a stored order (any
         account, any book); else ``symbol`` + ``side`` + ``qty`` describe a trade the person typed in (source
-        kind ``typed``). 404 unknown order; 422 for a symbol outside USO/BNO, a short side or a bad quantity."""
+        kind ``typed``). ``blocked`` says why a trade gets no links (see ``_handoff_check``). 404 unknown order; 422 for a symbol outside USO/BNO, a short side or a bad quantity."""
         try:
             handoff = lazy("trading.handoff")
         except ImportError as e:
@@ -1007,12 +1050,15 @@ def create_app() -> FastAPI:
                 price = float(frow[0]) if frow and frow[0] else await _last_mark(request, str(o["symbol"]).upper())
                 src = {"order_id": o["id"], "account": o.get("account") or "bot",
                        "has_briefing": bool(o.get("briefing_json"))}
-                return handoff.build_handoff(o["symbol"], o["side"], o["qty"], price, my_broker, src)
+                blocked, extra = await _handoff_check(request, handoff, o["symbol"], o["side"], o)
+                return handoff.build_handoff(o["symbol"], o["side"], o["qty"], price, my_broker, src, blocked, extra)
             if not (symbol and side and qty is not None):
                 raise HTTPException(422, "give either order_id, or symbol + side + qty")
             sym = symbol.strip().upper()
             price = await _last_mark(request, sym) if sym in TRADABLE_ALLOWED else None
-            return handoff.build_handoff(symbol, side, qty, price, my_broker, {"kind": "typed"})
+            handoff.build_handoff(symbol, side, qty)      # refuse a bad trade (422) before any data check
+            blocked, extra = await _handoff_check(request, handoff, symbol, side)
+            return handoff.build_handoff(symbol, side, qty, price, my_broker, {"kind": "typed"}, blocked, extra)
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
 

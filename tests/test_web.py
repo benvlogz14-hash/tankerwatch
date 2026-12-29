@@ -430,6 +430,11 @@ def test_handoff_modal_opens_from_the_orders_table_and_today(static_server, tmp_
       });
       await page.keyboard.press('Escape'); await page.waitForTimeout(100);
       const closed = await page.evaluate(() => !document.getElementById('tw-ho-modal'));
+      // a trade on made-up data: the reason, and neither a link nor a copy button
+      await page.route('**/api/trading/handoff**', (r) => json(r, Object.assign({}, handoff, { blocked: 'It rests on made-up data.' })));
+      await page.click('#orders-body button.tw-ho-open'); await page.waitForSelector('#tw-ho-blocked');
+      const blocked = await page.evaluate(() => ({ text: document.getElementById('tw-ho-blocked').textContent, links: document.querySelectorAll('a.tw-ho-link').length, copy: !!document.getElementById('tw-ho-copy') }));
+      await page.keyboard.press('Escape');
       // Today's bot panel: "Last trades" lines carry the same button
       await page.evaluate(() => { location.hash = '#today'; });
       await page.waitForSelector('#screen-today button.tw-ho-open', { timeout: 10000 });
@@ -438,7 +443,7 @@ def test_handoff_modal_opens_from_the_orders_table_and_today(static_server, tmp_
       await page.setViewportSize({ width: 390, height: 800 });
       await page.click('#screen-today button.tw-ho-open'); await page.waitForSelector('#tw-ho-modal');
       const narrow = await page.evaluate(() => { const r = document.querySelector('#tw-ho-modal .tw-ho').getBoundingClientRect(); return r.right <= 390 && r.width > 200; });
-      console.log(JSON.stringify({ errors, table, modal, closed, today, narrow, handoffQuery, saved, unlockedPaper }));
+      console.log(JSON.stringify({ errors, table, modal, closed, blocked, today, narrow, handoffQuery, saved, unlockedPaper }));
       await browser.close();
     })().catch((e) => { console.error(e); process.exit(2); });
     """
@@ -460,6 +465,7 @@ def test_handoff_modal_opens_from_the_orders_table_and_today(static_server, tmp_
     assert all(x == "_blank|noopener noreferrer" for x in m["targets"])
     assert "TankerWatch sends nothing through them." in m["body"] and "Practice trade" in m["body"]
     assert out["closed"] is True
+    assert out["blocked"] == {"text": "Do not copy this trade. It rests on made-up data.", "links": 0, "copy": False}
     assert out["today"]["buttons"] >= 1 and "cannot place, suggest or change a trade" in out["today"]["foot"]
     assert out["narrow"] is True
 
