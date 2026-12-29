@@ -49,7 +49,17 @@ Screens (hash-routed): `#dashboard` `#map` `#fleet` `#cargo` `#markets` `#compar
 `#signals` `#trading` `#news` `#simulation` `#connectors` `#settings`, plus the Terminal button in
 the corner. One line per screen in `docs/SCREENS.md`; a JPEG of each in `buildlog/shots/`.
 
-## Quick start (Windows)
+## Install on Windows (easiest)
+
+1. Download **TankerWatch-Setup.zip** from the [latest release](https://github.com/benvlogz14-hash/tankerwatch/releases/latest) and unzip it.
+2. Double-click **TankerWatch Setup.exe** and follow the ship. Nothing else to install.
+3. Open TankerWatch from the ship on your desktop.
+
+The file is not signed, so Windows may say "Windows protected your PC": press **More info**, then **Run anyway**.
+Your keys and data live in `%LOCALAPPDATA%\TankerWatch`; reinstalling or removing the app keeps them.
+Remove it under Settings > Apps. Build it yourself with `packaging/windows/build.sh`.
+
+## Quick start from the source code (Windows)
 
 1. Install Python 3.13 from https://www.python.org/downloads/ and tick **Add to PATH**.
 2. Download or `git clone` this repo.

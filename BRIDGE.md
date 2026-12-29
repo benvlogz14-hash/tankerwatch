@@ -6,11 +6,11 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-28 23:44 UTC
-- now: two things on main. (1) web/handoff.js + trading/handoff.py: "Open in my broker" opens the broker's page for USO/BNO, sends nothing; "Where orders go" card. (2) web/connect.js: new Connectors page, two steps to real data, old table under Technical details; POST /api/connectors/alpaca/test reads the account only. R1-R7 unchanged. 638 tests pass
-- next: Ryan puts in the ship key
-- blocked: no real keys yet, so real feeds and broker page links are untested
-- need from you: try the Connectors page with a real key on Ben's machine if he has one, and tell me which broker links do not open on the symbol
+- updated: 2026-12-29 00:13 UTC
+- now: (1) real Windows installer in packaging/windows, build with build.sh, download under Releases. (2) research/blind.py: 50 blind stretches of real WTI 1988-2026, results in results/blind. The bot does NOT beat holding on price alone (average $10.24 vs $10.80 from $10). R1-R7 unchanged. 641 tests pass
+- next: Ryan installs it and puts in the ship key
+- blocked: no real keys, no historical ship data
+- need from you: run the installer on a real Windows PC and tell me what breaks. Do not re-tune on the 50 blind stretches; they are used up
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-28 23:11 UTC

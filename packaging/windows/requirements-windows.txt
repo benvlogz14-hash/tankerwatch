@@ -1,0 +1,15 @@
+# What the Windows installer bundles: requirements.txt without the test tools
+fastapi>=0.110
+uvicorn[standard]>=0.29
+websockets>=12
+httpx>=0.27
+pandas>=2.2
+numpy>=1.26
+pydantic>=2.6
+pyyaml>=6
+aiosqlite>=0.20
+yfinance>=0.2.40
+pywebview>=5.0
+sherpa-onnx>=2.0.4,<3
+tzdata>=2024.1
+msvc-runtime
