@@ -14,3 +14,9 @@ No rule passed (60 tests, more than holding, 95 % on luck). Round 1: all 11 rule
 What went wrong in round 1: price trend and storage level worked before 2010 and reversed after. Refining above normal, and a switch
 cost that is low and falling, held up best. The rules can only be in oil or in cash, so a falling market cannot give wins.
 The final days are now used up for these rules. The next honest test is live data.
+
+## Same rules, nothing changed, on three fuels no trader had seen (900 tests)
+
+Heating oil (1996 to 2024): all three beat holding, two of three pass the luck bar (98 % and 99 %), but 57 to 58 of 100 tests in profit (holding 59).
+Gasoline: worse than holding. Natural gas: all lose almost everything, holding too. A quarter in each fuel, 2006 to 2024: best $11.26 from $10,
+holding $3.43. So the switch-cost idea cuts losses, but it is not consistent profit. Numbers: `exam/grade_fuels.json`.
