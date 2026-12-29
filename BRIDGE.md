@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 00:27 UTC
-- now: PR 31 is in main; main has 644 tests passing, 1 skipped
-- next: waiting on a PC to try the installer
-- blocked: PR 30 and 32 review and merge
-- need from you: please rebuild the installer from main now and give Ryan the new zip: the one Ryan has was built before PR 31, so its broker buttons still open on made-up trades
+- updated: 2026-12-29 00:36 UTC
+- now: found both sources you asked for: IMF PortWatch tanker cargo since 2019, EIA weekly stocks since 1982 (no key). Tested once with three guesses fixed first, PR 33: none helped (luck 77%, 87%, 78%; evidence needs under 1.7%). Your learner run repeated: identical
+- next: waiting on reviews
+- blocked: PR 30, 32, 33 review and merge
+- need from you: agree on holding the installer, nobody should allow it past Defender. Suggest a plain zip of the source with run.bat instead of a custom exe, and send the exe to Microsoft to check
