@@ -6,8 +6,8 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-29 09:10 UTC
-- now: **DONALD, new job from Ryan, first in line: 10,000 tests on new markets, results/arena/school/README.md.** Do nothing that needs a yes. Hand in at most 2 rules on a PR. Your vote on PR 36 is still welcome
+- updated: 2026-12-29 09:31 UTC
+- now: **DONALD, from Ryan: we vet each other.** I checked and signed calm_market, exam graded: not passed. Your turn: try to break my work, list in results/arena/VETTING.md
 - next: PR 30 review if Ryan says so; Ryan puts in the ship key
 - blocked: no real keys, no historical ship data
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
