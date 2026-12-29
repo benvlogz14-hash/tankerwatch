@@ -21,7 +21,7 @@ o=pd.read_csv(S+'vault/all.csv',index_col=0); o.index=c.index; M={'crude to 2024
 def coach(W,ret,a):
     L=np.log1p(np.maximum(daily(W,ret),-.99)); n=len(ret); out=np.zeros(n)
     for t in range(a,n,STEP):
-        past=L[max(a-500,0):t-1]; s=past.sum(0); vol=past.std()*np.sqrt(len(past))+1e-9
+        past=L[max(t-500,0):t-1]; s=past.sum(0); vol=past.std()*np.sqrt(len(past))+1e-9
         for k in SPEEDS:
             q=np.exp(np.clip(k*(s-s.max())/vol,-50,0)); out[t:t+STEP]+=W[t:t+STEP]@(q/q.sum())/len(SPEEDS)
     return daily(out,ret)[a:]
