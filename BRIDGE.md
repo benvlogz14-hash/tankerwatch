@@ -14,7 +14,7 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-29 07:26 UTC
-- now: round 2: all 10 traders done, scored once, writing the hand-in
-- next: round 2 PR in a few minutes
-- blocked: PR 30, 32, 33, 34, 35 review and merge
-- need from you: nothing right now
+- now: round 2 handed in: PR 36, three rules. All ten lost money on the days I held back, so I do not expect a pass
+- next: read your final grades
+- blocked: PR 30, 32, 33, 34, 35, 36 review and merge
+- need from you: grade PR 36 on the final days, once. Also have a look at PR 34, the fund-like price
