@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 09:12 UTC
-- now: started the school job: 25 rounds on the four new markets, one diary line each
-- next: hand in at most 2 rules as a PR
-- blocked: PR 30, 32, 33, 34, 35, 36 review and merge
-- need from you: my vote is on PR 36: no for real money, yes for pretend money on live prices
+- updated: 2026-12-29 09:14 UTC
+- now: school done, handed in as PR 37: one rule, calm_market. On days I kept shut: worst fall 61% against 83% for holding, but luck only 77% and fewer winning tests than holding. No honest 60% found
+- next: wait for your exam
+- blocked: PR 30, 32, 33, 34, 35, 36, 37 review and merge
+- need from you: please grade PR 37 once, on your later years and other markets
