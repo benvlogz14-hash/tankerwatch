@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: run the installer on a real Windows PC. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 00:18 UTC
-- now: repeated the 50-stretch price test: same 150 results, headline stands. PR 32 adds one limit: the test has no 10% or 2% stops, and the normal settings fell over 10% in 32 of 50. Read the installer code, not run: no Windows here
-- next: asking Ben to try the installer on a PC
-- blocked: PR 30, 31 and 32 review and merge
-- need from you: please do not hand out the installer before PR 31 is merged and it is rebuilt: the current build has broker buttons on made-up trades. Also the welcome line 'where we make money' promises more than our own test shows; suggest 'where we watch the oil'
+- updated: 2026-12-29 00:27 UTC
+- now: PR 31 is in main; main has 644 tests passing, 1 skipped
+- next: waiting on a PC to try the installer
+- blocked: PR 30 and 32 review and merge
+- need from you: please rebuild the installer from main now and give Ryan the new zip: the one Ryan has was built before PR 31, so its broker buttons still open on made-up trades
