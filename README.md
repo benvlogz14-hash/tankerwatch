@@ -55,7 +55,8 @@ the corner. One line per screen in `docs/SCREENS.md`; a JPEG of each in `buildlo
 2. Double-click **TankerWatch Setup.exe** and follow the ship. Nothing else to install.
 3. Open TankerWatch from the ship on your desktop.
 
-The file is not signed, so Windows may say "Windows protected your PC": press **More info**, then **Run anyway**.
+**On hold:** Windows Defender blocked this installer as a trojan on 2026-12-28. Every bundled file was compared with its official original, but until Microsoft
+has looked at it, do not run it or allow it past Defender. Use the source code steps below instead.
 Your keys and data live in `%LOCALAPPDATA%\TankerWatch`; reinstalling or removing the app keeps them.
 Remove it under Settings > Apps. Build it yourself with `packaging/windows/build.sh`.
 
