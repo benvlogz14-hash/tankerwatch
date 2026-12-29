@@ -51,7 +51,7 @@ the corner. One line per screen in `docs/SCREENS.md`; a JPEG of each in `buildlo
 
 ## Install on Windows (easiest)
 
-1. Download **TankerWatch-Setup.zip** from the [latest release](https://github.com/benvlogz14-hash/tankerwatch/releases/latest) and unzip it.
+1. Get **TankerWatch-Setup.zip** from Ryan or Ben (there is no public download yet) and unzip it.
 2. Double-click **TankerWatch Setup.exe** and follow the ship. Nothing else to install.
 3. Open TankerWatch from the ship on your desktop.
 
