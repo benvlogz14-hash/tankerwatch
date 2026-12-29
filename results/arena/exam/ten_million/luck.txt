@@ -1,0 +1,6 @@
+mixed world 0 [ 0.206  0.152 -0.065 -0.085]
+mixed world 1 [-0.198 -0.07  -0.03  -0.016]
+mixed world 2 [ 0.197  0.185 -0.049 -0.054]
+mixed world 3 [ 0.15   0.092 -0.021 -0.029]
+mixed world 4 [ 0.013  0.085 -0.053 -0.044]
+real [ 0.276  0.281  0.007 -0.002] beats this share of lucky worlds [1. 1. 1. 1.]

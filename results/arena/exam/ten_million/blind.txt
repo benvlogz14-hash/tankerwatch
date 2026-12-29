@@ -1,0 +1,5 @@
+pick: {'curve': 'none', 'trend': 'up 12 months', 'calm': 'under 1.5x', 'stop': '8%', 'trail': '25%', 'take': '40%', 'stay': 120, 'size': 'smaller when wild', 'pause': 5}
+  USO  2024-01-01 to 2026-12-28: best rule $1,000 -> 958, average of best 1000 -> 866, holding -> 2,033; better than 54% of all 115,200 rules
+  BNO  2024-01-01 to 2026-12-28: best rule $1,000 -> 1,040, average of best 1000 -> 980, holding -> 2,166; better than 60% of all 115,200 rules
+  UGA  2024-01-01 to 2026-12-28: best rule $1,000 -> 1,202, average of best 1000 -> 1,103, holding -> 1,885; better than 84% of all 115,200 rules
+  DBO  2024-01-01 to 2026-12-28: best rule $1,000 -> 1,261, average of best 1000 -> 1,072, holding -> 1,663; better than 93% of all 115,200 rules
