@@ -1,10 +1,22 @@
-# Textbook rules on real prices (Jeffrey)
+# What the books say, tested on real prices (Jeffrey)
 
-`test.py`: twelve pots (eleven published rules and holding), published settings, nothing tuned. `break_trend.py`: attempts to break the best two.
+Six agents read books and papers on trend, the futures curve, risk, oil supply, shorting and failure; a seventh checked the sources
+(`library.json`: 32 ideas with links; most were read as summaries, not in full). Then the ideas we could test were run with published settings, nothing tuned.
 
-**Best: buy at a new 55-day high, sell at a new 20-day low** (an old trend rule). $1,000 in USO+BNO from August 2011: $2,768, worst fall 34 %; holding $868.
-It beat holding on USO before 2016, USO after 2016 and BNO, at every nearby setting, and with 0.50 % costs.
+| idea | what the books say | on our prices |
+|---|---|---|
+| own oil only while next month's futures are cheaper | best reason behind it; mixed later results | **best**: $31,285 against $5,911 for holding, 1986 to April 2024, beats 99 % of 1,000 lucky copies |
+| slow trend rules | strongest record, over many markets together | 55-day high: good since 2011, but behind holding over 1986-2024 |
+| less oil when prices swing | fewer crashes, not more profit | the same |
+| buy after a drop | weak | wins often, earns little |
+| shorting | expensive and dangerous | worse everywhere, falls of 65 to 98 % |
+| pick the best of many rules | fails (7,846 rules tested on oil and USO in one study) | fails (our millions) |
+| ship tracking predicts oil prices | nobody has shown it properly | not tested: needs months of our own data |
 
-**Against it:** it beats 94 % of lucky copies, under our bar of 95 %, and it was the best of eleven, which makes luck likelier. It wins only 39 % (USO) and
-56 % (BNO) of its trades: few big wins pay for many small losses. Nearly all the profit came in 2017, 2021, 2022 and 2026. It lost to holding on nearly every
-oil company share, on gasoline, and on heating oil. These years are now used: only new live prices can test it. It runs in the Race as `new_high`.
+**Against the curve rule:** draw the line at 0.5 % instead of 0 and the edge over holding is gone. It wins 57 % of months and 61 % of years, holding 56 % and 58 %.
+It had a worst fall of 58 %. We tested about 16 ideas, and earlier work had already looked at the curve. The files end in April 2024. Only new prices can settle it.
+
+**Against the 55-day rule:** wins 39 % (USO) and 56 % (BNO) of its trades, beats 94 % of lucky copies since 2011 and 85 % since 1986.
+
+Both run in the Race with pretend money. Shorting was only studied; the founders' rules forbid it.
+Files: `test.py`, `break_trend.py`, `carry_short.py`, `break_curve.py` with their outputs; `curve.csv` is made from EIA futures prices (public).

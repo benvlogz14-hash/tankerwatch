@@ -1,0 +1,28 @@
+1. Fund-like US oil: $1,000 becomes / worst fall / months won / years won / in oil / beats luck
+   1986-06 to 2005
+     just holding                         16,656    67%   58%   68%  100%  nan%
+     curve pays you (daily)               13,263    58%   60%   60%   61%   93%
+     curve pays you (month end)           23,850    43%   64%   75%   63%   97%
+     curve pays you and trend is up       12,836    43%   65%   69%   52%   91%
+     new 55-day high rule                  4,217    49%   54%   63%   41%   73%
+   2005 to 2015
+     just holding                            493    79%   52%   52%  100%  nan%
+     curve pays you (daily)                1,282    29%   54%   71%   22%   88%
+     curve pays you (month end)              886    50%   51%   55%   23%   49%
+     curve pays you and trend is up        1,157    39%   58%   59%   18%   71%
+     new 55-day high rule                    616    53%   41%   35%   33%   33%
+   2015 to 2024-04-05
+     just holding                            718    89%   56%   47%  100%  nan%
+     curve pays you (daily)                1,834    44%   52%   61%   37%   94%
+     curve pays you (month end)            1,774    38%   57%   55%   38%   92%
+     curve pays you and trend is up        1,446    34%   57%   51%   29%   84%
+     new 55-day high rule                  1,927    28%   57%   49%   34%   92%
+2. Shorting when the trend rule is out: $1,000 becomes / worst fall
+   USO buy or stay out       2,308    36%
+   USO buy or short          1,725    69%
+   USO only short              748    83%
+   USO always short            165    97%
+   BNO buy or stay out       3,211    33%
+   BNO buy or short          1,247    65%
+   BNO only short              388    86%
+   BNO always short             63    98%

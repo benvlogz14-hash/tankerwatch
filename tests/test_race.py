@@ -29,8 +29,8 @@ def _run(p, first, last):
 
 def test_day_by_day_equals_the_arena():
     p = _prices(); j = _run(p, 1020, 1100); out = race.standings(j, p)
-    assert out["days"] == 80 and out["stage"] == "done" and out["health"]["ok"]
-    for pot in out["pots"]:
+    assert out["days"] == 80 and out["stage"] == "done" and not out["health"]["late_days"]
+    for pot in out["pots"][:-1]:                  # the curve rule needs futures prices, see below
         want = np.zeros(80)
         for s in p.values():
             w = race.RULES[pot["id"]][2](s).round(4).to_numpy()[1020:]; r = s.pct_change().to_numpy()[1020:].copy(); r[0] = 0; want += daily(w, r) / 2
@@ -85,9 +85,11 @@ def test_step_uses_finished_days_only_and_survives_no_internet(monkeypatch):
     async def fetch(today):
         seen.append(today); return {f: s[[d < today for d in s.index]] for f, s in p.items()}
 
+    async def no_curves(today): return {}
+
     async def broken(today):
         raise RuntimeError("no internet")
-    monkeypatch.setattr(race, "_prices", {}); monkeypatch.setattr(race, "fetch", broken); day = p["USO"].index[1050]; now = datetime(day.year, day.month, day.day, 15, tzinfo=timezone.utc)
+    monkeypatch.setattr(race, "_prices", {}); monkeypatch.setattr(race, "fetch", broken); monkeypatch.setattr(race, "fetch_curves", no_curves); day = p["USO"].index[1050]; now = datetime(day.year, day.month, day.day, 15, tzinfo=timezone.utc)
     assert asyncio.run(race.step(Db(), now)) == 0 and "no internet" in asyncio.run(race.status(Db(), True))["error"] and not kv
     monkeypatch.setattr(race, "fetch", fetch); assert asyncio.run(race.step(Db(), now)) == 1
     assert max(json.loads(kv[race.KEY])["days"]) < day.isoformat() and asyncio.run(race.step(Db(), now)) == 0
@@ -110,10 +112,26 @@ def test_an_older_journal_without_the_new_rule_still_works():
         for f in race.FUNDS:
             d[f].pop("new_high")
     race.record(j, {f: s.iloc[:1031] for f, s in p.items()}, _at(p["USO"].index[1030])); out = race.standings(j, p)
-    assert out["pots"][-1]["id"] == "new_high" and out["pots"][-1]["money"] == 1000 and out["days"] == 11
+    assert out["pots"][3]["id"] == "new_high" and out["pots"][3]["money"] == 1000 and out["days"] == 11
 
 
 def test_new_high_buys_the_high_and_sells_the_low():
     days = [d.date() for d in pd.bdate_range("2022-01-03", periods=120)]
     p = pd.Series([50.0] * 60 + [51.0 + i for i in range(30)] + [80.0 - 2 * i for i in range(30)], days); w = race.new_high(p)
     assert w.iloc[59] == 0 and w.iloc[60] == 1 and w.iloc[89] == 1 and w.iloc[-1] == 0
+
+
+def test_futures_months_and_their_last_days():
+    assert race.expiry("CL", 2026, 2) == date(2026, 1, 20) and race.expiry("CL", 2024, 5) == date(2024, 4, 22) and race.expiry("BZ", 2026, 3) == date(2026, 1, 30)
+    assert [s for s, _ in race.months("CL", date(2026, 12, 29), 2)] == ["CLG27.NYM", "CLH27.NYM"] and [s for s, _ in race.months("BZ", date(2026, 12, 28), 1)] == ["BZH27.NYM"]
+
+
+def test_the_curve_rule_owns_oil_only_when_next_month_is_cheaper():
+    p = _prices(); d = p["USO"].index; j = {}
+    for i in range(1020, 1030):
+        c = {f: pd.Series({d[i]: -.01 if i < 1025 else .01}) for f in race.FUNDS} if i != 1028 else {}
+        race.record(j, {f: s.iloc[:i + 1] for f, s in p.items()}, _at(d[i]), c)
+    assert [x["USO"]["curve"] for x in j["days"].values()] == [1.0] * 5 + [0.0] * 5
+    out = race.standings(j, p); assert out["health"]["no_curve"] == 1 and not out["health"]["ok"] and 0 <= out["pots"][-1]["beats_copies"] <= 100
+    days = [date(2026, 12, 28)]; closes = {s: pd.Series({days[0]: v}) for (s, _), v in zip(race.months("CL", days[0], 2), (80.0, 79.0))}
+    assert race.curve("CL", closes, days).iloc[0] < 0 and race.curve("CL", {}, days).empty

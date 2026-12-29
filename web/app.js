@@ -549,7 +549,7 @@
     { id: 'markets', label: 'Markets', icon: 'chart', key: 'K', planned: 'Watchlist of oil instruments + equities with live interactive candle/line charts (GET /api/markets/watchlist, /api/prices?symbol=&range=).' },
     { id: 'compare', label: 'Compare', icon: 'list', key: 'P', planned: 'Day cohorts (normal / up / down / tagged days) overlaid per metric with stats (GET /api/compare/days, /api/compare).' },
     { id: 'tracker', label: 'Tracker', icon: 'globe', key: 'R', planned: 'Up to 6 pinned vessels: trajectories on the map, synced speed/draught/laden charts, voyage legs (GET /api/vessels/{mmsi}/legs).' },
-    { id: 'race', label: 'Race', icon: 'dollar', key: 'Y', planned: 'Three trading rules against just holding oil, with pretend money on live prices (GET /api/race).' }
+    { id: 'race', label: 'Race', icon: 'dollar', key: 'Y', planned: 'Four trading rules against just holding oil, with pretend money on live prices (GET /api/race).' }
   ];
 
   const MENUS = [

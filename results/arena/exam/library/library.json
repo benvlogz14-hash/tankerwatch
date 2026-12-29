@@ -1,0 +1,777 @@
+{
+ "r": [
+  {
+   "topic": "trend",
+   "works": [
+    {
+     "name": "12-month time-series momentum (Moskowitz-Ooi-Pedersen), long-or-cash version",
+     "rule": "At each month-end compute the fund's total return over the past 12 months minus the T-bill return over the same 12 months. If above 0, hold for the next month; otherwise hold cash. Published version is long/SHORT with each position scaled by 40% / ex-ante annual volatility (exponentially weighted daily returns, 60-day centre of mass); those scaling details are recalled from the paper, not re-read here. Our adaptation: no short, exposure capped at 100%. Use the fund's own adjusted price, not spot oil, so that roll losses are included.",
+     "why": "Slow reaction to news followed by herding; hedgers pay speculators. The original finds persistence for 1 to 12 months and partial reversal afterwards. In a fund that loses on rolling, the rule can also keep you out during long contango declines (our inference).",
+     "evidence": "58 liquid futures; published data set covers January 1985 to December 2009. A secondary source says 12-month momentum profits were positive for every one of the 58 contracts, which included oil. No crude-only Sharpe was seen, so none is given. Long-only, one-asset results will not match the diversified long/short figures.",
+     "after_publication": "Weaker. A University of Nova thesis replicating it in commodities finds strong results before 2009 and weaker ones afterwards, and cites Georgopoulou and Wang (2016) for the same decline, particularly in commodities. Huang et al. (2020) and Kim et al. (2016) challenge the original interpretation (see fails).",
+     "source_title": "Time Series Momentum (Moskowitz, Ooi, Pedersen, Journal of Financial Economics 104(2), 2012, 228-250)",
+     "source_url": "https://papers.ssrn.com/abstract=2089463",
+     "read_directly": false,
+     "data_needed": "Daily or month-end adjusted closes of USO and BNO, T-bill rate; at least 12 months of history"
+    },
+    {
+     "name": "Blend of 1-, 3- and 12-month trend signals (Hurst-Ooi-Pedersen)",
+     "rule": "At each month-end compute the past 1-, 3- and 12-month excess returns of the fund. Each positive signal gives one third exposure, each negative one zero (long-or-cash adaptation), so exposure is 0, 1/3, 2/3 or 1. Hold one month. The published version is long/short, equally weighted across the three lookbacks, volatility-scaled and spread over 67 markets; the lookbacks and weighting are recalled, not re-read here.",
+     "why": "Averaging lookbacks avoids betting on a single one. The paper's main strength is diversification over many markets, which two highly correlated oil funds cannot supply.",
+     "evidence": "Sample from 1880, 67 markets including 29 commodities, results net of simulated costs and reported for each decade. The decade figures and any crude-only figures were not seen.",
+     "after_publication": "The 2012 version already noted drawdowns in 2009-2012 but judged them not unusual historically. Babu et al. (2020) find the following decade weak, mainly because large risk-adjusted market moves were missing, and argue the mechanism is not permanently broken. That is a diversified-portfolio argument by a firm that sells the strategy.",
+     "source_title": "A Century of Evidence on Trend-Following Investing (Hurst, Ooi, Pedersen, AQR)",
+     "source_url": "https://www.aqr.com/insights/research/journal-article/a-century-of-evidence-on-trend-following-investing",
+     "read_directly": false,
+     "data_needed": "Adjusted closes of USO and BNO, T-bill rate"
+    },
+    {
+     "name": "10-month simple moving average timing (Faber)",
+     "rule": "On the last trading day of each month: if the month-end adjusted close is above the average of the last 10 month-end closes (including the current one), hold the fund for the next month; otherwise hold cash. Check only once a month. Already long-or-cash and unleveraged, so no adaptation of direction is needed.",
+     "why": "Aims to avoid long declines rather than to raise returns. Monthly checks keep trades few, which matters at 0.15% per side.",
+     "evidence": "Tested separately on five asset classes, one being commodities (a broad index, not oil alone). A secondary summary says 6-, 8- and 12-month averages gave similar results. No commodity-specific return, Sharpe or drawdown was seen.",
+     "after_publication": "Updated in 2009 (adding 2006-2008), 2013 and in a 2018 ten-years-later revisit whose numbers we did not see. CXO Advisory warns that choosing 10 months may contain material data-snooping bias for US stocks. No published validation for USO or BNO alone was found.",
+     "source_title": "A Quantitative Approach to Tactical Asset Allocation (Faber, 2007, updated 2013)",
+     "source_url": "https://www.scribd.com/doc/116881446/SSRN-id962461",
+     "read_directly": false,
+     "data_needed": "Month-end adjusted closes, 10 months of history, cash rate"
+    },
+    {
+     "name": "Slow dual moving-average crossover and channel rules on commodity futures (Szakmary-Shen-Sharma)",
+     "rule": "Crossover family on monthly data: hold when the short average of price is above the long average, otherwise out. Channel family: enter when price exceeds the highest price of the past N months, leave when it falls below the lowest. The paper's exact lookback pairs were not seen, so any chosen lengths would be ours and not published values; fix them before testing and do not tune.",
+     "why": "The result did not depend on one parameter choice, which is the best available sign of robustness for slow rules.",
+     "evidence": "48 years, 28 markets, monthly data: every parameterization implemented had positive mean excess return net of transaction costs in at least 22 of 28 markets. No verified crude-only figure was seen. These are futures results, not oil-fund results.",
+     "after_publication": "The paper appeared in 2010, just before the weak decade. No direct replication of these rules after 2010 was found; related time-series momentum work reports weaker commodity results after 2009.",
+     "source_title": "Trend-following trading strategies in commodity futures: A re-examination (Szakmary, Shen, Sharma, Journal of Banking & Finance 34(2), 2010, 409-426)",
+     "source_url": "https://ideas.repec.org/a/eee/jbfina/v34y2010i2p409-426.html",
+     "read_directly": false,
+     "data_needed": "Month-end adjusted closes"
+    },
+    {
+     "name": "14-month rate of change on WTI (weak evidence, single study)",
+     "rule": "At month-end compute close / close 14 months ago - 1. If above 0, hold for the next month; otherwise cash. The zero threshold and long-or-cash form are our reading; the abstract does not give the full trading rule.",
+     "why": "Same idea as 12-month momentum, tested on crude itself. Useful only as a near neighbour confirming that slow lookbacks beat fast ones.",
+     "evidence": "End-of-month WTI futures prices, May 2004 to April 2024. The 14-month version beat the other momentum rules, the moving-average combinations and buy-and-hold. Reported semi-deviation 8.5% and Sortino 4.58, but the authors call the Sortino biased by a 295% return in 2009. No Sharpe seen.",
+     "after_publication": "Too recent; no replication found. 14 months was picked as the best of several on the same sample, so it is likely overstated. Prefer the pre-existing 12-month rule.",
+     "source_title": "Trading Momentum in the U.S. Crude Oil Futures Market (Gurrib, Starkova, Hamdan, IJEEP 14(5), 2024, 593-604)",
+     "source_url": "https://econjournals.com/index.php/ijeep/article/view/16520",
+     "read_directly": false,
+     "data_needed": "Month-end adjusted closes, 14 months of history"
+    }
+   ],
+   "fails": [
+    {
+     "name": "Picking the best technical rule for crude oil or USO from past results",
+     "why": "Psaradellis et al. tested 7,846 rules on crude futures and USO from 2006 onwards with data-snooping controls. Outstanding in-sample results did not persist; only tiny profits in some periods. This is the most directly relevant negative study for a USO investor.",
+     "source_title": "Performance of technical trading rules: evidence from the crude oil market (European Journal of Finance 25(17), 2019)",
+     "source_url": "https://livrepository.liverpool.ac.uk/3069791/",
+     "read_directly": false
+    },
+    {
+     "name": "Daily filter, moving-average, support/resistance, channel and volume rules on single commodities",
+     "why": "7,846 rules on 15 commodity futures, 1984-2005. The best rule per commodity looked significant, but after correction for data snooping 14 of 15 commodities had no reliable profit; the exception was oats, and that vanished in 1995-2005. Numbers come from a secondary summary.",
+     "source_title": "Does Technical Trading Work with Commodity Futures? (CXO Advisory summary of Marshall, Cahan, Cahan 2008)",
+     "source_url": "https://www.cxoadvisory.com/technical-trading/does-technical-trading-work-with-commodity-futures/",
+     "read_directly": false
+    },
+    {
+     "name": "Treating 12-month momentum as a proven forecast for one single asset",
+     "why": "Asset-by-asset regressions show little evidence of predictability in or out of sample, and the pooled t-statistic is below bootstrap critical values. The strategy was profitable, but virtually the same as one using the historical mean return, which needs no predictability.",
+     "source_title": "Time series momentum: Is it there? (Huang, Li, Wang, Zhou, Journal of Financial Economics 135(3), 2020, 774-794)",
+     "source_url": "https://ideas.repec.org/a/eee/jfinec/v135y2020i3p774-794.html",
+     "read_directly": false
+    },
+    {
+     "name": "Expecting the published diversified alpha without volatility scaling and leverage",
+     "why": "Without volatility scaling, time-series momentum and buy-and-hold gave similar cumulative returns and alphas not significantly different. An investor who cannot borrow can only scale down in volatile times, not up in calm ones, so part of the published effect is out of reach.",
+     "source_title": "Time series momentum and volatility scaling (Kim, Tse, Wald, Journal of Financial Markets 30, 2016, 103-124)",
+     "source_url": "https://ideas.repec.org/a/eee/finmar/v30y2016icp103-124.html",
+     "read_directly": false
+    },
+    {
+     "name": "Counting on trend following in quiet, range-bound decades such as the 2010s",
+     "why": "Babu et al. split trend performance over about 140 years into three factors; the lack of large risk-adjusted market moves did the most damage in the 2010s. With only oil to trade there are no other markets to compensate, so long losing spells of repeated false entries should be expected.",
+     "source_title": "You Can't Always Trend When You Want (Babu, Hoffman, Levine, Ooi, Schroeder, Stamelos, Journal of Portfolio Management, 2020)",
+     "source_url": "https://www.aqr.com/Insights/Research/Journal-Article/You-Cant-Always-Trend-When-You-Want",
+     "read_directly": false
+    },
+    {
+     "name": "Intraday oil-fund momentum for a once-a-day investor",
+     "why": "In USO data for 2006-2018 the first half-hour return (mostly its overnight part) predicted the last half-hour return and the authors report substantial timing profits. But it needs two trades on every active day, or 0.30% round trip at our cost, for a gain within half an hour. It does not fit one decision a day, and we saw no evidence that it survives that cost. This is our feasibility judgement, not the paper's finding.",
+     "source_title": "Intraday momentum and return predictability: Evidence from the crude oil market (Wen, Gong, Ma, Xu, Economic Modelling 95, 2021, 374-384)",
+     "source_url": "https://econpapers.repec.org/RePEc:eee:ecmode:v:95:y:2021:i:c:p:374-384",
+     "read_directly": false
+    }
+   ],
+   "summary": "Best supported: slow, simple, monthly-checked trend rules (12-month momentum, a 1/3/12-month blend, or price against its 10-month average), used as a hold-or-cash filter. The support comes mainly from diversified, often long/short and volatility-scaled futures portfolios, not from single oil funds. Szakmary et al. is the strongest robustness result: all parameterizations were positive net of costs in at least 22 of 28 markets.\\n\\nEvidence against is serious. Predictability for individual assets is weak (Huang et al. 2020), much of the alpha comes from volatility scaling (Kim et al. 2016), commodity results weakened after 2009, and the 7,846-rule study on crude and USO itself found no persistence out of sample. Fast daily rules and rules chosen for the best past result are the clearest failures.\\n\\nPractical reading (our inference): fix one or two slow published rules in advance, do not optimise, and use the fund's own adjusted price, since spot oil hides roll losses. Judge them against both buy-and-hold and cash. Hope for smaller drawdowns, not reliable profit. Costs are modest for monthly rules: 0.30% per round trip, so even six round trips a year cost about 1.8%. USO and BNO move closely together, so holding both is little diversification.\\n\\nLimits: every page we tried to fetch was blocked (four hosts), so all entries rest on search-result abstracts and secondary summaries and read_directly is false throughout. We found no verified crude-only Sharpe, no win rates and no published long-or-cash test on BNO. The volatility-scaling details of Moskowitz et al. and the lookback blend of Hurst et al. are from memory and should be checked against the papers. Long-or-cash versions are our adaptations except Faber's. Our own test on USO and BNO data is needed before relying on any of these."
+  },
+  {
+   "topic": "carry",
+   "works": [
+    {
+     "name": "Hold oil only in backwardation (Erb-Harvey term-structure timing, long side only)",
+     "rule": "Published form: go long GSCI futures when the curve is backwardated, short when it is in contango. Our long-only adaptation: at each check, S = price of nearest contract / price of next contract - 1. If S > 0, hold 100% USO (use WTI contracts) or BNO (use Brent contracts); if S <= 0, hold cash. The threshold is zero, untuned. The check frequency was not visible in the summaries; month-end is our assumption and keeps the 0.15% per-side cost low. Trade on the day after the signal.",
+     "why": "Theory of storage: low inventories raise the convenience yield and invert the curve, and the risk premium is higher when stocks are scarce. The holder also avoids buying dearer later contracts that slide toward spot.",
+     "evidence": "Secondary summary of the paper, December 1982 to May 2004, GSCI (energy-heavy, not oil alone): annualized excess return 11.2% when backwardated, -5.0% when in contango. Another summary gives 8.2% for long/short timing versus 2.6% for always long. No Sharpe or win share seen, and no costs mentioned.",
+     "after_publication": "Mixed. No test of this exact rule on USO or BNO was found. Ten years on, the cross-sectional basis-return relation was reported not significantly different (Bhardwaj-Gorton-Rouwenhorst 2015). A later long-sample study, seen only in a search summary, says carry has compressed in recent decades and weakened as a forecaster of aggregate returns, though long-short carry stays significant. The original window is one short sample with few regimes.",
+     "source_title": "The Tactical and Strategic Value of Commodity Futures (Erb and Harvey, NBER 11222; FAJ 2006), numbers via the CXO Advisory summary",
+     "source_url": "https://www.cxoadvisory.com/commodity-futures/classic-paper-returns-from-commodity-futures",
+     "read_directly": false,
+     "data_needed": "Daily settlements of the first two WTI and Brent contracts with expiry dates; USO and BNO adjusted closes; T-bill rate"
+    },
+    {
+     "name": "Backwardation versus contango as a very long-run regime filter",
+     "rule": "At each month-end, label the market backwardated if the nearer contract is priced above the later one, otherwise contango. Hold the fund next month only if backwardated. The paper studies commodity indices from 1877; applying it to a single oil fund is our adaptation. Its exact carry definition was not seen.",
+     "why": "Curve state proxies for scarcity and inventories, so average returns differ by state over many decades, not just the 1980s and 1990s.",
+     "evidence": "A summary of the study (about 140 years) reports 4.6% a year for the equal-weighted commodity index, and 7.7% in backwardation versus 1.8% in contango. The search summary said the last two figures may belong to a long-short approach, so do not treat them as confirmed long-only returns. Note that the contango figure is positive, not negative.",
+     "after_publication": "The long sample is itself a robustness check on earlier work. No separate post-2018 test was found. The positive contango average means staying out may give up return as well as risk.",
+     "source_title": "Commodities for the Long Run (Levine, Ooi, Richardson, Sasseville; NBER 22793; FAJ 2018)",
+     "source_url": "https://nber.org/papers/w22793",
+     "read_directly": false,
+     "data_needed": "Month-end front and second (or later) WTI and Brent contract prices; fund prices"
+    },
+    {
+     "name": "Prefer the fund with the stronger backwardation (basis sort applied to USO versus BNO)",
+     "rule": "Published form: sort many commodities by futures basis and hold the high-basis (most backwardated) group against the low-basis group. Two-fund adaptation: monthly, compute the annualized basis B = (F1/F2 - 1) * 12 / (months between contracts) for WTI and Brent; hold the fund with the higher B, and only if B > 0, otherwise cash. This is our reduction, not a published rule.",
+     "why": "Basis, prior futures returns and spot returns all reflect inventories, and low-inventory commodities earned higher later returns.",
+     "evidence": "Szymanowska et al. report spot premia of about 5% to 14% a year and term premia of 1% to 3% across several sorts (basis, momentum, volatility, inflation, hedging pressure, liquidity); a single basis factor explains the cross-section of spot premia. These are long-short sorts over many commodities, not oil. For oil, a May 2026 article reports BNO up 281% versus USO 55% over 10 years and credits Brent's more frequent backwardation.",
+     "after_publication": "The basis relation held out of sample in the ten-years-later study. A separate futures-curve paper (arXiv 2308.00383) finds slope alphas can vanish after risk and transaction costs. With only two highly correlated funds there is almost no diversification, so expect far less than the academic spreads. The BNO/USO gap is one path and includes the 2020 crash.",
+     "source_title": "An Anatomy of Commodity Futures Risk Premia (Szymanowska, de Roon, Nijman, van den Goorbergh; Journal of Finance 2014)",
+     "source_url": "https://ideas.repec.org/a/bla/jfinan/v69y2014i1p453-482.html",
+     "read_directly": false,
+     "data_needed": "First two WTI and Brent contract prices with expiry dates; USO and BNO adjusted closes"
+    },
+    {
+     "name": "Positive carry as a time-series signal",
+     "rule": "Carry C = (nearer futures price - later futures price) / later futures price, annualized by the gap between expiries. Hold if C > 0, else cash, rebalanced monthly. Smoother variant: use the average of C over the past 12 months (the slides list a 1-12 month carry measure). The long-or-cash version is our adaptation; the exact published time-series rule was not read.",
+     "why": "Carry is the return earned if the curve does not move. The authors report that it predicts returns both across assets and over time, including in commodities.",
+     "evidence": "Author slides, as read by the search tool, list commodity carry-trade Sharpe ratios of 0.60 (current carry) and 0.47 (1-12 month carry). The labels were hard to parse, so treat these as approximate. They refer to a diversified commodity carry trade, not oil alone.",
+     "after_publication": "A recent long-sample conference paper reportedly finds aggregate timing power weakened and carry compressed, while long-short carry survived. That is evidence against relying on the timing version, which is the only one available here.",
+     "source_title": "Carry (Koijen, Moskowitz, Pedersen, Vrugt; NBER 19325; JFE 2018)",
+     "source_url": "https://www.nber.org/papers/w19325",
+     "read_directly": false,
+     "data_needed": "Two dated futures contracts per market, 12+ months of history"
+    },
+    {
+     "name": "Basis-momentum (change in the curve's shape)",
+     "rule": "Signal = the past 12-month compounded return of a rolled first-nearby futures position minus the past 12-month compounded return of a rolled second-nearby position (12-month definition recalled from the published paper, not seen in this search; verify). Oil adaptation, ours: monthly, hold if the signal > 0, else cash.",
+     "why": "It captures changes in slope and curvature, linked by the authors to imbalances in futures supply and demand, rather than the slope level.",
+     "evidence": "The search summary says it predicts roll returns specifically and holds up in a pure out-of-sample test. No numbers were seen for returns, Sharpe or oil alone.",
+     "after_publication": "No independent post-publication replication found. Published evidence is for diversified portfolios; single-market oil timing is unproven.",
+     "source_title": "NBER conference paper on basis-momentum",
+     "source_url": "https://conference.nber.org/conf_papers/f89296/f89296.pdf",
+     "read_directly": false,
+     "data_needed": "Continuous daily or monthly returns for first- and second-nearby WTI and Brent, rolled consistently"
+    }
+   ],
+   "fails": [
+    {
+     "name": "Buying and holding USO as a proxy for the oil price",
+     "why": "A 2022 paper attributes USO's significant underperformance versus WTI spot to prolonged contango and a steep curve after 2009. A May 2026 article says USO lagged crude by about half since 2014. The lag is not permanent: ETF.com (March 2026) reports five-year gains of 117% for USO and 128% for BNO versus 24.5% and 23.3% for front-month WTI and Brent, credited to backwardation. So the lag follows the regime.",
+     "source_title": "Applied Economics Letters article on USO (DOI 10.1080/13504851.2022.2082363); five-year figures from the ETF.com oil fund article",
+     "source_url": "https://informahealthcare.com/doi/abs/10.1080/13504851.2022.2082363",
+     "read_directly": false
+    },
+    {
+     "name": "Treating roll yield as cash earned or lost on roll day",
+     "why": "Bessembinder shows no such cash flow occurs at roll or any other date. Gains come only from price changes of the contract held. Do not add a roll return on top of USO/BNO price returns in a backtest (double counting), and do not trade around roll dates to dodge a loss. The measure still has some forecasting and explanatory power, so it can be a signal but not an income stream.",
+     "source_title": "The 'Roll Yield' Myth (Bessembinder, Financial Analysts Journal 2018)",
+     "source_url": "https://ideas.repec.org/a/taf/ufajxx/v74y2018i2p41-53.html",
+     "read_directly": false
+    },
+    {
+     "name": "Hedging pressure / trader positions as a timing signal",
+     "why": "Gorton, Hayashi and Rouwenhorst reject the Keynesian hedging-pressure hypothesis and find no evidence that trader positions predict commodity futures risk premiums. The literature is not unanimous: Szymanowska et al. include hedging-pressure sorts among those with sizable premia, but across many commodities, not as oil timing.",
+     "source_title": "The Fundamentals of Commodity Futures Returns (Gorton, Hayashi, Rouwenhorst; NBER 13249; Review of Finance 2013)",
+     "source_url": "https://nber.org/papers/w13249",
+     "read_directly": false
+    },
+    {
+     "name": "Reading the oil futures curve as a forecast of the spot price",
+     "why": "Alquist and Kilian find oil futures prices tend to be less accurate than a no-change forecast by mean-squared error. Contango does not mean oil will rise, and backwardation does not mean it will fall. This in fact supports the carry logic: if spot does not follow the curve, the holder keeps or pays the slope.",
+     "source_title": "What do we learn from the price of crude oil futures? (Alquist and Kilian, Journal of Applied Econometrics 2010)",
+     "source_url": "https://econpapers.repec.org/RePEc:jae:japmet:v:25:y:2010:i:4:p:539-573",
+     "read_directly": false
+    },
+    {
+     "name": "Assuming slope signals keep their full paper profit after costs, or trading them daily",
+     "why": "A study of commodity futures curves finds the slope signal predicts returns, but its alphas can vanish once risk and transaction costs are included. At 0.15% per side, each full round trip costs 0.30%, so a signal flickering around zero twice a month would cost roughly 7% a year (our arithmetic).",
+     "source_title": "Exploiting the dynamics of commodity futures curves",
+     "source_url": "https://arxiv.org/pdf/2308.00383",
+     "read_directly": false
+    },
+    {
+     "name": "Assuming a permanent long-only commodity premium",
+     "why": "Erb and Harvey report that average excess returns of individual commodity futures were approximately zero over their roughly 25-year sample, and call long-only allocation a bet on future term structure and weighting; part of index returns was a rebalancing effect that a one- or two-fund holder does not get. Counter-evidence: Gorton and Rouwenhorst find a premium for diversified baskets that largely held up ten years later, but that is not a claim about oil alone.",
+     "source_title": "The Strategic and Tactical Value of Commodity Futures (Erb and Harvey, FAJ 2006)",
+     "source_url": "https://econpapers.repec.org/RePEc:taf:ufajxx:v:62:y:2006:i:2:p:69-97",
+     "read_directly": false
+    }
+   ],
+   "summary": "Best-supported idea: own the oil fund only when its own curve is backwardated (front contract above the next) and hold cash in contango. Theory of storage and several studies agree on the direction. One summary of Erb-Harvey gives 11.2% a year in backwardation versus -5.0% in contango for the GSCI, 1982-2004.\n\nReasons for caution:\n- Most published evidence is for diversified or long-short portfolios. I found no published backtest of the long-or-cash rule on USO or BNO.\n- Later work suggests the timing power of carry has weakened and that slope profits can disappear after costs.\n- Long-run contango returns were reported as low but positive (1.8% a year), so staying out is not free.\n- The curve does not forecast spot oil, and a backwardated curve gives no protection from sudden price crashes.\n\nFor holders, the curve explains much of the fund's gap to spot: USO lagged badly in the contango years after 2009, while both funds beat front-month futures price gains over the five years to March 2026. BNO beat USO over ten years (281% versus 55%, per one May 2026 article), credited to Brent being backwardated more often.\n\nPractical points: use monthly checks, WTI contracts for USO and Brent contracts for BNO, and actual fund returns with no separate roll yield added. Hedging-pressure signals are contested and have no oil-timing support here.\n\nSource limits: all four pages I tried to open (Duke, NBER, AEA, 247wallst) were blocked, and I tried no others, so every item rests on search summaries and read_directly is false throughout. Check all numbers against the papers before relying on them. The long-or-cash and two-fund rules are my adaptations and are labelled as such. I did not find support for the Hull textbook chapters or for details of USO's 2020 contract changes, so neither is covered. USO's holdings may differ from front-month before and after 2020, so test the periods separately."
+  },
+  {
+   "topic": "risk",
+   "works": [
+    {
+     "name": "Volatility targeting (Harvey et al.) used as crash control, capped at 100% invested",
+     "rule": "Published idea: weight(t) = target_vol / forecast_vol, with a 10% annualised target. Forecast_vol is the exponentially weighted standard deviation of daily returns, with a 20-day half-life in the paper's equity example. To code it: annualise with sqrt(252) and use only data up to the previous close. ADAPTATIONS, not published: cap the weight at 1.0 because there is no borrowing, hold the rest in cash, and trade only when the weight has moved by a preset band to limit the 0.15% cost per side. A 10% target means a small average position in a volatile oil fund, so the target must be fixed beforehand from risk tolerance, not backtested.",
+     "why": "Volatility clusters, so recent volatility helps forecast near-term risk even when it says nothing about direction. Position risk stays steadier. In equities and credit there is also a negative return-volatility link that adds some momentum. The paper does not find a Sharpe benefit from this in commodities.",
+     "evidence": "60+ assets, daily data from as early as 1926, sample reported to end in 2017. For commodities, bonds and currencies the effect on Sharpe is described as negligible. The likelihood of extreme returns falls consistently across the assets. US equities only: Sharpe 0.40 unscaled versus 0.48 to 0.51 scaled, and volatility of volatility 4.6% versus 1.8% (secondary summary). No oil-specific figure was seen.",
+     "after_publication": "The part that matters here, no commodity Sharpe gain, agrees with the later commodity study by Kang and Kwon (2021), which found no real-time improvement. Bongaerts et al. (2020) warn that in global equities conventional targeting can produce much larger drawdowns, so crash protection is not guaranteed. No USO or BNO test was found.",
+     "source_title": "The Impact of Volatility Targeting (Harvey, Hoyle, Korgaonkar, Rattray, Sargaison, Van Hemert, Journal of Portfolio Management, 2018)",
+     "source_url": "https://people.duke.edu/~charvey/Research/Published_Papers/P135_The_impact_of.pdf",
+     "read_directly": false,
+     "data_needed": "Daily adjusted closes of USO and BNO; a cash rate is optional"
+    },
+    {
+     "name": "Conditional volatility targeting (act only in volatility extremes)",
+     "rule": "Published idea: change exposure only in extreme high- and low-volatility states and stay at normal exposure otherwise. The exact cut-offs were not visible in the sources reached, so take them from the paper before coding. For this investor only the high-volatility half is usable, because raising exposure above 100% in calm states needs borrowing. UNPUBLISHED sketch: hold 100% normally; when volatility is in its historical extreme-high group, measured only on past data, hold target_vol / forecast_vol, capped at 1.",
+     "why": "Volatility clusters more strongly in high-volatility periods, which the authors link to a more negative relation between volatility and future returns. Acting rarely also reduces trading.",
+     "evidence": "Global equity markets: Sharpe improved in all markets tested, versus 8 of 10 for conventional targeting. Drawdowns and tail risk fell, with lower turnover and leverage. Conventional targeting's turnover is described as often above 200% a year.",
+     "after_publication": "No independent replication and no oil test was found. The evidence is for equities, where volatility and returns are negatively related. That link is not established for oil here, so this is a hypothesis for USO and BNO, not a proven rule.",
+     "source_title": "Conditional Volatility Targeting (Bongaerts, Kang, van Dijk, Financial Analysts Journal 76(4), 2020)",
+     "source_url": "https://rpc.cfainstitute.org/research/financial-analysts-journal/2020/conditional-volatility-targeting",
+     "read_directly": false,
+     "data_needed": "Daily adjusted closes and a long enough history to rank volatility using past data only"
+    },
+    {
+     "name": "Fractional Kelly as an upper limit on position size",
+     "rule": "Standard textbook formula for one risky asset: full Kelly weight f = (expected annual return minus cash rate) / annual variance. Bet lambda * f with 0 <= lambda <= 1; half Kelly is lambda = 0.5. With no borrowing or shorting: weight = min(1, max(0, 0.5 * f)). If the expected excess return after fund costs is not credibly above zero, the weight is 0. Use only past data. It sizes a separate signal and is not a signal itself.",
+     "why": "Kelly maximises long-run growth when the inputs are known. Real inputs are estimates, and errors, especially in the mean, lead to overbetting. Betting a fraction gives up some growth for safety.",
+     "evidence": "This is mathematical theory rather than a trading record. The authors state that the strategy is very sensitive to parameter inputs, especially means, and that errors can lead to overbetting and ruin. A table in the paper appears to show relative growth of 0.00 at twice Kelly, though its column labels were not visible in the snippet.",
+     "after_publication": "The warning about estimation error is repeated in later work, including horse-race studies. Benter and Thorp are cited as endorsing fractional Kelly. No evidence was found that Kelly sizing adds return for oil funds.",
+     "source_title": "Good and bad properties of the Kelly criterion (MacLean, Thorp, Ziemba)",
+     "source_url": "https://www.stat.berkeley.edu/~aldous/157/Papers/Good_Bad_Kelly.pdf",
+     "read_directly": false,
+     "data_needed": "Daily adjusted closes, a cash rate, and a credible estimate of expected return, which is the hard part"
+    }
+   ],
+   "fails": [
+    {
+     "name": "Moreira-Muir volatility management as a return booster in commodity futures",
+     "why": "The published rule sets next month's weight to c / (previous month's realized variance). Kang and Kwon tested it in commodity futures: in-sample results were strong for the market portfolio and 12-month momentum, but real-time performance did not improve. Their simulations suggest it needs a negative risk-return relation as well as persistent volatility. This is the closest evidence found for oil, though it concerns portfolios, not USO or BNO.",
+     "source_title": "Volatility-managed commodity futures portfolios (Kang and Kwon, Journal of Futures Markets 41(2), 2021)",
+     "source_url": "https://strathprints.strath.ac.uk/82764",
+     "read_directly": false
+    },
+    {
+     "name": "Moreira-Muir volatility management in equities, tested in real time",
+     "why": "The 2017 paper reported large alphas and higher Sharpe ratios. Across 103 equity strategies, the managed version beat the original in only 53 cases and lost in 50. Reasonable out-of-sample versions generally had lower Sharpe ratios and certainty-equivalent returns than simply holding the original, which the authors attribute to unstable regression relationships. A positive alpha also requires combining managed and unmanaged positions, so it is not the same as beating buy-and-hold.",
+     "source_title": "On the performance of volatility-managed portfolios (Cederburg, O'Doherty, Wang, Yan, Journal of Financial Economics 138(1), 2020)",
+     "source_url": "https://www.lehigh.edu/~xuy219/research/COWY.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "Multifactor rescue of volatility management",
+     "why": "DeMiguel, Martin-Utrera and Uppal argue that a volatility-managed multifactor portfolio can survive out of sample. That is a real counterpoint to Cederburg et al., but it depends on combining several equity factors, so it does not transfer to someone who can only hold USO, BNO or cash.",
+     "source_title": "A Multifactor Perspective on Volatility-Managed Portfolios (DeMiguel, Martin-Utrera, Uppal, Journal of Finance, 2024)",
+     "source_url": "https://lbsresearch.london.edu/id/eprint/3716/1/The%20Journal%20of%20Finance%20-%202024%20-%20DeMIGUEL%20-%20A%20Multifactor%20Perspective%20on%20Volatility%E2%80%90Managed%20Portfolios.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "Crediting time-series momentum with gains that come from volatility scaling",
+     "why": "Kim, Tse and Wald find that futures time-series momentum results are largely driven by volatility scaling. Without it, momentum and buy-and-hold had similar cumulative returns and alphas that did not differ significantly. Secondary summaries disagree on the exact alphas (scaled 1.27% or 1.08% a month, unscaled 0.41% or 0.39%). Test any trend rule with and without scaling. Scaled results for a multi-asset futures portfolio cannot be assumed for a capped position in one oil fund.",
+     "source_title": "Time series momentum and volatility scaling (Kim, Tse, Wald, Journal of Financial Markets 30, 2016)",
+     "source_url": "https://ideas.repec.org/a/eee/finmar/v30y2016icp103-124.html",
+     "read_directly": false
+    },
+    {
+     "name": "Conventional always-on volatility targeting with frequent rebalancing",
+     "why": "In global equity markets it did not consistently improve performance and could produce much larger drawdowns. It can also overshoot its volatility target, and turnover is described as often above 200% a year. As illustrative arithmetic, if 200% means total buys plus sells, 0.15% per side costs about 0.3% a year; the cost doubles if it means one-way turnover.",
+     "source_title": "Conditional Volatility Targeting (Bongaerts, Kang, van Dijk), Alpha Architect summary",
+     "source_url": "https://alphaarchitect.com/conditional-volatility-targeting/",
+     "read_directly": false
+    },
+    {
+     "name": "Full Kelly, or Kelly with a mean estimated from past returns",
+     "why": "Kelly is very sensitive to its inputs, especially the mean, and estimation errors can cause overbetting and eventual ruin. My inference: an oil fund's past average return is a very noisy guide to its future, so full Kelly would mostly be sizing on noise. The no-borrowing cap limits the damage but does not create an edge.",
+     "source_title": "Using the Kelly Criterion for Investing (Ziemba and MacLean, Springer chapter)",
+     "source_url": "https://www.maths.ed.ac.uk/mckinnon/blackouts/StochOptFinanceAndEnergySpringer/Chap1_KellyZiemba.pdf",
+     "read_directly": false
+    }
+   ],
+   "summary": "For commodities, the evidence says volatility-based sizing mainly cuts extreme losses; it does not reliably raise returns or Sharpe. Harvey et al. find a negligible Sharpe effect in commodities but fewer extreme returns. Kang and Kwon find that volatility management looks good in-sample in commodity futures but does not help in real time. In equities, Cederburg et al. find the managed version wins in 53 of 103 cases, and realistic out-of-sample versions generally do worse than simply holding the original.\n\nWhat this means for USO and BNO:\n- Use volatility scaling as a risk limit, capped at 100%, not as a buy signal. With no borrowing, the investor cannot raise exposure above 100% in calm periods, so the rule can only reduce exposure (my inference).\n- If the fund's expected return is positive, holding less will usually lower the raw return. If it is negative, for example from the cost of rolling futures, holding less helps only because less is held (my inference).\n- Compare any scaled rule with a constant smaller position of the same average size. Otherwise, lower losses may just reflect a smaller holding.\n- Volatility scaling reacts after volatility rises, so it cannot avoid a sudden first-day gap (my inference).\n- Fractional Kelly is a sensible cap on size, but it needs a real edge estimated elsewhere. If there is no credible edge, the Kelly weight is zero.\n- Rebalance rarely or with a band, because each side costs 0.15%.\n\nLimits: all five sites I tried to open were blocked, so everything comes from search results, abstracts and secondary summaries, and read_directly is false throughout. The Kelly formula and the c / variance form are standard textbook statements that I did not check in the source text. I found no published test on USO or BNO, and no oil-only Sharpe or drawdown figures. Taylor (2017, Energy Economics) studies timing in crude oil futures, but I could not see its results. I used slightly more than the suggested 15 searches and fetches."
+  },
+  {
+   "topic": "supply",
+   "works": [
+    {
+     "name": "Equal-weight pool of five oil price forecasts (Baumeister, Kilian, Lee)",
+     "rule": "Published forecast rule: at month end t, for each horizon h, average five forecasts of the real oil price: (1) reduced-form global oil market VAR; (2) P*(1 + past h-month % change of CRB industrial raw materials spot index - expected inflation); (3) P*(1 + log futures(h) - log spot - expected inflation); (4) P*exp(b1*(log gasoline spot - log WTI) + b2*(log heating oil spot - log WTI) - expected inflation), no intercept, time-varying coefficients; (5) P*(1 + b * past h-month % change in US crude stocks), b by recursive no-intercept regression. Expected inflation = recursive average of past CPI inflation from July 1986. Futures drop out beyond 18 months. Long/flat translation (mine, NOT published or tested): hold the fund next month if the pooled h=3 forecast exceeds today's price, else cash; full position.",
+     "why": "Each model carries different information (flow demand, broad commodity demand, refined product demand, stocks) and pooling was more stable over time than choosing one best model.",
+     "evidence": "Evaluation 1992.1-2012.9, real WTI, versus no-change: MSPE ratio 0.898 at 1 month, 0.894 at 3 months, 0.905 at 12 months. Direction correct 51.8%, 58.7% and 60.5% respectively; best 67.4% at 17 months. The 1-month hit rate is close to a coin toss. No trading return or Sharpe seen.",
+     "after_publication": "Weakened. Later Bank of Canada work shows the usual benchmark (last month's average price) is too easy: using the month's closing price cuts its 1-month squared error by 40%, making forecast gains harder to show. The targets are monthly average spot prices, not fund returns, so roll cost is ignored. The evaluation ends in 2012, before the 2014 and 2020 crashes.",
+     "source_title": "Are there Gains from Pooling Real-Time Oil Price Forecasts? (EIA working paper, 2014)",
+     "source_url": "https://www.eia.gov/workingpapers/pdf/oilprice_forecasts.pdf",
+     "read_directly": true,
+     "data_needed": "Monthly WTI spot and futures curve, gasoline and heating oil spot, US crude stocks (EIA); CRB raw industrials index; CPI; global crude output and activity index for the VAR"
+    },
+    {
+     "name": "Industrial raw materials price change (simplest single model at short horizons)",
+     "rule": "At month end, real oil forecast for h months ahead = P * (1 + % change in the CRB spot index of industrial raw materials excluding oil over the past h months - expected inflation over h months). Published for h = 1 to 24; it was the best single WTI model at h = 1 to 4. Long/flat translation (mine, not published): hold for the next month if the past 3-month index change exceeds expected 3-month inflation, else cash.",
+     "why": "Broad shifts in global demand show up across industrial commodities, not only in oil.",
+     "evidence": "1992.1-2012.9, real WTI: MSPE ratio 0.866 at 1 month, 0.813 at 2, 0.862 at 3, 0.959 at 4. Direction correct 53.0%, 56.5%, 59.5% and 60.2%. These rows were selected after the fact as the best model at each horizon.",
+     "after_publication": "The authors warn that picking the best model by horizon tends to be unstable over time. The monthly-average benchmark criticism applies most strongly at these short horizons. No post-2012 trading replication found.",
+     "source_title": "Are there Gains from Pooling Real-Time Oil Price Forecasts? (EIA working paper, 2014)",
+     "source_url": "https://www.eia.gov/workingpapers/pdf/oilprice_forecasts.pdf",
+     "read_directly": true,
+     "data_needed": "CRB raw industrials spot index (or a documented substitute), CPI, WTI"
+    },
+    {
+     "name": "Gasoline and heating oil crack spreads (Verleger hypothesis, time-varying form)",
+     "rule": "Regress the h-month log change in WTI on lagged [log gasoline spot - log WTI] and [log heating oil spot - log WTI], with no intercept and coefficients following a random walk (Kalman filter/Gibbs). Forecast = current spreads times latest coefficients, less expected inflation. Long/flat translation (mine, not published): hold if the forecast change is positive. The authors' choice is the time-varying model; a fixed level of the crack spread is not the published signal.",
+     "why": "Crude demand derives from product demand, so wide product margins can signal upward pressure on crude.",
+     "evidence": "Abstract: MSPE reductions up to 20% and directional accuracy up to 63% at the two-year horizon. In the 2014 pooling paper this was the best single WTI model at months 5 to 12, with MSPE ratios of 0.859 to 0.986 and direction correct 54.7% to 61.1% (1992.1-2012.9).",
+     "after_publication": "Published in Macroeconomic Dynamics in 2018, but no independent post-publication trading test was found. The authors expect instability from supply shocks, refinery limits and regulation. The leave-one-out table shows it helping at horizons of 5 to 24 months, not in the next days or weeks.",
+     "source_title": "Are Product Spreads Useful for Forecasting Oil Prices? An Empirical Evaluation of the Verleger Hypothesis",
+     "source_url": "https://econpapers.repec.org/RePEc:cup:macdyn:v:22:y:2018:i:03:p:562-580_00",
+     "read_directly": false,
+     "data_needed": "EIA daily or monthly spot prices of gasoline, heating oil and WTI; CPI"
+    },
+    {
+     "name": "Buy the day after an OPEC conference ends with a production cut",
+     "rule": "If an OPEC conference ends with an announced production cut, buy on the following day; do nothing after increases or no change. The search summary confirms the entry day but not the holding length, so take that from the paper and do not tune it.",
+     "why": "Prices may adjust slowly to news of lower future supply; only cuts had a significant effect.",
+     "evidence": "1983-2008: only cut announcements had a statistically significant impact, and return persistence after cuts was reported to give substantial excess returns to buyers on the day after the conference. Exact return figures not seen. Few events, so statistical power is low.",
+     "after_publication": "Unproven. An IMF working paper (2022) finds price impact visible at least 6 days before the concluding meeting and outcomes predicted correctly 66% of the time over 1989-2019, which suggests much of the move comes early. No out-of-sample test covering OPEC+ was found.",
+     "source_title": "Demirer and Kutan, Energy Economics 32(6), 2010, 1467-1476 (OPEC announcement event study; exact title not verified)",
+     "source_url": "https://econpapers.repec.org/RePEc:eee:eneeco:v:32:y:2010:i:6:p:1467-1476",
+     "read_directly": false,
+     "data_needed": "Dated list of OPEC/OPEC+ decisions labelled cut, hold or increase; daily fund prices"
+    },
+    {
+     "name": "Cloud cover over US floating-roof oil tanks (satellite visibility)",
+     "rule": "Each week compute cloudiness over floating-roof tank locations. Regress next week's oil return on this week's cloudiness, re-estimated using past data only. Higher cloudiness predicts a lower return. Long/flat translation (mine): hold next week if the forecast return is positive, else cash. The eight published measures were not seen in enough detail to code from.",
+     "why": "Clouds block satellite views of tank levels, reducing information and raising uncertainty about stocks.",
+     "evidence": "January 2014-December 2021: significant negative relation for seven of eight measures, with reported in-sample and out-of-sample support and much weaker placebo results. A secondary news article cites a portfolio gain of 261.9 basis points a year versus no predictability; not checked in the paper, and treatment of trading costs unknown.",
+     "after_publication": "No independent replication or post-2021 test found. Single paper, short sample, and weekly switching at 0.30% a round trip could consume a gain of that size. Treat as a hypothesis.",
+     "source_title": "Cloud cover and expected oil returns (Hao and Wang, Humanities and Social Sciences Communications, 2023)",
+     "source_url": "https://www.nature.com/articles/s41599-023-02128-5",
+     "read_directly": false,
+     "data_needed": "Tank farm coordinates, gridded weather cloud cover, weekly oil returns"
+    },
+    {
+     "name": "Low inventories as a slow risk-premium state",
+     "rule": "Published idea: a commodity's expected monthly excess futures return is higher when its inventory is low relative to normal. Long/flat translation (mine, not published for oil alone): each month hold only if US crude stocks are below their own past seasonal trend, else cash.",
+     "why": "Low stocks raise the risk of shortages, and futures buyers may be paid for bearing that risk. Low stocks also tend to go with backwardation.",
+     "evidence": "Gorton, Hayashi and Rouwenhorst: momentum and backwardation strategies earn part of their return by selecting commodities when inventories are low. This is mainly a cross-commodity result; no oil-only figure was seen. Separately, the US inventory-change model gave real WTI MSPE ratios of 0.70 to 0.88 at 16 to 24 months (1992.1-2012.9), but improved the pooled refiner-cost forecast only at 14 to 24 months.",
+     "after_publication": "No clean oil-only, after-cost, post-publication test found. Usable at most as a slow filter, not a daily signal.",
+     "source_title": "The Fundamentals of Commodity Futures Returns (NBER working paper 13249)",
+     "source_url": "https://www.nber.org/papers/w13249.pdf",
+     "read_directly": false,
+     "data_needed": "EIA weekly commercial crude stocks with actual release dates"
+    }
+   ],
+   "fails": [
+    {
+     "name": "Buying after the weekly EIA inventory surprise and holding for days",
+     "why": "The surprise does move prices, equally for positive and negative shocks, but the study finds no persistence in futures beyond the announcement day and correct anticipation one day earlier. A once-a-day trader arrives after the move. The announcement sample is June 2003 to December 2011.",
+     "source_title": "The Impact of Crude Oil Inventory Announcements on Prices: Evidence from Derivatives Markets (EIA workshop slides, 2017)",
+     "source_url": "https://www.eia.gov/finance/markets/reports_presentations/2017/yang.pdf",
+     "read_directly": true
+    },
+    {
+     "name": "Intraday USO momentum on EIA days",
+     "why": "On EIA days the third half-hour return predicts the last half-hour return (USO, April 2006-July 2019). Reported Sharpe ratios are very high (9.28 and 11.98 for related signals), but the strategy needs an intraday entry and exit, about 0.30% in costs per round trip here, for a half-hour move. It is not usable with one daily decision, and such Sharpe ratios should not be read as achievable.",
+     "source_title": "Intraday Return Predictability in the Crude Oil Market: The Role of EIA Inventory Announcements (Energy Journal, 2023)",
+     "source_url": "https://ideas.repec.org/a/aen/journl/ej44-5-xu.html",
+     "read_directly": false
+    },
+    {
+     "name": "Treating published oil forecast gains as tradable returns",
+     "why": "Many gains are measured against last month's average price. A no-change forecast from the month's closing price cuts that benchmark's squared error by 40% at one month and makes gains harder to show. A trader already knows the closing price, so much of the apparent short-term skill is not profit.",
+     "source_title": "Bank of Canada Staff Working Paper 2020-39 (new no-change benchmark for temporally aggregated series)",
+     "source_url": "https://www.bankofcanada.ca/wp-content/uploads/2020/09/swp2020-39.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "Following official EIA price forecasts",
+     "why": "EIA forecasts tended to be less accurate than simply assuming no change, and adding them to the model pool systematically lowered its accuracy.",
+     "source_title": "Forecasting the Real Price of Oil in a Changing World: A Forecast Combination Approach (Baumeister and Kilian, JBES 2015)",
+     "source_url": "https://econpapers.repec.org/RePEc:taf:jnlbes:v:33:y:2015:i:3:p:338-351",
+     "read_directly": false
+    },
+    {
+     "name": "Using tanker freight rates to predict crude",
+     "why": "The evidence found mostly runs the other way: crude prices Granger-cause dirty tanker rates on Baltic routes. No out-of-sample test was found showing that tanker rates or the Baltic Dry Index predict oil fund returns after costs. This is absence of evidence plus reverse direction, not proof that it can never work.",
+     "source_title": "An econometric model of tanker spot freight rates (Copenhagen Business School thesis)",
+     "source_url": "https://research-api.cbs.dk/ws/portalfiles/portal/60758558/309492_An_econometric_model_of_tanker_spot_freight_rates_chdi15ad.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "AIS tanker tracking as a proven oil price signal",
+     "why": "The only direct test found was a master's thesis whose abstract says AIS data can contribute to predicting oil prices; no clear out-of-sample or after-cost trading result was visible. No peer-reviewed test of AIS data predicting crude futures returns was found in this limited search. Unproven rather than disproven.",
+     "source_title": "AIS data and the price of oil: a study of predictive feasability (NHH master's thesis)",
+     "source_url": "https://openaccess.nhh.no/nhh-xmlui/handle/11250/2560514",
+     "read_directly": false
+    }
+   ],
+   "summary": "Nothing found here is a proven, after-cost, long-or-cash rule for USO or BNO. The 'works' list means 'has some published support', not 'makes money'.\\n\\nBest supported: slow monthly forecasts that pool several models (raw materials prices, crack spreads, futures, inventories, VAR). In 1992-2012 the pool cut squared error for real WTI by about 3% to 12%, but got direction right only 52% of the time at one month and 59% at three months. Later work shows the usual benchmark flatters short-term gains. These studies forecast average spot prices, so they ignore the funds' roll costs.\\n\\nWeakest for a once-a-day trader: EIA inventory surprises. They move prices the same day, with no persistence in futures afterwards. Buying after OPEC cuts has one supportive older study (1983-2008), but later evidence shows prices moving at least 6 days before the meeting ends.\\n\\nSatellite, tanker and freight data: one 2023 paper supports a weekly cloud-cover signal, with no replication found. AIS evidence was limited to a master's thesis, and freight evidence mostly shows oil leading tanker rates. Kilian supply and demand shocks help explain past prices; I found no evidence of a trading rule based on them.\\n\\nSuggested use: test the pooled, raw materials and crack spread rules unchanged, at monthly frequency, on actual fund returns with 0.15% per side. Compare with buy-and-hold and cash, and use data after 2012 as the main test. The long/flat translations marked 'mine' are not from the papers.\\n\\nLimits: only the EIA pooling paper and the EIA workshop inventory slides were opened directly. Nature, IMF and Bank of Canada pages were blocked, so all other items rest on search summaries and should be checked before use. Slightly more than 15 searches and fetches were used. Two EIA files and extracted text were saved in a temporary scratch folder; no project files were touched."
+  },
+  {
+   "topic": "shorting",
+   "works": [
+    {
+     "name": "Oil-company share index as a one-month oil signal (Chen 2014)",
+     "rule": "Published: monthly forecast regression, oil log price change(t+1) on the NYSE Arca (AMEX) Oil Index return(t), compared with a no-change forecast. Our long/cash adaptation, NOT a published trading rule: at month end re-estimate the regression using only past data; hold USO (or BNO) next month if the forecast is above zero, otherwise cash. Size 100% or 0%. Lag specification and estimation window must be checked in the paper.",
+     "why": "Oil shares are forward-looking and may absorb news before the oil price used in the study does.",
+     "evidence": "Monthly data 1984-2012. One-month-ahead mean squared prediction error reduced by 22% (WTI) to 28% (Dubai) versus no-change; directional forecast significantly better than a coin toss. These are forecast statistics; no trading return or Sharpe was seen.",
+     "after_publication": "No independent trading replication found. Related work by Calomiris, Cakir Melek and Mamaysky finds out-of-sample predictability of oil returns from text measures, not from this rule. My caution, not from the source: if monthly average oil prices were used, much of the gain could be an averaging artefact that cannot be traded. Test on tradable month-end USO/BNO closes.",
+     "source_title": "Shiu-Sheng Chen, Forecasting crude oil price movements with oil-sensitive stocks (Economic Inquiry 2014; MPRA paper 49240)",
+     "source_url": "https://econpapers.repec.org/RePEc:pra:mprapa:49240",
+     "read_directly": false,
+     "data_needed": "NYSE Arca Oil Index (or an energy share fund such as XLE as proxy), USO/BNO adjusted closes"
+    },
+    {
+     "name": "Backwardation-only holding (long leg of conditional roll)",
+     "rule": "Published version: long energy futures when the curve is in backwardation (near contract above later contract), short when in contango. Long/cash adaptation: after each close, if front-month settlement > second-month settlement hold the fund at 100%, else hold cash; use WTI for USO and Brent for BNO. Trade next session. The long/cash version is an adaptation, not the tested rule.",
+     "why": "Avoids the periods in which a front-month fund rolls into dearer contracts; backwardation also tends to signal tight supply.",
+     "evidence": "In a study of energy futures at maturities of 2 to 12 months, the conditional roll (long in backwardation, short in contango) had the highest Sharpe ratio for every commodity tested; the ratio tended to be higher nearer to maturity. Exact figures were not seen.",
+     "after_publication": "Contested. Peterson (NCCC-134, 2015), on the S&P GSCI and 24 commodities, found the link between returns and term structure in nearly all cases no different from random, and mean returns in backwardation-only and contango-only periods mostly not significantly different from zero. Treat as a cost filter, not a proven source of profit.",
+     "source_title": "Effect of Maturity Structure of Roll Yields in Commodity Futures Strategies (Quantpedia summary of Ghoddusi)",
+     "source_url": "https://quantpedia.com/effect-of-maturity-structure-of-roll-yields-in-commodity-futures-strategies/",
+     "read_directly": false,
+     "data_needed": "Daily front and second-month WTI and Brent settlements"
+    },
+    {
+     "name": "Oil return as a timing signal for shares (Driesprong, Jacobsen, Maat)",
+     "rule": "Monthly: regress stock index return(t) on oil price change(t-1) using past data only; hold the share index if the forecast exceeds the T-bill rate, otherwise T-bills. 100% or 0%. This times shares, NOT oil: it gives no buy signal for USO or BNO.",
+     "why": "Investors appear to underreact to oil news; predictability strengthens when a gap of several trading days is inserted.",
+     "evidence": "US, August 1988 to April 2003, after 0.10% per switch: 11.9% mean annual return versus 10.7% buy and hold; alpha 4.58% a year (t=2.32); about one switch every two months. A Quantpedia page cites a Sharpe near 0.81 (unverified).",
+     "after_publication": "Weak. Search results report a later paper finding that oil changes no longer predict G7 country index returns with data through 2015, and QuantConnect reimplementations with negative Sharpe ratios (about -0.5); I could not open either. Earlier industry-level studies did support the effect.",
+     "source_title": "Striking oil: Another puzzle? (Journal of Financial Economics 89, 2008)",
+     "source_url": "https://ideas.repec.org/a/eee/jfinec/v89y2008i2p307-327.html",
+     "read_directly": false,
+     "data_needed": "Monthly oil price, share index and T-bill rate; not implementable with only USO/BNO"
+    },
+    {
+     "name": "Matched-pairs trading in shares (market-neutral reference only)",
+     "rule": "Standard Gatev et al. rule (from general knowledge of the paper, not opened here): over 12 months normalise prices and pair stocks with the smallest sum of squared price differences; over the next 6 months, when the gap exceeds 2 historical standard deviations, buy the loser and short the winner in equal dollars; close when prices cross or at period end. It needs a short leg.",
+     "why": "Temporary price pressure between close substitutes reverses; the profit pays for non-convergence risk.",
+     "evidence": "Early studies: about 1% a month before full costs. Do and Faff (2012), US 1963-2009, after commissions, market impact and short fees: about 30 basis points a month risk-adjusted for well-matched pairs within refined industry groups.",
+     "after_publication": "Clear continuing decline through June 2009, though strong during prolonged turbulence including the financial crisis. Up to 70% of the decline is attributed to worse arbitrage risk. Not available to a buyer who cannot short; the evidence does not support buying only the lagging leg.",
+     "source_title": "Do and Faff, Are pairs trading profits robust to trading costs? (Journal of Financial Research 2012)",
+     "source_url": "https://strathprints.strath.ac.uk/41722/",
+     "read_directly": false,
+     "data_needed": "Daily share prices, borrow fees; shorting permission"
+    }
+   ],
+   "fails": [
+    {
+     "name": "WTI/Brent spread reversion, 20-day average",
+     "why": "Quantpedia describes a simple 20-day moving-average spread rule as slightly negative out-of-sample with deteriorating alpha. An ARMA version in the underlying older study reported 34.94% annualised out-of-sample after costs, but that is a long/short futures trade. For USO/BNO, buying only the cheap leg leaves full oil price risk and pays 0.15% per side. No USO/BNO test was found.",
+     "source_title": "Trading WTI/BRENT Spread (Quantpedia)",
+     "source_url": "https://quantpedia.com/strategies/trading-wti-brent-spread",
+     "read_directly": false
+    },
+    {
+     "name": "Buy and hold USO as a stand-in for the oil price",
+     "why": "A regression study attributes USO's significant shortfall versus spot WTI to prolonged contango and a steep curve after 2009. The drag is regime-dependent: press coverage reports USO beating spot in 2026 with backwardation. Comparison with spot can itself mislead, because spot cannot be held free of storage cost.",
+     "source_title": "Dotsis and Psychoyios, Applied Economics Letters 30(13), 2023, pp. 1749-1753",
+     "source_url": "https://ideas.repec.org/a/taf/apeclt/v30y2023i13p1749-1753.html",
+     "read_directly": false
+    },
+    {
+     "name": "Shorting leveraged fund pairs to harvest decay",
+     "why": "Borrow fees and rebalancing consume much of the paper profit. In a TQQQ/SQQQ study the Sharpe ratio fell from 0.77 without frictions to 0.41 with fees. A separate S&P 500 fund test found profits highly diminished after short fees. These are share-index funds; no oil-specific test was found. The short position is also not allowed here.",
+     "source_title": "Shorting Leveraged ETFs: The Role of Borrowing Costs and Rebalancing in Volatility-Decay Strategies (Quantpedia)",
+     "source_url": "https://quantpedia.com/shorting-leveraged-etfs-the-role-of-borrowing-costs-and-rebalancing-in-volatility-decay-strategies/",
+     "read_directly": false
+    },
+    {
+     "name": "Assuming hard-to-borrow leveraged funds are cheap to short",
+     "why": "Dobi and Avellaneda (2012) report that most leveraged funds are hard to borrow, with often very limited availability and typical borrow fees of 200-600 basis points. Fees and availability change over time.",
+     "source_title": "Dobi and Avellaneda, leveraged ETF paper, September 2012",
+     "source_url": "https://math.nyu.edu/inmemoriam/avellaneda/LETF_Dobi_Avellaneda_Sept2012.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "Shorting past losers after a crash",
+     "why": "Momentum has infrequent but persistent strings of losses, in panic states after market declines with high volatility, when past losers rebound sharply. The loser (short) leg drives the crashes. The evidence is mainly long/short portfolios, not oil alone; extending it to shorting oil after a collapse is an inference.",
+     "source_title": "Daniel and Moskowitz, Momentum Crashes (NBER working paper 20439)",
+     "source_url": "https://www.nber.org/papers/w20439",
+     "read_directly": false
+    },
+    {
+     "name": "Trusting cointegration found in the past",
+     "why": "A PEP/KO case study finds pairs profits unstable over time and sensitive to costs and market conditions. Do and Faff link falling pairs profits partly to more pairs that never converge. The case study is a different pair, so it is only a general warning for WTI/Brent.",
+     "source_title": "From Cointegration to Out-of-Sample Failure: A Pairs-Trading Case Study on PEP-KO",
+     "source_url": "https://arxiv.org/pdf/2609.35359",
+     "read_directly": false
+    }
+   ],
+   "summary": "No source was opened: all six page fetches were blocked, so every number comes from search-result summaries and should be checked before use. I found no published long-or-cash USO/BNO rule in this topic with proven results after publication.\\n\\nMost of this literature needs a short leg. Pairs trading, WTI/Brent spreads and leveraged-fund decay are therefore not available to this investor, and buying one leg only is a different, untested trade. Where shorting is allowed, borrow fees, non-converging pairs and sharp rebounds of past losers take much of the reported profit.\\n\\nTwo ideas are worth testing as buy-or-cash rules, both as adaptations rather than published rules:\\n1. Oil-company shares as a one-month signal for oil (Chen 2014). Forecast results were strong for 1984-2012, but no tradable return was seen, and averaged prices could inflate the result.\\n2. Holding the fund only in backwardation. This has a sound cost logic, but the evidence is mixed: one energy study supports it, and Peterson (2015) finds almost no reliable link.\\n\\nThe Driesprong effect runs from oil to shares, not from shares to oil, so it does not time USO or BNO, and later evidence appears weak. Do not treat buy-and-hold USO as the oil price: roll costs hurt it after 2009, although backwardation can reverse this.\\n\\nCost check: 0.15% per side is 0.30% per round trip. Twelve round trips a year cost about 3.6%, so monthly or slower signals are far safer than daily switching."
+  },
+  {
+   "topic": "failure",
+   "works": [
+    {
+     "name": "12-month time-series momentum, long-or-cash version",
+     "rule": "At each month end: signal = trailing 12-month return of the instrument minus the T-bill return over the same period. If > 0 hold for the next month, otherwise stay in cash. The published version also shorts when the signal is negative and scales positions to a volatility target. Long-or-cash with a cap of 100% is my adaptation, NOT the published test. The rule wording is from my general knowledge of Moskowitz-Ooi-Pedersen (2012); the search results did not show it in full. For USO/BNO use the fund's own total return (includes roll cost), not spot oil.",
+     "why": "Slow price trends across assets; few trades keep costs small; losses are cut and gains are left to run. The strength comes mainly from spreading over dozens of markets, which two highly correlated oil funds cannot provide.",
+     "evidence": "Diversified long/short portfolio (Hurst, Ooi, Pedersen), 1880-2013: net-of-fees Sharpe about 0.77 (0.76 in a summary of the later version). A summary of 'Trends Everywhere' gives a gross Sharpe of 1.17 for 12-month TSMOM on traditional assets. These are NOT single-market or oil-only figures. No win share was seen in these sources.",
+     "after_publication": "Contested. Huang, Li, Wang, Zhou (JFE 2020) find little evidence of predictability asset by asset, in or out of sample; 47 of 55 assets have t-stats under 1.65. The strategy is profitable, but virtually the same as one based on historical mean returns. A separate working paper finds weak trend returns for about four years on average after financial crises start. I found no oil-only post-publication result.",
+     "source_title": "A Century of Evidence on Trend-Following Investing (Hurst, Ooi, Pedersen)",
+     "source_url": "https://fairmodel.econ.yale.edu/ec439/hurst.pdf",
+     "read_directly": false,
+     "data_needed": "Daily adjusted closes of USO and BNO, T-bill rate"
+    },
+    {
+     "name": "Slow moving-average crossover or channel rule on monthly data",
+     "rule": "The family tested was dual moving average crossover and channel rules on monthly data. Codable long-or-cash form: hold if short MA > long MA at month end, otherwise cash; or hold after a new N-month high and exit after a new N-month low. I did not see the paper's exact lengths, so none are given: take them from the paper and do not tune them on USO/BNO.",
+     "why": "Same trend effect as momentum. Monthly decisions mean few trades, which matters at 0.30% per round trip.",
+     "evidence": "Szakmary, Shen, Sharma (2010): 48 years, 28 commodity futures markets; positive mean excess returns after transaction costs in at least 22 of 28 markets. No Sharpe or win share was seen in a reliable source.",
+     "after_publication": "Mixed. Han, Hu, Yang (2016) report that moving-average timing on commodity futures portfolios beats buy-and-hold after costs and data-mining checks. Against: Marshall, Cahan, Cahan (2008) and the oil-specific Psaradellis et al. (2019) do not find dependable profits from daily rules.",
+     "source_title": "Trend-following trading strategies in commodity futures: A re-examination",
+     "source_url": "https://econpapers.repec.org/RePEc:eee:jbfina:v:34:y:2010:i:2:p:409-426",
+     "read_directly": false,
+     "data_needed": "Month-end adjusted closes"
+    },
+    {
+     "name": "Trade rarely (cost control)",
+     "rule": "Count every side at 0.15%. Yearly cost drag = 0.30% x round trips per year x position size. Reject any rule whose gross gain per trade is not clearly above 0.30%. By arithmetic: 12 round trips a year cost about 3.6%; 100 cost about 30%.",
+     "why": "Cost is certain while the edge is uncertain. This is a filter that prevents losses, not a source of return.",
+     "evidence": "Barber and Odean (2000), over 60,000 US households, Feb 1991 to Dec 1996: average household 17.7% a year gross against 17.1% for the market, but only 15.3% net. The gap came from cost and trading frequency, not from stock picking.",
+     "after_publication": "The direction agrees with the Taiwan and Brazil day-trader studies. Bonaparte and Cooper argue that the size of the harm is still an open question. The sample is 1990s stocks with higher commissions than today, not oil funds.",
+     "source_title": "Trading Is Hazardous to Your Wealth",
+     "source_url": "https://econpapers.repec.org/RePEc:bla:jfinan:v:55:y:2000:i:2:p:773-806",
+     "read_directly": false,
+     "data_needed": "Trade log and cost per side"
+    },
+    {
+     "name": "Deflated Sharpe hurdle: count all trials before believing a backtest",
+     "rule": "Log every variant tried (N) and the standard deviation s of their Sharpe ratios. Luck benchmark = s x [(1-g) x InvNorm(1-1/N) + g x InvNorm(1-1/(N x e))], with g = 0.5772 and e = 2.71828. Accept a rule only if its Sharpe is significantly above that benchmark, adjusted for sample length, skew and kurtosis. Then confirm on data never used.",
+     "why": "The best of many worthless rules always looks good. The benchmark says how good luck alone would look.",
+     "evidence": "This is a testing method, not a return source. My own calculation with this formula: 45 independent worthless rules over 5 years of daily data give an expected best annual Sharpe of about 1.0. Real variants are correlated, so the effective N is lower than the raw count.",
+     "after_publication": "Widely used, but it depends on an honest count of trials. A single holdout stops being clean once it has been looked at and the rule changed.",
+     "source_title": "The Deflated Sharpe Ratio: Correcting for Selection Bias, Backtest Overfitting and Non-Normality",
+     "source_url": "https://papers.ssrn.com/abstract=2460551",
+     "read_directly": false,
+     "data_needed": "Daily returns of every variant tried, including discarded ones"
+    },
+    {
+     "name": "Judge by expectancy, not win rate",
+     "rule": "With win share p, average win W and average loss L (both positive, before cost): expectancy = p x W - (1-p) x L - 0.30%. Break-even p = (L + 0.30%) / (W + L). Report p, W/L, expectancy, maximum drawdown and the result against buy-and-hold together.",
+     "why": "Win rate can be raised at will by taking small profits early and letting losses run, without adding any expected profit.",
+     "evidence": "LPL Research describes classic medium-term trend followers as having hit rates of about 35-40% with win/loss ratios of 2-3x, and shorter-term styles about 50-60% with ratios of 1.0-1.3x. My arithmetic at 0.30% cost: W 1%, L 4% needs p = 86% to break even; W 6%, L 2% needs only about 29%.",
+     "after_publication": "Theory agrees: 'Trend followers lose more often than they gain' (arXiv physics/0508104) shows a low win share is normal when average gains exceed average losses. The LPL ranges are an industry description, not audited trade records.",
+     "source_title": "A Tale of Two CTAs (LPL Research)",
+     "source_url": "https://www.lpl.com/research/blog/a-tale-of-two-ctas.html",
+     "read_directly": false,
+     "data_needed": "Per-trade returns after costs"
+    }
+   ],
+   "fails": [
+    {
+     "name": "Picking the best daily technical rule on oil (filters, MAs, support/resistance, breakouts, on-balance volume)",
+     "why": "The most relevant negative result: tested on WTI futures and on USO itself from 2006. In-sample results looked outstanding, but after false-discovery controls, costs and persistence tests the winners did not stay winners; only tiny profits in some periods. What was best recently does not predict what will be best next.",
+     "source_title": "Performance of technical trading rules: evidence from the crude oil market (Psaradellis, Laws, Pantelous, Sermpinis, 2019)",
+     "source_url": "https://econpapers.repec.org/RePEc:taf:eurjfi:v:25:y:2019:i:17:p:1793-1815",
+     "read_directly": false
+    },
+    {
+     "name": "Large rule searches on commodity futures without a multiple-testing correction",
+     "why": "Marshall, Cahan, Cahan (2008) tested 7,846 rules from five families on 15 commodity futures and, per a summary, found them not profitable as standalone methods. Park and Irwin's 2007 review counts 56 positive, 20 negative and 19 mixed among 95 modern studies, but warns that most suffer from data snooping, rules picked after the fact, and weak cost and risk estimates. Their own later test found that trading systems that had worked earlier on US futures did not keep working in 1985-2003.",
+     "source_title": "What do we know about the profitability of technical analysis? (Park, Irwin, 2007)",
+     "source_url": "https://econpapers.repec.org/RePEc:bla:jecsur:v:21:y:2007:i:4:p:786-826",
+     "read_directly": false
+    },
+    {
+     "name": "Overfit backtests: trying many settings and showing the best",
+     "why": "The more configurations are tried, the more likely the winner is luck, so the minimum history needed grows with the number of trials (Minimum Backtest Length). In a related setting, Harvey, Liu and Zhu say a new factor needs a t-ratio above 3.0, not the usual 2. A rough guide: t is about Sharpe x square root of years, so t of 3 at Sharpe 0.5 needs about 36 years; USO and BNO have far less.",
+     "source_title": "Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample Performance",
+     "source_url": "https://scholarworks.wmich.edu/math_pubs/40/",
+     "read_directly": false
+    },
+    {
+     "name": "Expecting published returns to continue in full",
+     "why": "McLean and Pontiff (2016), 97 stock predictors: returns 26% lower out of sample and 58% lower after publication. Reasons are data mining plus traders copying the idea. Counter-evidence: Chen and Zimmermann estimate that pure statistical bias explains only about 13%, so many effects were real but were traded away. This is stock evidence; applying it to oil is an analogy.",
+     "source_title": "Does Academic Research Destroy Stock Return Predictability? (McLean, Pontiff, 2016)",
+     "source_url": "https://Www.Gwern.net/doc/economics/2016-mclean.pdf",
+     "read_directly": false
+    },
+    {
+     "name": "Day trading as a small investor",
+     "why": "Brazil equity futures, people who started 2013-2015 and persisted at least 300 days: 97% lost money, 0.4% earned more than a bank teller, and there was no sign of learning. Taiwan stocks 1992-2006 (Barber, Lee, Liu, Odean): fewer than 1% earned reliably positive abnormal returns after costs the following year. Costs, better-informed opponents and overconfidence are the usual explanations. A once-a-day oil rule is slower than this, so the numbers do not transfer directly.",
+     "source_title": "Day trading for a living? (Chague, De-Losso, Giovannetti)",
+     "source_url": "https://ideas.repec.org/p/fgv/eesptd/525.html",
+     "read_directly": false
+    },
+    {
+     "name": "Volatility timing: scaling down when recent volatility is high, as a way to raise return",
+     "why": "Looks good in regressions, but across 103 equity strategies the versions an investor could really run generally had lower Sharpe ratios than simply holding, because the fitted relationships were unstable. It may still be used to limit position size and risk, but should not be counted on for extra return. The evidence is for equities; I found no commodity-specific result.",
+     "source_title": "On the performance of volatility-managed portfolios (Cederburg, O'Doherty, Wang, Yan, 2020)",
+     "source_url": "https://econpapers.repec.org/RePEc:eee:jfinec:v:138:y:2020:i:1:p:95-117",
+     "read_directly": false
+    }
+   ],
+   "summary": "Main finding: nothing I found shows a daily buy-or-stay-out rule that reliably makes money on USO or BNO alone. The closest study, which tested technical rules on WTI futures and USO itself, found excellent in-sample results that did not persist.\n\nBest-supported idea: slow trend following (monthly decisions, roughly 12-month lookback, few trades). Its strong record comes from long/short portfolios of many markets. For single markets the evidence is weak and disputed, so treat it as a modest candidate and not a proven edge. Two oil funds that move together give almost no diversification.\n\nWhat fails consistently: choosing the best of many tested rules, frequent trading, day trading, and assuming published returns will continue (stock predictors were 58% weaker after publication).\n\nWin rates: classic trend followers are described as winning only about 35-40% of trades, with wins 2-3 times the size of losses. Shorter-term styles win about 50-60%, with wins only 1.0-1.3 times losses. These ranges come from an industry description (LPL), not audited records, and I found no verified figures for named firms. A very high win rate, such as 80-90%, is therefore not evidence of skill; check whether rare large losses are hidden behind it. Example at 0.30% round-trip cost: winning 1% and losing 4% needs an 86% win rate just to break even.\n\nPractical test: fix the rule before testing, use published settings, charge 0.15% per side, log every variant, apply the Deflated Sharpe hurdle, compare with both buy-and-hold and cash, and keep a period that is looked at only once.\n\nLimits: every page fetch I tried was blocked by network settings, so all sources were seen only through search results and read_directly is false throughout. The long-or-cash versions are my adaptations of published long/short rules. The 12-month momentum wording is from general knowledge, and Szakmary's exact lookbacks were not seen. The widely quoted '45 trials in 5 years' figure from Bailey et al. could not be confirmed in the source; the Sharpe of about 1.0 given here is a calculation from the published formula. White's Reality Check paper was not looked up itself, only seen as a method used in the futures studies."
+  }
+ ],
+ "check": {
+  "verdicts": [
+   {
+    "name": "12-month time-series momentum (Moskowitz-Ooi-Pedersen), long-or-cash version",
+    "verdict": "partly",
+    "note": "The paper, link, 58 instruments, persistence for 1-12 months with later partial reversal, and 'positive for every contract' are confirmed from search excerpts. The 40% / 60-day volatility details were not seen. The long-or-cash form is the researcher's untested adaptation. I did not check the Nova thesis or the post-2009 decline."
+   },
+   {
+    "name": "Blend of 1-, 3- and 12-month trend signals (Hurst-Ooi-Pedersen)",
+    "verdict": "partly",
+    "note": "The paper, link, 67 markets, 29 commodities, 1880 start and net-of-cost reporting are confirmed. The 1/3/12-month lookbacks and equal weights were not confirmed by my search. The evidence is for a diversified portfolio, not oil alone."
+   },
+   {
+    "name": "10-month simple moving average timing (Faber)",
+    "verdict": "partly",
+    "note": "The rule, the Scribd copy and the five asset classes are confirmed; commodities means the GSCI, with data from 1973. The CXO data-snooping warning is confirmed. CXO also reports that timing beat buy-and-hold on gross Sharpe for 3-, 6-, 9- and 12-month averages. No commodity-only or oil-only result was found, so profit on USO/BNO is unproven."
+   },
+   {
+    "name": "Slow dual moving-average crossover and channel rules on commodity futures (Szakmary-Shen-Sharma)",
+    "verdict": "confirmed",
+    "note": "Search text of the abstract supports 48 years, 28 markets, and every parameterization of both rule families positive net of costs in at least 22 of 28 markets. Link and citation match. Lookback lengths and oil-only results were not seen. Futures results are not fund results."
+   },
+   {
+    "name": "14-month rate of change on WTI (weak evidence, single study)",
+    "verdict": "partly",
+    "note": "Paper, link, May 2004-April 2024 sample, semi-deviation 8.5%, Sortino 4.58 and the 295% bias caveat are confirmed. The 14-month outperformance was seen only in a search summary. It is a best-of-several pick on one sample, so 'weak evidence' is the right label. The zero threshold is the researcher's reading."
+   },
+   {
+    "name": "Picking the best technical rule for crude oil or USO from past results",
+    "verdict": "confirmed",
+    "note": "The abstract supports 7,846 rules, WTI futures and USO, data from 2006, no persistence, and only tiny profits in some periods. The link is the correct paper. This is the most relevant evidence against a daily oil rule."
+   },
+   {
+    "name": "Hold oil only in backwardation (Erb-Harvey term-structure timing, long side only)",
+    "verdict": "partly",
+    "note": "The CXO summary supports 11.2% / -5.0% and 8.2% versus 2.6%. The December 1982-May 2004 window appeared next to a different result (4.2% / -4.6% for individual commodities), so the dates for the GSCI timing figures are uncertain. The GSCI is not oil alone. Peterson (2015) contradicts this timing on 2007-2013 data. The long-or-cash oil version is untested in the literature found."
+   },
+   {
+    "name": "Backwardation versus contango as a very long-run regime filter",
+    "verdict": "partly",
+    "note": "The 4.6%, 7.7% and 1.8% figures are confirmed in secondary summaries. Whether 7.7% / 1.8% is long-only or long-short is still unclear. The working paper gives 7.9% versus 1.5% for an equal-risk-weighted index. Contango returns were positive on average, so moving to cash is not clearly better. This is a diversified index, not oil."
+   },
+   {
+    "name": "Prefer the fund with the stronger backwardation (basis sort applied to USO versus BNO)",
+    "verdict": "partly",
+    "note": "The 281% versus 55% figures do appear in a 26 May 2026 article, which credits Brent backwardation. They depend heavily on dates: the same site gave about 320% versus 64% on 6 May, and about 22% for USO in June. The Szymanowska premia were not checked. The two-fund rule is an invention, not a published result."
+   },
+   {
+    "name": "Positive carry as a time-series signal",
+    "verdict": "partly",
+    "note": "The paper and link are real. The Sharpe figures are doubtful: the slides' main table shows commodities at 0.50 (current) and 0.64 (1-12 month). The 0.60 / 0.47 pair comes from a separate, ambiguous regional table. Do not quote 0.60 / 0.47 as the commodity result. Neither pair concerns oil-only timing."
+   },
+   {
+    "name": "Basis-momentum (change in the curve's shape)",
+    "verdict": "partly",
+    "note": "The definition (12-month momentum of first- minus second-nearby futures) is confirmed. The source is Boons and Prado, Journal of Finance 2019, with Sharpe ratios of 0.55 to 0.85 depending on specification. The claim of no independent follow-up looks wrong: later work includes a Strathclyde paper on ranking periods and a 43-market study for 1960-2024. No oil-only result was seen."
+   },
+   {
+    "name": "Volatility targeting (Harvey et al.) used as crash control, capped at 100% invested",
+    "verdict": "confirmed",
+    "note": "Negligible Sharpe effect for commodities, fewer extreme returns across 60+ assets, US equities 0.40 to 0.48-0.51, and the 20-day half-life in an equity example are all supported. Sources differ on whether the sample ends in 2016 or 2017. It is a risk tool, not a source of profit. The 100% cap is an adaptation."
+   },
+   {
+    "name": "Conditional volatility targeting (act only in volatility extremes)",
+    "verdict": "confirmed",
+    "note": "All markets versus 8 of 10, lower drawdowns, and lower turnover are supported by the CFA and Alpha Architect summaries. The gains are weaker for market factors than for momentum factors, and the authors say the strategy helps only a limited range of factors and markets. Equities only; nothing for oil."
+   },
+   {
+    "name": "Fractional Kelly as an upper limit on position size",
+    "verdict": "unverified",
+    "note": "I did not look up the paper. It is a sizing formula, not a money-making rule."
+   },
+   {
+    "name": "Moreira-Muir volatility management as a return booster in commodity futures",
+    "verdict": "unverified",
+    "note": "Not looked up within the search limit."
+   },
+   {
+    "name": "Equal-weight pool of five oil price forecasts (Baumeister, Kilian, Lee)",
+    "verdict": "confirmed",
+    "note": "I read the EIA PDF. Table 3 matches: MSPE ratios 0.898, 0.894 and 0.905 at 1, 3 and 12 months; success 51.8%, 58.7% and 60.5%; best 67.4% at month 17. The models match too. The 51.8% at one month is not marked significant. The paper forecasts the real average oil price and tests no trading rule."
+   },
+   {
+    "name": "Industrial raw materials price change (simplest single model at short horizons)",
+    "verdict": "confirmed",
+    "note": "I read the EIA PDF. Model 2 is the best single WTI model at months 1-4: MSPE ratios 0.866, 0.813, 0.862 and 0.959; success 53.0%, 56.5%, 59.5% and 60.2%. It was chosen as best after the fact. The hold-or-cash rule is the researcher's own and untested."
+   },
+   {
+    "name": "Gasoline and heating oil crack spreads (Verleger hypothesis, time-varying form)",
+    "verdict": "confirmed",
+    "note": "The 20% and 63% two-year figures are in the working-paper abstract; the published abstract, as seen, omits them. The month 5-12 figures (0.859-0.986, 54.7%-61.1%) match the EIA PDF. These are best-case forecast statistics at long horizons, not trading profits."
+   },
+   {
+    "name": "Buy the day after an OPEC conference ends with a production cut",
+    "verdict": "partly",
+    "note": "The 1983-2008 study and link are real, only cuts were significant, and buying the day after is described as giving substantial excess returns. The correct title is 'The behavior of crude oil spot and futures prices around OPEC and SPR announcements: An event study perspective'. Holding period and return size were not seen. The IMF counter-evidence was not checked. No later confirmation was found."
+   },
+   {
+    "name": "Cloud cover over US floating-roof oil tanks (satellite visibility)",
+    "verdict": "partly",
+    "note": "The paper, link, 2014-2021 sample, seven of eight measures, and claimed out-of-sample support are confirmed. The 261.9 basis point gain was not found, so do not rely on it. After-cost profit is unproven."
+   },
+   {
+    "name": "Low inventories as a slow risk-premium state",
+    "verdict": "partly",
+    "note": "The US inventory model figures (0.70 to 0.88 at 16-24 months) match the EIA PDF, as does the help to the pooled refiner-cost forecast only at 14-24 months. The Gorton-Hayashi-Rouwenhorst statements were not separately checked. No oil-only trading result exists here."
+   },
+   {
+    "name": "Oil-company share index as a one-month oil signal (Chen 2014)",
+    "verdict": "partly",
+    "note": "The paper, link and the 22% to 28% error reduction versus no-change are confirmed from the abstract. The working-paper sample is October 1984 to August 2012. This is forecast error, not profit. The averaging concern was not checked. The hold-or-cash rule is untested."
+   },
+   {
+    "name": "Backwardation-only holding (long leg of conditional roll)",
+    "verdict": "partly",
+    "note": "The summary supports the highest Sharpe for conditional roll in every energy commodity studied, but for long/short, not long/cash. Peterson (2015) is confirmed: in nearly all cases no different from random. His data cover only 2007-2013. The added 'not significantly different from zero' wording was not found."
+   },
+   {
+    "name": "Oil return as a timing signal for shares (Driesprong, Jacobsen, Maat)",
+    "verdict": "partly",
+    "note": "The paper, link and underreaction finding are confirmed. The 11.9% versus 10.7%, the 4.58% alpha and the later G7 failure were not found. It does not give a signal for USO or BNO."
+   },
+   {
+    "name": "Matched-pairs trading in shares (market-neutral reference only)",
+    "verdict": "unverified",
+    "note": "Not looked up. It needs shorting, so it is not usable here."
+   },
+   {
+    "name": "Trusting cointegration found in the past",
+    "verdict": "unverified",
+    "note": "The arXiv link and title exist in search results, but the findings could not be seen."
+   },
+   {
+    "name": "12-month time-series momentum, long-or-cash version",
+    "verdict": "partly",
+    "note": "Same paper family as above. The Yale-hosted Hurst PDF is the right paper, but the net Sharpe of 0.77 and the other figures (1.17 gross, 47 of 55 assets) were not confirmed. They would be diversified long/short results, not oil results."
+   },
+   {
+    "name": "Slow moving-average crossover or channel rule on monthly data",
+    "verdict": "confirmed",
+    "note": "Core claim confirmed: positive net of costs in at least 22 of 28 markets over 48 years. The Han-Hu-Yang follow-up was not checked. Exact lookbacks are still unknown."
+   },
+   {
+    "name": "Trade rarely (cost control)",
+    "verdict": "unverified",
+    "note": "The Barber-Odean figures were not looked up. The arithmetic is right: 12 round trips at 0.30% cost about 3.6% a year."
+   },
+   {
+    "name": "Deflated Sharpe hurdle: count all trials before believing a backtest",
+    "verdict": "unverified",
+    "note": "Source not looked up. It is a testing method, not a way to earn money."
+   },
+   {
+    "name": "Judge by expectancy, not win rate",
+    "verdict": "partly",
+    "note": "The arithmetic is right: (4+0.3)/5 = 86% and (2+0.3)/8 = about 29%. The LPL hit-rate ranges were not checked."
+   },
+   {
+    "name": "All other 'fails' entries not listed above",
+    "verdict": "unverified",
+    "note": "Not individually looked up (for example Huang et al., Kim et al., Cederburg et al., McLean-Pontiff, day trading, EIA inventory slides, USO roll studies). Absence of a check is not a refutation."
+   }
+  ],
+  "overall": "No checked source turned out to be invented, and most numbers I could check match. None of the checked sources shows a profitable, after-cost, buy-or-cash rule on USO or BNO. The hold-or-cash oil rules are mostly the researchers' own adaptations.\n\nStrongest support:\n- Slow monthly trend rules: Szakmary et al. were positive net of costs in at least 22 of 28 futures markets.\n- The EIA pooled forecast figures, which I read in the PDF itself. They are forecast accuracy, only 51.8% direction correct at one month, not profit.\n\nStrongest evidence against: Psaradellis et al. tested 7,846 rules on WTI futures and USO and found no persistence.\n\nCorrect or treat with care:\n1. Carry Sharpe of 0.60 / 0.47 conflicts with the slides' main commodity row of 0.50 / 0.64.\n2. The date window attached to the Erb-Harvey 11.2% / -5.0% figures is uncertain.\n3. BNO 281% versus USO 55% changes sharply with the end date.\n4. The cloud-cover gain of 261.9 basis points was not found.\n5. Basis-momentum does have later follow-up studies.\n6. Peterson (2015) weakens the backwardation rule, though his data cover only 2007-2013.\n\nLimits: CXO Advisory and Quantpedia page fetches were blocked. Apart from the EIA PDF, my checks rest on search excerpts and summaries. Items marked unverified were not refuted, only not checked. Test any chosen rule unchanged on real fund data with costs before using money."
+ }
+}

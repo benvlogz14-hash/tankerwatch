@@ -1,0 +1,14 @@
+1986 to April 2024: $1,000 becomes / worst fall / steady / months won / years won / in oil / trades / beats luck (1000 shifted copies)
+just holding                   5,911    98%   0.32   56%   58%  100%     0
+curve, daily                  31,285    58%   0.54   57%   61%   44%   172  99.2%
+curve, month end              37,615    53%   0.56   61%   64%   46%    31  98.9%
+curve, 5-day average          69,450    49%   0.63   61%   68%   45%    70  99.1%
+curve, 20-day average         17,513    62%   0.46   59%   59%   46%    30  96.2%
+curve, line at +0.5%           5,797    93%   0.32   54%   49%   63%   226  87.2%
+curve, line at -0.5%           5,049    57%   0.33   54%   54%   32%   194  94.7%
+curve, seen 3 days later      37,600    49%   0.56   59%   63%   44%   172  99.0%
+new 55-day high                5,024    58%   0.33   51%   52%   37%    91  85.3%
+average year while the curve pays you +30%, while it costs you -3%
+by five years, curve daily / holding: {1985: '+148% / +145%', 1990: '-16% / -2%', 1995: '+82% / +95%', 2000: '+252% / +255%', 2005: '+29% / -12%', 2010: '-0% / -44%', 2015: '+6% / -33%', 2020: '+74% / +7%'}
+cost 0.3%: {'curve, daily': 18660, 'curve, month end': 34267, 'curve, 20-day average': 16002}
+cost 0.5%: {'curve, daily': 9357, 'curve, month end': 30254, 'curve, 20-day average': 14186}

@@ -1,4 +1,4 @@
-"""The Race: the two best rules from the arena and one from the textbooks on live prices, with pretend money. It only watches: no orders, no advice.
+"""The Race: the two best rules from the arena and two from the textbooks on live prices, with pretend money. It only watches: no orders, no advice.
 
 Every pot starts with $1,000, half for USO and half for BNO. After each finished trading day every rule says what share it wants in the
 fund. That wish is written down before the next price is known, trades one day later and costs 0.15 % per dollar traded, as in the arena.
@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -46,11 +47,50 @@ def new_high(p: pd.Series) -> pd.Series:
     return pd.Series(np.where(up, 1.0, np.where(out, 0.0, np.nan)), p.index).ffill().fillna(0)
 
 
+def pays_you(c: pd.Series) -> pd.Series:
+    """Textbook rule: own oil only while the next futures month is cheaper than this one, so the fund gains when it switches.
+    ``c`` is next month / this month - 1 (``curve``), not the fund price."""
+    return (c < 0).astype(float)
+
+
 RULES: dict[str, tuple[str, str, Callable[[pd.Series], pd.Series]]] = {
     "hold": ("Just holding", "Buys on day one and never touches it. This is the one to beat.", hold),
     "calm_down": ("Calm-down rule", "Owns less oil when recent drops are wilder than normal.", calm_down),
     "calm_market": ("Calm-market rule", "Owns less oil when prices swing more than normal, up or down.", calm_market),
-    "new_high": ("New-high rule", "Buys when oil hits a 55-day high, sells at a 20-day low. Often owns nothing.", new_high)}
+    "new_high": ("New-high rule", "Buys when oil hits a 55-day high, sells at a 20-day low. Often owns nothing.", new_high),
+    "curve": ("Curve rule", "Owns oil only while next month's oil is cheaper than this month's.", pays_you)}
+
+
+def expiry(root: str, year: int, month: int) -> date:
+    """Last trading day of a delivery month, weekends only (a holiday moves it by a day or two; ``curve`` leaves early anyway)."""
+    y, m = (year, month - 1) if month > 1 else (year - 1, 12)
+    if root == "CL":                       # US oil: 3 business days before the 25th of the month before
+        d = date(y, m, 25)
+        while d.weekday() > 4:
+            d -= timedelta(days=1)
+        return (pd.Timestamp(d) - pd.offsets.BDay(3)).date()
+    return (pd.Timestamp(y, m, 1) - pd.offsets.BDay(1)).date()   # Brent: last business day of the second month before
+
+
+def months(root: str, day: date, n: int = 5) -> list[tuple[str, date]]:
+    """The next ``n`` delivery months still trading a week after ``day``: Yahoo symbol and last trading day."""
+    out, y, m = [], day.year, day.month
+    while len(out) < n:
+        e = expiry(root, y, m)
+        if e > day + timedelta(days=6):
+            out.append((f"{root}{'FGHJKMNQUVXZ'[m - 1]}{y % 100:02d}.NYM", e))
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+    return out
+
+
+def curve(root: str, closes: dict[str, pd.Series], days: list[date]) -> pd.Series:
+    """next month / this month - 1 for each day where both prices are there."""
+    out = {}
+    for d in days:
+        a, b = (closes.get(s, pd.Series(dtype=float)).get(d) for s, _ in months(root, d, 2))
+        if a and b:
+            out[d] = b / a - 1
+    return pd.Series(out, dtype=float)
 
 
 def growth(wish: np.ndarray, ret: np.ndarray) -> np.ndarray:
@@ -67,7 +107,7 @@ def is_late(d: date, now: datetime) -> bool:
     return now >= datetime(n.year, n.month, n.day, 20, tzinfo=timezone.utc)
 
 
-def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime) -> int:
+def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime, curves: dict[str, pd.Series] | None = None) -> int:
     """Write down the wishes for every finished day not in the journal yet, also one whose price came in late (marked ``late``).
     Old entries never change. Returns how many were added."""
     p = pd.DataFrame(prices).dropna()
@@ -77,11 +117,22 @@ def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime)
     new = [d for d in p.index if (d.isoformat() >= start and d.isoformat() not in days if start else d == p.index[-1])]
     if not new:
         return 0
-    journal.setdefault("start", new[0].isoformat()); wishes = {f: {k: r[2](p[f]) for k, r in RULES.items()} for f in FUNDS}
+    journal.setdefault("start", new[0].isoformat()); wishes = {f: {k: r[2](p[f]) for k, r in RULES.items() if k != "curve"} for f in FUNDS}
     for d in new:
         days[d.isoformat()] = {"saved": now.isoformat(timespec="seconds"), "late": is_late(d, now),
                                **{f: {"price": round(float(p[f][d]), 4), **{k: round(float(w[d]), 4) for k, w in wishes[f].items()}} for f in FUNDS}}
+    for f in FUNDS:                        # the curve rule: without a futures price it keeps what it had, and the day is marked
+        w = pays_you((curves or {}).get(f, pd.Series(dtype=float)))
+        for d in new:
+            before = [x for x in days if x < d.isoformat()]; seen = d in w.index
+            days[d.isoformat()][f]["curve"] = float(w[d]) if seen else days[max(before)][f].get("curve", 0.0) if before else 0.0
+            if not seen:
+                days[d.isoformat()]["no_curve"] = True
     return len(new)
+
+
+def _history() -> np.ndarray:
+    return np.array([int(x) for x in Path(__file__).with_name("curve_history.txt").read_text().strip()], float)
 
 
 def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = None) -> dict[str, Any]:
@@ -97,8 +148,12 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
     for k, (label, about, fn) in RULES.items():
         res = np.mean([growth(np.array([days[d][f].get(k, 0.0) for d in idx], float), ret[f]) for f in FUNDS], 0); eq = POT * np.cumprod(1 + res); luck = None
         if k != "hold" and prices and traded >= 1 and all(have):
-            at = full.index.get_indexer(ds); w = {f: fn(full[f]).to_numpy(float) for f in FUNDS}
-            c = np.mean([growth(np.column_stack([w[f][np.maximum(at - s, 0)] for s in SHIFTS]), ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
+            at = full.index.get_indexer(ds)
+            if k == "curve":               # its lucky copies follow the real on and off pattern of 1985-2024, each from another day
+                at, w = np.arange(n) + 800, {f: _history() for f in FUNDS}; steps = -SHIFTS * 11
+            else:
+                w, steps = {f: fn(full[f]).to_numpy(float) for f in FUNDS}, SHIFTS
+            c = np.mean([growth(np.column_stack([w[f][np.maximum(at - s, 0)] for s in steps]), ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
         out["pots"].append({"id": k, "label": label, "about": about, "money": round(float(eq[-1]), 2), "line": [round(float(x), 2) for x in eq], "beats_copies": luck,
                             "worst_fall": round(float((1 - eq / np.maximum.accumulate(np.append(POT, eq))[1:]).max()), 4), "in_oil": {f: days[idx[-1]][f].get(k, 0.0) for f in FUNDS}})
     h, v = out["pots"][0]["money"], journal.get("verdict"); out["verdict"] = v
@@ -107,8 +162,8 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
     holes = [f"{a} to {b}" for a, b in zip(idx, idx[1:]) if (date.fromisoformat(b) - date.fromisoformat(a)).days > 5]
     lost = sorted({d.isoformat() for x in (prices or {}).values() for d in x.index if idx[0] < d.isoformat() < idx[-1]} - set(idx))
     wild = [d for i, d in enumerate(idx) if any(abs(ret[f][i]) > 0.2 for f in FUNDS)]
-    out["health"] = {"late_days": sum(bool(days[d]["late"]) for d in idx), "holes": holes, "wild_days": wild, "prices_missing": have.count(False), "lost_days": lost, "last_saved": days[idx[-1]]["saved"]}
-    out["health"]["ok"] = not (holes or wild or lost or have.count(False) or out["health"]["late_days"])
+    out["health"] = {"late_days": sum(bool(days[d]["late"]) for d in idx), "holes": holes, "wild_days": wild, "prices_missing": have.count(False), "lost_days": lost, "no_curve": sum(bool(days[d].get("no_curve")) for d in idx), "last_saved": days[idx[-1]]["saved"]}
+    out["health"]["ok"] = not (holes or wild or lost or out["health"]["no_curve"] or have.count(False) or out["health"]["late_days"])
     return out
 
 
@@ -137,6 +192,21 @@ async def fetch(today: date) -> dict[str, pd.Series]:
     return out
 
 
+async def fetch_curves(today: date) -> dict[str, pd.Series]:
+    """This and next month's futures price gap for both oils over the last weeks. A month that fails to load is left out."""
+    from ..ingest.prices import PricesConnector
+    conn = PricesConnector(); out = {}
+    for f, root in (("USO", "CL"), ("BNO", "BZ")):
+        closes = {}
+        for sym, _ in months(root, today - timedelta(days=12), 5):
+            try:
+                rows = await conn.fetch_history(sym, 30); closes[sym] = pd.Series({r.ts.date(): float(r.close) for r in rows if r.ts.date() < today and r.close and r.close > 0}, dtype=float)
+            except Exception as e:  # noqa: BLE001
+                log.info("race: no price for %s: %s", sym, type(e).__name__)
+        out[f] = curve(root, closes, sorted(set().union(*[s.index for s in closes.values()])) if closes else [])
+    return out
+
+
 async def step(db: Any, now: datetime | None = None) -> int:
     """One check, once an hour from the scheduler in live mode. Never raises: a missing price is shown on the screen."""
     global _prices, _error
@@ -146,7 +216,7 @@ async def step(db: Any, now: datetime | None = None) -> int:
             journal = json.loads(await db.get_kv(KEY) or "{}"); last = max(journal.get("days", {}) or [""]); due = now.date() - timedelta(days=1)
             if _prices and last >= due.isoformat():
                 return 0
-            fresh = await fetch(now.date()); added = record(journal, fresh, now); judged = judge(journal, fresh); _prices, _error = fresh, None
+            fresh = await fetch(now.date()); added = record(journal, fresh, now, await fetch_curves(now.date())); judged = judge(journal, fresh); _prices, _error = fresh, None
             if added or judged:
                 await db.set_kv(KEY, json.dumps(journal))
             return added
