@@ -1,0 +1,25 @@
+1. THE SAME YEARS SIDE BY SIDE, 1997 to 2023
+   holding                                      $1,000 ->   2,792  worst fall 91%  in oil 100%  a trade costs it 0%
+   learner: step out on a drop call             $1,000 ->   3,996  worst fall 71%  in oil 86%  a trade costs it 18%
+   100-day average                              $1,000 ->   6,391  worst fall 62%  in oil 58%  a trade costs it 37%
+   out when either says so                      $1,000 ->   3,965  worst fall 64%  in oil 55%  a trade costs it 39%
+   half the money on each                       $1,000 ->   5,666  worst fall 58%  in oil 72%  a trade costs it 28%
+   29 averages from 20 to 300 days: middle $4,608, lowest $3,995, highest $6,614; the learner beats 3% of them
+2. WHERE THEY DISAGREE. Average move of oil a year on those days, before costs
+   learner in  average in : +13% a year on 55% of days (give or take 12%)
+   learner in  average out: -5% a year on 31% of days (give or take 18%)
+   learner out average in : +67% a year on 2% of days (give or take 63%)
+   learner out average out: -29% a year on 11% of days (give or take 50%)
+3. LEARNER AGAINST THE 100-DAY AVERAGE: total 0.65 times as much; by luck of the years anything from 0.07 to 4.94; ahead in 56% of years; without its best year 0.49 (2016)
+4. WHAT DOES IT LIVE ON?
+   only its own prices                          $1,000 ->   9,317  worst fall 64%  in oil 88%  a trade costs it 14%
+   own prices, moves up to a month only         $1,000 ->   2,657  worst fall 79%  in oil 86%  a trade costs it 24%
+   own prices, longer than a month only         $1,000 ->  10,150  worst fall 60%  in oil 85%  a trade costs it 12%
+   everything but its own prices                $1,000 ->   1,213  worst fall 90%  in oil 82%  a trade costs it 25%
+   own prices only against the 100-day average: 1.53 times as much, by luck of the years 0.18 to 9.69, without its best year 1.16
+5. A FAIRER LUCK TEST: its own prices stay in place, only the other facts slide (40 times). Is the extra material worth anything?
+   real material $3,996; wrong-day material, middle $7,595, range $3,885 to $9,584; the real one beats 2%
+6. PEEKING. New prices from 2010 on: do positions before 2010 move?
+   as built: largest change 0.40 (the list of facts is chosen on all years: a fact must be true on 2 to 98 % of ALL days)
+   list chosen on the years before 1997: largest change 0.00
+   learner with that list                       $1,000 ->   4,180  worst fall 70%  in oil 86%  a trade costs it 18%
