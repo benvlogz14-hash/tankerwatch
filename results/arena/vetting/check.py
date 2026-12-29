@@ -1,4 +1,6 @@
 """Donald's two findings, rerun:  python results/arena/vetting/check.py   (from the repository root)"""
+import io
+import subprocess
 import sys
 
 sys.path.insert(0, ".")
@@ -27,8 +29,9 @@ for m in "ABCD":
         print(f"   market {m}, falls over {k:.0%}: arena.py {'caught' if e['peeks'] else 'MISSED'}, cuts at the 60 biggest moves "
               f"{'caught' if big_day_cuts(cheat(k), d) else 'MISSED'}; steadiness {e['steadiness']:.2f}, holding {e['steadiness_holding']:.2f}")
 
-print("2. SWITCH DATES in tools/fund_like.py against a real business calendar")
-f = pd.read_csv("results/blind/wti-fund-like.csv", parse_dates=["Date"], index_col=0).Price; days = f.index
+print("2. SWITCH DATES in tools/fund_like.py against a real business calendar (the file before the fix)")
+old = subprocess.run(["git", "show", "bdfa205:results/blind/wti-fund-like.csv"], capture_output=True, text=True, check=True).stdout      # before the fix
+f = pd.read_csv(io.StringIO(old), parse_dates=["Date"], index_col=0).Price; days = f.index
 near = H.nearest_workday
 
 
@@ -61,3 +64,5 @@ for d in (b - a) & set(gap.index):
     c[d] /= 1 + gap[d]
 y = lambda x: x[gap.index].prod() ** (252 / len(gap)) - 1  # noqa: E731
 print(f"   1985 to 2016, holding a year: as filed {y(r):.2%}, with the dates put right {y(c):.2%}")
+now = pd.read_csv("results/blind/wti-fund-like.csv", parse_dates=["Date"], index_col=0).Price; n = 1 + now.pct_change().fillna(0)
+print(f"   the file on main now: {y(n):.2%}; biggest difference from my own correction on any day: {(n - c)[gap.index].abs().max():.4%}")
