@@ -1,0 +1,22 @@
+1. SAME RESULT: learner 3,336, holding 2,792
+2. PEEKING. New made-up prices from 2005 on: largest change in any result before 2005 0.000000, after 1.57
+3. REAL MONEY SPLIT OVER 4 MARKETS. The table averages the logs of the four markets, which punishes whoever swings more. A real pot, split evenly each New Year:
+   just holding                       $1,000 ->   3,142, years won 63%, worst year -53%, steady 0.11, beats holding in 0% of years
+   learner, best rule                 $1,000 ->   3,753, years won 48%, worst year -21%, steady 0.30, beats holding in 37% of years
+   plain curve rule                   $1,000 ->   3,832, years won 63%, worst year -26%, steady 0.30, beats holding in 41% of years
+4. DOES IT HANG ON THE LEARNER'S OWN SETTINGS? $1,000 becomes / steady
+   counted from 2002 instead of 1997: best 2,782 / 0.29, best 1000 2,309 / 0.32, holding 3,213 / 0.15
+   without smoothing: best 1,532 / 0.11, best 1000 2,116 / 0.21
+   picks by money, not steadiness: best 2,473 / 0.17, best 1000 3,369 / 0.29
+   a rule picked blindly from the menu: middle one 1,447 / 0.16; the learner is steadier than 80% of all rules and makes more than 96%
+5. HOW MANY RULES ARE REALLY DIFFERENT? 187,920 different results out of 1,843,200 rules
+6. LEARNER MINUS HOLDING: +0.007 a year, 95 % range -0.11 to +0.13; by half: 1997-2010 +0.014, 2011-2023 -0.001
+7. 40 MIXED-UP WORLDS. Real / middle world / share of worlds the real one beats
+   learner steadiness            +0.28 / +0.03 / 98%
+   best 1000 steadiness          +0.28 / +0.02 / 100%
+   holding steadiness            +0.10 / +0.18 / 22%
+   learner minus holding         +0.01 / -0.06 / 98%
+   best 1000 minus holding       -0.00 / -0.06 / 100%
+   good rules stay good (link)   +0.46 / +0.14 / 100%
+   plain curve rule steadiness   +0.26 / +0.06 / 98%
+   learner steadiness minus holding steadiness: beats 100%
