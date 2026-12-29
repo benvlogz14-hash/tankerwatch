@@ -24,6 +24,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **The curve rule outside oil:** beat holding in 10 of 26 markets. `curve_world/`
 
 - **Breeding ever better versions of the week-ahead call** (5 billion runs): $10,000 or more in practice, below holding in the oil exam. Only a bit steadier. `endless/`
+- **Learning from 26 markets, or aiming at winning weeks:** no better on oil than learning from oil (5.5 billion runs). `endless/` round 2
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)

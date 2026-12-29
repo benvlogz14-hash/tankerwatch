@@ -25,3 +25,15 @@ Picked by hand with hindsight, stock dividends left out, and only stocks made mo
 **Was the four-way mix a lucky choice (`baskets.txt`, 1,365 baskets of four from 15 things, since 2008)?** Partly. It was steadier than 99 % of the baskets with oil, which only hindsight can pick.
 The 50 best baskets of the first half were no better than the rest in the second half (steadier than 45 %). What does hold: spreading helps whichever four you take.
 The middle basket had 57 % of months up. US stocks alone had 64 %.
+
+## Round 2: 5,537,967,942 runs, learned from 26 markets, graded on weeks won (`exam2.txt`)
+
+**Not passed, and no better than round 1.** Years already opened, so this is practice, not a sealed exam.
+
+| oil 2016-2026 | months up | years up | $1,000 (holding $5,275) | worst fall |
+|---|---|---|---|---|
+| real school 1 | 45 % | 73 % | $3,265 | 35 % |
+| real school 2 | 58 % | 64 % | $4,730 | 39 % |
+
+Learning from more markets and aiming at winning weeks did not help. On the 22 other markets both made less than holding ($1,580 and $2,002 against $2,116). The fake schools made far less money
+again ($1,464 and $2,110) but won as many months (58 and 61 %). Donald's schools 11 and 12 (3.88 billion runs) failed as well.
