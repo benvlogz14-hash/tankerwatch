@@ -14,6 +14,9 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
 
+- **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. Hindsight pick, not tested blind, and outside today's founders' rules. `endless/spread.txt`
+  Checked by Donald on 1988-2005, which nobody had looked at: 61 % of months, worst fall 17 %. Stocks and bonds alone won as many months; the best trios of the past were average later. `endless/donald/`
+
 ## Does not work
 - **Calls an hour ahead:** worse than a coin, and fees took $1,000 down to $67. A day ahead: a coin flip. `calls/`
 - **Take-profits of 3 %, stops of 3 to 5 %, leaving within five days.** `ten_million/`
@@ -24,6 +27,9 @@ Add a line after every round: what was tried, the blind result against holding, 
 
 - **Pairing the winners again (deep):** 151 million runs, week-ahead $3,447 against $2,792 holding, worse than plain price facts. `calls/donald/`
 - **300 million runs of rounds 1, 3 and 5 against luck:** a little steadier than mixed-up prices, but no more money than holding. `hundred_million/donald/`
+- **Breeding ever better versions of the week-ahead call** (5 billion runs): $10,000 or more in practice, below holding in the oil exam. Only a bit steadier. `endless/`
+  Donald's two schools (3.9 billion runs) failed too, and fake schools reached the same practice grades. `endless/donald/`
+- **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)
 - They were often one market, few years, or the best of many tries. Oil itself has up months more than half the time, so a rule that mostly owns oil scores well for free.

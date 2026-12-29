@@ -1,0 +1,10 @@
+only oil                   since 2006: weeks up 53%, months 51%, years 48%, $1,000 -> 249, worst fall 98%, average week +0.07, steady 0.01
+only oil                   since 2017: weeks up 53%, months 54%, years 60%, $1,000 -> 1,445, worst fall 87%, average week +2.38, steady 0.30
+oil with the 100-day rule  since 2006: weeks up 31%, months 33%, years 48%, $1,000 -> 1,363, worst fall 58%, average week +0.78, steady 0.18
+oil with the 100-day rule  since 2017: weeks up 33%, months 39%, years 50%, $1,000 -> 1,173, worst fall 58%, average week +0.98, steady 0.19
+only stocks                since 2006: weeks up 57%, months 64%, years 76%, $1,000 -> 5,722, worst fall 57%, average week +1.92, steady 0.53
+only stocks                since 2017: weeks up 58%, months 67%, years 80%, $1,000 -> 3,314, worst fall 34%, average week +2.59, steady 0.75
+all four                   since 2006: weeks up 56%, months 61%, years 62%, $1,000 -> 3,065, worst fall 37%, average week +1.18, steady 0.49
+all four                   since 2017: weeks up 58%, months 68%, years 70%, $1,000 -> 2,461, worst fall 26%, average week +1.89, steady 0.77
+all four, oil by rule      since 2006: weeks up 57%, months 62%, years 86%, $1,000 -> 3,870, worst fall 20%, average week +1.34, steady 0.73
+all four, oil by rule      since 2017: weeks up 58%, months 65%, years 90%, $1,000 -> 2,083, worst fall 20%, average week +1.50, steady 0.79

@@ -1,0 +1,21 @@
+Jeffrey, oil by rule                 1988-2005: weeks 56% months 61% years 78% $ 3,129 fall 17% steady 0.78 | 2006-2023: weeks 56% months 60% years 72% $ 2,475 fall 19% steady 0.57
+the same, oil held                   1988-2005: weeks 54% months 62% years 72% $ 3,531 fall 20% steady 0.74 | 2006-2023: weeks 57% months 59% years 67% $ 1,949 fall 37% steady 0.34
+without oil                          1988-2005: weeks 55% months 59% years 61% $ 1,692 fall 17% steady 0.42 | 2006-2023: weeks 57% months 59% years 72% $ 2,821 fall 23% steady 0.66
+without stocks                       1988-2005: weeks 52% months 54% years 61% $ 2,885 fall 25% steady 0.62 | 2006-2023: weeks 54% months 56% years 67% $ 1,970 fall 26% steady 0.39
+without bonds                        1988-2005: weeks 54% months 57% years 67% $ 3,261 fall 23% steady 0.65 | 2006-2023: weeks 56% months 57% years 83% $ 2,789 fall 26% steady 0.51
+without gold                         1988-2005: weeks 56% months 64% years 83% $ 5,490 fall 23% steady 0.97 | 2006-2023: weeks 57% months 60% years 78% $ 2,245 fall 20% steady 0.50
+only stocks                          1988-2005: weeks 57% months 62% years 72% $ 3,121 fall 54% steady 0.45 | 2006-2023: weeks 58% months 65% years 78% $ 3,927 fall 58% steady 0.48
+only oil by rule                     1988-2005: weeks 36% months 43% years 67% $11,445 fall 58% steady 0.67 | 2006-2023: weeks 32% months 35% years 44% $ 1,192 fall 63% steady 0.15
+only oil, held                       1988-2005: weeks 55% months 56% years 72% $15,613 fall 67% steady 0.63 | 2006-2023: weeks 53% months 52% years 56% $   233 fall 98% steady 0.00
+stocks and bonds                     1988-2005: weeks 55% months 62% years 67% $ 2,904 fall 25% steady 0.63 | 2006-2023: weeks 58% months 63% years 78% $ 2,623 fall 28% steady 0.60
+all 24 and the oil rule              1988-2005: weeks 54% months 56% years 72% $ 1,736 fall 20% steady 0.54 | 2006-2023: weeks 55% months 54% years 61% $ 1,723 fall 33% steady 0.38
+
+All 2024 trios beside the oil rule. The hand-picked trio is better than this share of them:
+   1988-2005 {'steady': '81% (middle 0.60)', 'weeks': '88% (middle 0.54)', 'months': '86% (middle 0.57)', 'years': '72% (middle 0.72)', 'money': '62% (middle 2801.44)', 'fall': '98% (middle 0.28)'}
+   2006-2023 {'steady': '100% (middle 0.27)', 'weeks': '96% (middle 0.53)', 'months': '99% (middle 0.54)', 'years': '89% (middle 0.56)', 'money': '96% (middle 1586.31)', 'fall': '99% (middle 0.40)'}
+   link between the two halves over all trios: -0.11
+   best trio of 1988-2005: ('SP500', 'US20', 'LEANHOG') steady 1.12, then 0.36, better than 83% of all in 2006-2023
+   best 100 of 1988-2005: middle 0.25 in 2006-2023, all trios 0.27
+
+year by year {1988: '+1%', 1989: '+22%', 1990: '+6%', 1991: '-4%', 1992: '+0%', 1993: '+7%', 1994: '-3%', 1995: '+15%', 1996: '+20%', 1997: '-5%', 1998: '+5%', 1999: '+17%', 2000: '+8%', 2001: '-10%', 2002: '+12%', 2003: '+12%', 2004: '+17%', 2005: '+6%', 2006: '+4%', 2007: '+14%', 2008: '-0%', 2009: '+11%', 2010: '+12%', 2011: '+7%', 2012: '+3%', 2013: '-6%', 2014: '+7%', 2015: '-4%', 2016: '+3%', 2017: '+10%', 2018: '-0%', 2019: '+9%', 2020: '+13%', 2021: '+15%', 2022: '-5%', 2023: '+4%'}
+60 % of months up or more in both halves: 18 of 2024 trios
