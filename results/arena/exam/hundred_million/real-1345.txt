@@ -1,0 +1,24 @@
+just holding                       $1,000 ->    2,792  years won  63%  worst year  -53%  steady  0.10  beats holding in   0% of years
+
+ROUND 1 prices and curve: 82,944 runs, 5 s
+ best rule each year               $1,000 ->    2,209  years won  56%  worst year  -24%  steady  0.20  beats holding in  41% of years
+ average of best 1000              $1,000 ->    2,696  years won  48%  worst year  -13%  steady  0.30  beats holding in  37% of years
+  pick for 2024: curve 20-day under +2% above 20-day  swings under normal stop 1.0 take 9.0 stay 9999
+  2024-2026 without curve rules, best / best 1000: USO 1,059 / 898 (hold 2,033) | BNO 1,460 / 1,033 (hold 2,166) | UGA 1,394 / 1,110 (hold 1,885) | DBO 1,068 / 1,030 (hold 1,663) 
+   pick: none up 12 months  under 1.5x stop 0.12 take 9.0 stay 60
+
+ROUND 3 + weekly oil numbers: 3,566,592 runs, 28 s
+ best rule each year               $1,000 ->    3,389  years won  48%  worst year  -19%  steady  0.32  beats holding in  44% of years
+ average of best 1000              $1,000 ->    1,983  years won  59%  worst year  -14%  steady  0.27  beats holding in  41% of years
+  pick for 2024: curve 20-day under +2% up 12 months refining:level high any stop 0.12 take 9.0 stay 60
+  materials: link between 1987-2005 and 2006-2023 +0.16; best early: [('refining:level high', '+6.3% then +0.1%'), ('diesel_stock:level low', '+6.2% then -0.2%'), ('no filter', '+5.5% then +1.8%'), ('imports:level high', '+5.2% then +2.3%'), ('refining:surprise high', '+4.4% then -0.6%')]
+  2024-2026 without curve rules, best / best 1000: USO 1,042 / 955 (hold 2,033) | BNO 1,159 / 1,053 (hold 2,166) | UGA 1,303 / 1,030 (hold 1,885) | DBO 1,237 / 1,070 (hold 1,663) 
+   pick: none up 12 months refining:level high any stop 0.12 take 9.0 stay 9999
+
+ROUND 4 + outside world, all markets: 14,556,672 runs, 96 s
+ best rule each year               $1,000 ->    2,811  years won  56%  worst year  -12%  steady  0.40  beats holding in  44% of years
+ average of best 1000              $1,000 ->    2,525  years won  56%  worst year  -17%  steady  0.30  beats holding in  37% of years
+  pick for 2024: curve 20-day under +2% up 12 months long minus short rate up under 1.5x stop 0.12 take 9.0 stay 60
+  materials: link between 1987-2005 and 2006-2023 +0.19; best early: [('no filter', '+5.5% then +1.8%'), ('long minus short rate up', '+5.0% then +2.7%'), ('stock market 3 months up', '+3.9% then +1.1%'), ('dollar 1 year up', '+3.7% then -1.2%'), ('10-year rate 3 months up', '+2.9% then +0.7%')]
+  2024-2026 without curve rules, best / best 1000: USO 1,268 / 1,081 (hold 2,033) | BNO 1,526 / 1,231 (hold 2,166) | UGA 1,277 / 1,276 (hold 1,885) | DBO 1,018 / 1,194 (hold 1,663) 
+   pick: none up 12 months long minus short rate up under 1.5x stop 0.12 take 9.0 stay 60
