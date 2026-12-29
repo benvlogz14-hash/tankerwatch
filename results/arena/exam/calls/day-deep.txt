@@ -1,0 +1,8 @@
+day   ahead: UP calls right 51.7% of 6,742 (any moment 51.2%), DOWN right 50.6% of 3,273 (any moment 48.8%); extra per up call +0.002%; $1,000 -> 851, holding 3,907
+      best up rule now: tanker shares against oil shares 3 months down AND (gap to 63-step average over -0.5 + refining:month high) | best down rule: (gap to 5-step average over -0.5 + crude_stock:month high) AND (fear index against its year up + month 11)
+week  ahead: UP calls right 54.3% of 7,378 (any moment 52.9%), DOWN right 48.0% of 4,054 (any moment 47.1%); extra per up call +0.139%; $1,000 -> 2,114, holding 3,907
+      best up rule now: wildness now under 0.5 AND (curve under 0 + refining:surprise high) | best down rule: (stock market 3 months down + month 11) AND (crude_stock:level high + fear index against its year up)
+1209 facts, 6,522,320 runs in 7 s
+day beats this share of lucky worlds: {'up': '70% (typical 0.512)', 'down': '100% (typical 0.481)', 'edge': '50% (typical 0.000)', 'edown': '100% (typical 0.000)', 'money': '80% (typical 0.511)'}
+week beats this share of lucky worlds: {'up': '80% (typical 0.530)', 'down': '90% (typical 0.455)', 'edge': '80% (typical 0.000)', 'edown': '90% (typical -0.001)', 'money': '80% (typical 1.138)'}
+runs with 10 worlds: 71,745,520
