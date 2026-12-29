@@ -1,7 +1,7 @@
-/* The Race: four rules, one pot that just holds, pretend money, live prices. Reads GET /api/race and never trades. */
+/* The Race: five rules, one pot that just holds, pretend money, live prices. Reads GET /api/race and never trades. */
 (function () {
   'use strict';
-  const COLORS = { hold: '#000000', calm_down: '#C00000', calm_market: '#000080', new_high: '#008000', curve: '#B05000' };
+  const COLORS = { hold: '#000000', calm_down: '#C00000', calm_market: '#000080', new_high: '#008000', curve: '#B05000', week: '#800080' };
   const el = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) if (v != null) e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null)); return e; };
   const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = v => Math.round(v * 100) + '%';
@@ -24,7 +24,7 @@
     if (d.stage === 'running') return [`Race day ${d.days_traded} of ${d.full_days}`, 'It takes three months before the score means something, and even then a good rule can lose to bad luck.'];
     if (!d.verdict) return ['Waiting for prices before the verdict', 'The three months are done, but a price is missing. The verdict comes when it arrives.'];
     const w = d.pots.filter(p => p.passed);
-    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. With four rules running, about 1 time in 5 one passes by pure luck. So this is a reason to keep testing, not to use real money.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
+    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. With five rules running, about 1 time in 4 one passes by pure luck. So this is a reason to keep testing, not to use real money.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
   }
   function draw(d) {
     const [big, small] = headline(d), box = el('section', { class: 'tw-race' }, el('h3', {}, big), el('p', {}, small));

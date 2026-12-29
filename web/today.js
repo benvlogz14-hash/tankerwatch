@@ -21,7 +21,7 @@
     markets:    ['Markets', 'Prices of oil and oil companies. USO and BNO are the only two the bot may ever buy, and never with borrowed money. CL=F and BZ=F are oil futures, shown for reference only.'],
     compare:    ['Compare', 'What did the ships look like on days when oil fell a lot, compared with normal days? If the pattern repeats, the signal is worth something. If not, it is noise.'],
     tracker:    ['Tracker', 'Pin up to six ships and watch their path, speed and draught over time. Useful to check one ship the Fleet table says is odd.'],
-    race:       ['Race', 'Four trading rules and a pot that just holds oil, each with a pretend $1,000 on live prices. The first two weeks only check that it works. After three months each rule passes or fails.'],
+    race:       ['Race', 'Five trading rules and a pot that just holds oil, each with a pretend $1,000 on live prices. The first two weeks only check that it works. After three months each rule passes or fails.'],
     trading:    ['Trading', 'The bot\'s practice account: $100,000 of pretend money. Equity is what it is worth now. Every order shows why it was placed. Real money is off and stays off until Ryan and Ben unlock it. "Where orders go" says which book takes the orders right now. "Open in my broker" opens the same trade on your own broker\'s page. You place it there by hand.'],
     simulation: ['Simulation', 'Where we test. "Live runs" shows the made-up fleet moving, and tries the trading rules on many made-up or reshuffled markets; "Replay" lets Donald or Jeffrey trade past days blind; "Findings" is what the research engine learned. Nothing here is real.'],
     news:       ['News', 'Headlines tagged by topic. For reading only: news never touches the trading signal, by rule.'],
@@ -80,7 +80,7 @@
   const STATE_WORDS = { live: 'working', connecting: 'connecting', degraded: 'working, with hiccups', error: 'broken', disabled: 'off', stale: 'gone quiet' };
 
   /* ---------------- panels ---------------- */
-  const PANEL_ICONS = { 'The ships': 'ship', 'The oil': 'barrel', 'What the ships say (the signal)': 'signal', 'What the ships say': 'signal', 'Prices': 'chart', 'The bot and its money': 'dollar', 'Jeffrey and Donald': 'terminal', 'Is any of this real yet?': 'plug', 'The clock, the simulator and the news': 'globe' };
+  const PANEL_ICONS = { 'This week\'s oil call': 'chart', 'The ships': 'ship', 'The oil': 'barrel', 'What the ships say (the signal)': 'signal', 'What the ships say': 'signal', 'Prices': 'chart', 'The bot and its money': 'dollar', 'Jeffrey and Donald': 'terminal', 'Is any of this real yet?': 'plug', 'The clock, the simulator and the news': 'globe' };
   function panel(title, go, label, ...kids) {
     const head = el('div', { class: 'tw-tp-head' }, el('span', { class: 'tw-tp-title' }, icon(PANEL_ICONS[title] || 'folder'), title), go ? el('button', { type: 'button', onclick: () => navigate(go) }, label || 'Open') : null);
     return el('section', { class: 'tw-tp' }, head, el('div', { class: 'tw-tp-body' }, ...kids));
@@ -215,6 +215,16 @@
       sim ? P(el('i', {}, 'These prices are made up by the simulator. They move like oil, but they are not the real market.')) : null,
       why('the bot makes or loses practice money on USO or BNO, and it never borrows, never shorts and never touches futures.'));
   }
+  function weekPanel(d) {
+    const r = d.race || {}, w = r.week;
+    if (!r.live) return panel('This week\'s oil call', 'race', 'See the race', fact('Waiting for real prices', '', 'Once a day this says hold, or step out for a week. It only runs in Live mode: go to Connectors and switch to Live. The oil prices are free.'));
+    if (!w) return panel('This week\'s oil call', 'race', 'See the race', fact('Getting ready', '', 'The first call comes when the first day of prices is in. The app tries every hour.'));
+    const kids = [['USO', 'US oil'], ['BNO', 'Brent oil']].map(([f, name]) => fact(name, w.drop[f] ? 'STEP OUT' : w.own[f] < 1 ? 'STAY PARTLY OUT' : 'HOLD',
+      w.drop[f] ? `The rules call a drop within a week. The pretend pot owns ${Math.round(w.own[f] * 100)}% now.` : w.own[f] < 1 ? `No new drop call, but one from the last five trading days still counts. The pretend pot owns ${Math.round(w.own[f] * 100)}%.` : 'No drop is called, so the pretend pot keeps its oil.'));
+    kids.push(fact('Drop calls checked so far', w.calls_checked ? `${w.calls_right} of ${w.calls_checked} right` : 'none yet', w.calls_checked ? `Oil fell in ${w.moments_down} of all ${w.moments} weeks checked, so a good caller must beat that. Few calls prove nothing.` : 'A call can be checked six trading days later.'));
+    kids.push(fact('What this is', 'a test', `Made from prices up to ${w.day}. It is being tested with pretend money. It never trades and it is not advice.`));
+    return panel('This week\'s oil call', 'race', 'See its score in the race', ...kids);
+  }
   function botPanel(d) {
     const pf = d.portfolio || {}; const acc = (d.accounts || []).find((x) => x.account === 'bot') || {}; const cfg = (d.config && d.config.trading) || {};
     const eq = n2(acc.equity != null ? acc.equity : pf.equity); const cash = n2(pf.cash != null ? pf.cash : acc.cash); const pnl = eq === null ? null : eq - START_CASH;
@@ -266,11 +276,11 @@
   let body = null, timer = null;
   async function render() {
     if (!body) return;
-    const [sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity] = await Promise.all([
+    const [sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity, race] = await Promise.all([
       tryGet('/api/signals?limit=1'), tryGet('/api/cargo/summary'), tryGet('/api/trading/accounts'), tryGet('/api/trading/portfolio'), tryGet('/api/status'),
       tryGet('/api/trading/briefing'), tryGet('/api/markets/watchlist'), tryGet('/api/trading/orders?account=bot'), tryGet('/api/config'), tryGet('/api/trading/practice'),
-      tryGet('/api/sim/status'), tryGet('/api/news?hours=48&q='), tryGet('/api/fleet/regions'), tryGet('/api/compare/days?days=60&rule=quantile&x=2'), tryGet('/api/trading/equity?account=bot')]);
-    const d = { sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity };
+      tryGet('/api/sim/status'), tryGet('/api/news?hours=48&q='), tryGet('/api/fleet/regions'), tryGet('/api/compare/days?days=60&rule=quantile&x=2'), tryGet('/api/trading/equity?account=bot'), tryGet('/api/race')]);
+    const d = { sig, cargo, accounts, portfolio, status, briefing, watch, orders, config, practice, sim, news, regions, days, equity, race };
     pending.length = 0;   // pictures queue up while the panels are built, then draw once they are in the page
     const lines = shortVersion(d);
     const frag = document.createDocumentFragment();
@@ -283,7 +293,7 @@
       el('button', { type: 'button', onclick: showWords }, 'What do the words mean?'),
       el('button', { type: 'button', onclick: () => navigate('dashboard') }, 'The numbers screen')));
     frag.append(el('h3', { class: 'tw-today-h' }, 'The long version: everything, explained'));
-    [shipsPanel, oilPanel, signalPanel, pricesPanel, botPanel, peoplePanel, dataPanel, worldPanel].forEach((fn) => { try { const pnl = fn(d); if (pnl) frag.append(pnl); } catch (e) { frag.append(el('p', { class: 'tw-today-sub' }, 'One section could not be built: ' + e.message)); } });
+    [weekPanel, shipsPanel, oilPanel, signalPanel, pricesPanel, botPanel, peoplePanel, dataPanel, worldPanel].forEach((fn) => { try { const pnl = fn(d); if (pnl) frag.append(pnl); } catch (e) { frag.append(el('p', { class: 'tw-today-sub' }, 'One section could not be built: ' + e.message)); } });
     frag.append(el('h3', { class: 'tw-today-h' }, 'The words'));
     frag.append(el('div', { class: 'tw-tp' }, el('div', { class: 'tw-tp-body' }, ...WORDS.map(([w, m]) => fact(w, '', m)))));
     frag.append(el('p', { class: 'tw-today-foot' }, `This page only reads. It cannot place, suggest or change a trade. Updated ${when(new Date().toISOString())}; it refreshes itself every 30 seconds.`));

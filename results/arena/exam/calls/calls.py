@@ -9,7 +9,7 @@ def facts(x):                                   # named number columns -> yes/no
         v=v.to_numpy(float)
         for c in (-1.5,-1,-.5,0,.5,1,1.5):
             for w,b in (('over',v>c),('under',v<c)):
-                m=b.mean()
+                m=b[:2000].mean()       # judged on the first years only (found by Donald)
                 if .02<m<.98: o.append(b);n.append(f'{k} {w} {c:g}')
     return o,n
 def own(p,steps,vol,pre=''):

@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from tankerwatch.research.learner import daily
-from tankerwatch.trading import race
+from tankerwatch.trading import race, week
 
 
 def _prices(n=1100, seed=1):
@@ -132,7 +132,7 @@ def test_the_curve_rule_owns_oil_only_when_next_month_is_cheaper():
         c = {f: pd.Series({d[i]: -.01 if i < 1025 else .01}) for f in race.FUNDS} if i != 1028 else {}
         race.record(j, {f: s.iloc[:i + 1] for f, s in p.items()}, _at(d[i]) + timedelta(hours=7), c)
     assert [x["USO"]["curve"] for x in j["days"].values()] == [1.0] * 5 + [0.0] * 5
-    out = race.standings(j, p); assert out["health"]["no_curve"] == 1 and not out["health"]["ok"] and 0 <= out["pots"][-1]["beats_copies"] <= 100
+    out = race.standings(j, p); assert out["health"]["no_curve"] == 1 and not out["health"]["ok"] and 0 <= out["pots"][4]["beats_copies"] <= 100
     days = [date(2026, 12, 28)]; closes = {s: pd.Series({days[0]: v}) for (s, _), v in zip(race.months("CL", days[0], 2), (80.0, 79.0))}
     assert race.curve("CL", closes, days).iloc[0] < 0 and race.curve("CL", {}, days).empty
 
@@ -148,3 +148,19 @@ def test_the_race_can_run_for_years():
     p = _prices(2400); j = {"start": p["USO"].index[1000].isoformat(), "days": {}}
     race.record(j, p, _at(p["USO"].index[-1]), {f: pd.Series(-.01, p["USO"].index) for f in race.FUNDS})
     out = race.standings(j, p); assert out["days"] == 1400 and all(0 <= x["beats_copies"] <= 100 for x in out["pots"][1:])
+
+
+def test_the_week_call_never_looks_ahead_and_steps_out_for_five_days():
+    p = _prices()["USO"]; s = week.score(p)
+    assert np.allclose(week.score(p.iloc[:900]), s.iloc[:900]) and len(week.rules()["up"]) == len(week.rules()["down"]) == 200
+    d, w = week.drop(p).to_numpy(), week.week_call(p).to_numpy(); assert 0 < d.sum() < len(d)
+    assert all(abs(w[i] - (1 - d[i - 4:i + 1].mean())) < 1e-9 for i in range(4, len(d)))
+
+
+def test_the_week_call_is_written_down_and_scored():
+    p = _prices(); idx = p["USO"].index; j = _run(p, 1020, 1060); v = race.week_view(j, p); d = {f: week.drop(p[f]) for f in race.FUNDS}
+    assert v["day"] == idx[1059].isoformat() and v["drop"] == {f: bool(d[f].iloc[1059]) for f in race.FUNDS}
+    calls = [(f, i) for f in race.FUNDS for i in range(1020, 1060) if d[f].iloc[i]]
+    assert v["moments"] == 80 and v["calls_checked"] == len(calls) and v["calls_right"] == sum(p[f].iloc[i + 6] < p[f].iloc[i + 1] for f, i in calls)
+    early = race.week_view({"start": j["start"], "days": {k: x for k, x in list(j["days"].items())[:6]}}, {f: s.iloc[:1026] for f, s in p.items()})
+    assert early["moments"] == 0 and race.week_view({}, p) is None

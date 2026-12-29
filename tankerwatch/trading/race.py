@@ -1,4 +1,4 @@
-"""The Race: the two best rules from the arena and two from the textbooks on live prices, with pretend money. It only watches: no orders, no advice.
+"""The Race: the two best rules from the arena and two from the textbooks and the week-ahead call on live prices, with pretend money. It only watches: no orders, no advice.
 
 Every pot starts with $1,000, half for USO and half for BNO. After each finished trading day every rule says what share it wants in the
 fund. That wish is written down before the next price is known, trades one day later and costs 0.15 % per dollar traded, as in the arena.
@@ -16,6 +16,8 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+
+from .week import HOLD_DAYS, drop, week_call
 
 log = logging.getLogger("tankerwatch.race")
 KEY, POT, FUNDS, COST = "race:journal", 1000.0, ("USO", "BNO"), 0.0015
@@ -58,7 +60,8 @@ RULES: dict[str, tuple[str, str, Callable[[pd.Series], pd.Series]]] = {
     "calm_down": ("Calm-down rule", "Owns less oil when recent drops are wilder than normal.", calm_down),
     "calm_market": ("Calm-market rule", "Owns less oil when prices swing more than normal, up or down.", calm_market),
     "new_high": ("New-high rule", "Buys when oil hits a 55-day high, sells at a 20-day low. Often owns nothing.", new_high),
-    "curve": ("Curve rule", "Owns oil only while next month's oil is cheaper than this month's.", pays_you)}
+    "curve": ("Curve rule", "Owns oil only while next month's oil is cheaper than this month's.", pays_you),
+    "week": ("Week-ahead call", "Holds oil, but steps out for a week when its rules call a drop.", week_call)}
 
 
 def expiry(root: str, year: int, month: int) -> date:
@@ -123,6 +126,9 @@ def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime,
     for d in new:
         days[d.isoformat()] = {"saved": now.isoformat(timespec="seconds"), "late": is_late(d, now),
                                **{f: {"price": round(float(p[f][d]), 4), **{k: round(float(w[d]), 4) for k, w in wishes[f].items()}} for f in FUNDS}}
+    calls = {f: drop(p[f]) for f in FUNDS}
+    for d in new:
+        days[d.isoformat()]["drop"] = {f: bool(calls[f][d]) for f in FUNDS}
     for f in FUNDS:                        # the curve rule: without a futures price it keeps what it had, and the day is marked
         w = pays_you((curves or {}).get(f, pd.Series(dtype=float)))
         for d in new:
@@ -167,6 +173,24 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
     out["health"] = {"late_days": sum(bool(days[d]["late"]) for d in idx), "holes": holes, "wild_days": wild, "prices_missing": have.count(False), "lost_days": lost, "no_curve": sum(bool(days[d].get("no_curve")) for d in idx), "last_saved": days[idx[-1]]["saved"]}
     out["health"]["ok"] = not (holes or wild or lost or out["health"]["no_curve"] or have.count(False) or out["health"]["late_days"])
     return out
+
+
+def week_view(journal: dict[str, Any], prices: dict[str, pd.Series] | None = None) -> dict[str, Any] | None:
+    """The latest week-ahead call in plain words, and how the drop calls so far turned out: bought or sold at the next close, checked five closes later."""
+    days = journal.get("days", {}); idx = sorted(d for d in days if "drop" in days[d])
+    if not idx:
+        return None
+    right = done = fell = every = 0
+    for f in FUNDS:
+        s = (prices or {}).get(f); s = pd.Series({date.fromisoformat(d): days[d][f]["price"] for d in sorted(days)}) if s is None else s
+        for d in idx:
+            i = s.index.get_indexer([date.fromisoformat(d)])[0]
+            if i >= 0 and i + 1 + HOLD_DAYS < len(s):
+                down = s.iloc[i + 1 + HOLD_DAYS] < s.iloc[i + 1]; every += 1; fell += down
+                if days[d]["drop"][f]:
+                    done += 1; right += down
+    last = days[idx[-1]]
+    return {"day": idx[-1], "drop": last["drop"], "own": {f: last[f]["week"] for f in FUNDS}, "calls_checked": int(done), "calls_right": int(right), "moments": int(every), "moments_down": int(fell)}
 
 
 def judge(journal: dict[str, Any], prices: dict[str, pd.Series]) -> bool:
@@ -230,7 +254,7 @@ async def step(db: Any, now: datetime | None = None) -> int:
 async def status(db: Any, live: bool) -> dict[str, Any]:
     if not live:
         return {"stage": "off", "live": False, "pots": [], "days": 0, "error": None, "check_days": CHECK_DAYS, "full_days": FULL_DAYS}
-    j = json.loads(await db.get_kv(KEY) or "{}"); out = standings(j, _prices or None); out.update(live=True, error=_error)
+    j = json.loads(await db.get_kv(KEY) or "{}"); out = standings(j, _prices or None); out.update(live=True, error=_error, week=week_view(j, _prices or None))
     if out.get("health"):
         out["health"]["stale"] = (datetime.now(timezone.utc).date() - date.fromisoformat(out["dates"][-1])).days > 5; out["health"]["ok"] &= not out["health"]["stale"]
     return out
