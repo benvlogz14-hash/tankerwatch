@@ -1,0 +1,6 @@
+1. peeking: positions up to 2 days after the change identical: True | later ones differ: True
+2. USO: 300000 throws, 199994 different rules
+2. BNO: 200000 throws, 135671 different rules
+   real prices: 335665 different; the other 500000 throws of the million were on shuffled prices
+3. steadiness while in the fund -> chance to pass the exam alone: {0: '1%', 0.5: '1%', 1: '6%', 1.5: '17%', 2: '42%', 3: '84%', 4: '99%'}
+4. share of know-nothing rules over 60 % by luck, 11 companies pooled, months / quarters / years: moving together [0.    0.015 0.105] mixed apart [0. 0. 0.]

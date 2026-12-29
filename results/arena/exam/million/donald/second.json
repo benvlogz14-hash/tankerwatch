@@ -1,0 +1,10623 @@
+[
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 70%)",
+"weekly diesel_stock:month low (under 30%)",
+"switch cost heating low (under 30%)"
+],
+"hold": 10,
+"learn": [
+0.667,
+0.626,
+0.671,
+0.658,
+0.673
+],
+"check": [
+0.769,
+0.609,
+0.656,
+0.642,
+0.658
+],
+"exam": [
+0.727,
+0.662,
+0.673,
+0.719,
+0.614
+],
+"profit": [
+2.269,
+-0.14,
+1.147
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly exports:level high (over 50%)",
+"weekly refining:month high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.75,
+0.611,
+0.614,
+0.67,
+0.681
+],
+"check": [
+0.857,
+0.621,
+0.657,
+0.801,
+0.911
+],
+"exam": [
+0.7,
+0.561,
+0.616,
+0.589,
+0.439
+],
+"profit": [
+0.41,
+0.798,
+0.052
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"crude against gasoline, 5 days high (over 80%)",
+"crude against gasoline, 60 days low (under 30%)",
+"crude against natgas, 60 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.688,
+0.63,
+0.7,
+0.731,
+0.69
+],
+"check": [
+0.875,
+0.833,
+0.808,
+0.98,
+1.0
+],
+"exam": null,
+"profit": [
+0.193,
+0.135,
+-0.192
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly imports:surprise high (over 70%)",
+"weekly imports:surprise low (under 80%)"
+],
+"hold": 5,
+"learn": [
+0.722,
+0.628,
+0.641,
+0.733,
+0.91
+],
+"check": [
+0.667,
+0.667,
+0.625,
+0.649,
+0.89
+],
+"exam": null,
+"profit": [
+0.708,
+0.415,
+0.038
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 30%)",
+"weekly imports:level high (over 20%)",
+"weekly use:surprise low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.684,
+0.638,
+0.683,
+0.735,
+0.737
+],
+"check": [
+0.8,
+0.684,
+0.773,
+0.713,
+0.907
+],
+"exam": null,
+"profit": [
+0.76,
+0.142,
+0.081
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 20%)",
+"weekly production:surprise high (over 40%)",
+"crude against natgas, 20 days high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.68,
+0.619,
+0.695,
+0.686,
+0.666
+],
+"check": [
+0.875,
+0.739,
+0.8,
+0.796,
+0.74
+],
+"exam": null,
+"profit": [
+0.223,
+0.418,
+-0.066
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 70%)",
+"weekly imports:month low (under 10%)",
+"weekly use:level high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.714,
+0.644,
+0.663,
+0.705,
+0.851
+],
+"check": [
+0.75,
+0.706,
+0.65,
+0.7,
+0.67
+],
+"exam": null,
+"profit": [
+0.585,
+0.051,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"crude against heating, 60 days low (under 80%)",
+"crude away from gasoline, 60 days low (under 80%)"
+],
+"hold": 1,
+"learn": [
+0.64,
+0.606,
+0.674,
+0.654,
+0.672
+],
+"check": [
+0.63,
+0.631,
+0.661,
+0.714,
+0.764
+],
+"exam": [
+0.571,
+0.548,
+0.508,
+0.495,
+0.246
+],
+"profit": [
+0.511,
+0.497,
+0.24
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"weekly use:level low (under 80%)",
+"switch cost heating low (under 40%)"
+],
+"hold": 20,
+"learn": [
+0.706,
+0.625,
+0.609,
+0.686,
+0.81
+],
+"check": [
+0.769,
+0.655,
+0.678,
+0.733,
+0.739
+],
+"exam": [
+0.692,
+0.558,
+0.528,
+0.612,
+0.684
+],
+"profit": [
+3.662,
+0.664,
+0.7
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline 20-day average high (over 50%)",
+"crude against heating, 20 days low (under 70%)",
+"crude against gasoline, 120 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.68,
+0.625,
+0.689,
+0.648,
+0.723
+],
+"check": [
+0.688,
+0.667,
+0.706,
+0.848,
+0.935
+],
+"exam": null,
+"profit": [
+0.455,
+1.036,
+-0.102
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly production:month high (over 90%)",
+"weekly refining:month low (under 90%)",
+"crude against natgas, 5 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.61,
+0.608,
+0.628,
+0.654,
+0.614
+],
+"check": [
+0.667,
+0.692,
+0.771,
+0.808,
+0.743
+],
+"exam": null,
+"profit": [
+0.305,
+0.038,
+-0.028
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"switch cost heating low (under 20%)",
+"switch cost natgas low (under 60%)",
+"crude away from heating, 60 days low (under 80%)"
+],
+"hold": 5,
+"learn": [
+0.621,
+0.61,
+0.627,
+0.681,
+0.723
+],
+"check": [
+0.7,
+0.667,
+0.65,
+0.738,
+0.667
+],
+"exam": null,
+"profit": [
+1.855,
+0.003,
+0.673
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly production:surprise low (under 40%)",
+"weekly use:surprise low (under 70%)",
+"switch cost heating low (under 20%)"
+],
+"hold": 10,
+"learn": [
+0.656,
+0.62,
+0.665,
+0.737,
+0.733
+],
+"check": [
+0.75,
+0.636,
+0.651,
+0.738,
+0.669
+],
+"exam": [
+0.444,
+0.531,
+0.447,
+0.295,
+0.018
+],
+"profit": [
+1.367,
+0.042,
+-0.416
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly production:surprise high (over 90%)",
+"switch cost natgas 20-day average low (under 30%)",
+"switch cost natgas 20-day average low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.652,
+0.621,
+0.625,
+0.659,
+0.689
+],
+"check": [
+0.625,
+0.688,
+0.657,
+0.7,
+0.711
+],
+"exam": null,
+"profit": [
+0.154,
+0.096,
+0.013
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month high (over 30%)",
+"weekly imports:surprise high (over 90%)",
+"weekly production:surprise low (under 50%)"
+],
+"hold": 5,
+"learn": [
+0.692,
+0.608,
+0.658,
+0.666,
+0.642
+],
+"check": [
+0.846,
+0.684,
+0.7,
+0.745,
+0.755
+],
+"exam": [
+0.667,
+0.64,
+0.62,
+0.659,
+0.826
+],
+"profit": [
+0.554,
+0.438,
+0.316
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly refining:surprise high (over 50%)",
+"crude against natgas, 60 days low (under 40%)"
+],
+"hold": 1,
+"learn": [
+0.63,
+0.616,
+0.628,
+0.649,
+0.746
+],
+"check": [
+0.692,
+0.619,
+0.659,
+0.651,
+0.665
+],
+"exam": null,
+"profit": [
+1.073,
+0.092,
+-0.002
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly exports:month high (over 60%)",
+"switch cost heating low (under 40%)",
+"crude away from gasoline, 60 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.647,
+0.611,
+0.636,
+0.62,
+0.63
+],
+"check": [
+0.75,
+0.647,
+0.684,
+0.775,
+0.669
+],
+"exam": [
+0.75,
+0.632,
+0.658,
+0.75,
+0.956
+],
+"profit": [
+0.105,
+0.009,
+0.425
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise low (under 20%)",
+"weekly refining:level low (under 20%)",
+"switch cost natgas high (over 10%)"
+],
+"hold": 5,
+"learn": [
+0.617,
+0.604,
+0.61,
+0.639,
+0.748
+],
+"check": [
+0.875,
+0.773,
+0.778,
+0.809,
+0.993
+],
+"exam": [
+0.636,
+0.71,
+0.6,
+0.529,
+0.809
+],
+"profit": [
+1.215,
+0.696,
+0.287
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 80%)",
+"crude against gasoline, 5 days high (over 90%)",
+"crude against gasoline, 120 days low (under 90%)"
+],
+"hold": 5,
+"learn": [
+0.611,
+0.686,
+0.631,
+0.608,
+0.67
+],
+"check": [
+0.682,
+0.659,
+0.696,
+0.621,
+0.616
+],
+"exam": [
+0.381,
+0.465,
+0.443,
+0.354,
+0.114
+],
+"profit": [
+0.174,
+0.22,
+-0.249
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly imports:month high (over 90%)",
+"weekly use:surprise high (over 60%)",
+"switch cost natgas low (under 40%)"
+],
+"hold": 10,
+"learn": [
+0.667,
+0.633,
+0.636,
+0.651,
+0.688
+],
+"check": [
+0.875,
+0.704,
+0.688,
+0.81,
+0.953
+],
+"exam": null,
+"profit": [
+0.448,
+0.222,
+0.016
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 70%)",
+"crude against gasoline, 60 days low (under 50%)",
+"crude against natgas, 120 days low (under 80%)"
+],
+"hold": 20,
+"learn": [
+0.733,
+0.615,
+0.632,
+0.675,
+0.711
+],
+"check": [
+0.714,
+0.62,
+0.667,
+0.684,
+0.852
+],
+"exam": null,
+"profit": [
+0.848,
+2.184,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly use:surprise high (over 70%)",
+"crude against natgas, 20 days low (under 70%)",
+"crude against natgas, 60 days high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.604,
+0.605,
+0.62,
+0.6,
+0.688
+],
+"check": [
+0.667,
+0.633,
+0.653,
+0.688,
+0.715
+],
+"exam": [
+0.667,
+0.688,
+0.706,
+0.675,
+0.956
+],
+"profit": [
+1.36,
+0.278,
+0.59
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level high (over 70%)",
+"weekly use:level low (under 10%)"
+],
+"hold": 5,
+"learn": [
+0.647,
+0.61,
+0.604,
+0.681,
+0.803
+],
+"check": [
+0.75,
+0.625,
+0.733,
+0.696,
+0.976
+],
+"exam": null,
+"profit": [
+0.521,
+0.51,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly imports:level high (over 70%)",
+"crude against heating, 60 days high (over 10%)",
+"crude against gasoline, 20 days low (under 80%)"
+],
+"hold": 3,
+"learn": [
+0.65,
+0.617,
+0.643,
+0.71,
+0.707
+],
+"check": [
+0.625,
+0.647,
+0.605,
+0.632,
+0.627
+],
+"exam": null,
+"profit": [
+0.362,
+0.071,
+0.068
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise high (over 30%)",
+"weekly diesel_stock:level high (over 80%)",
+"switch cost gasoline high (over 30%)"
+],
+"hold": 5,
+"learn": [
+0.724,
+0.607,
+0.628,
+0.692,
+0.697
+],
+"check": [
+0.636,
+0.615,
+0.672,
+0.688,
+0.761
+],
+"exam": null,
+"profit": [
+0.462,
+0.577,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise low (under 90%)",
+"weekly gasoline_stock:month high (over 80%)",
+"crude away from gasoline, 60 days low (under 50%)"
+],
+"hold": 20,
+"learn": [
+0.733,
+0.644,
+0.678,
+0.674,
+0.828
+],
+"check": [
+0.75,
+0.704,
+0.68,
+0.669,
+0.616
+],
+"exam": null,
+"profit": [
+1.129,
+1.498,
+0.17
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly imports:month low (under 20%)",
+"switch cost heating low (under 30%)",
+"crude away from heating, 60 days high (over 20%)"
+],
+"hold": 5,
+"learn": [
+0.641,
+0.606,
+0.603,
+0.61,
+0.655
+],
+"check": [
+0.8,
+0.625,
+0.727,
+0.768,
+0.804
+],
+"exam": [
+0.571,
+0.6,
+0.552,
+0.573,
+0.702
+],
+"profit": [
+0.397,
+0.321,
+0.17
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline 20-day average high (over 80%)",
+"switch cost gasoline 20-day average low (under 90%)"
+],
+"hold": 20,
+"learn": [
+0.625,
+0.628,
+0.62,
+0.613,
+0.701
+],
+"check": [
+0.636,
+0.603,
+0.62,
+0.624,
+0.759
+],
+"exam": null,
+"profit": [
+0.842,
+-0.462,
+0.717
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"switch cost natgas 20-day average low (under 60%)",
+"crude against heating, 20 days low (under 60%)"
+],
+"hold": 10,
+"learn": [
+0.63,
+0.601,
+0.609,
+0.616,
+0.629
+],
+"check": [
+0.917,
+0.633,
+0.695,
+0.805,
+0.867
+],
+"exam": [
+0.9,
+0.66,
+0.694,
+0.845,
+1.0
+],
+"profit": [
+3.563,
+0.627,
+0.685
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly exports:month high (over 40%)",
+"crude against gasoline, 20 days low (under 90%)"
+],
+"hold": 10,
+"learn": [
+0.655,
+0.603,
+0.643,
+0.62,
+0.658
+],
+"check": [
+0.75,
+0.661,
+0.692,
+0.655,
+0.764
+],
+"exam": [
+0.667,
+0.548,
+0.625,
+0.56,
+0.632
+],
+"profit": [
+0.582,
+1.819,
+0.184
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise low (under 70%)",
+"weekly imports:level low (under 10%)",
+"switch cost gasoline high (over 40%)"
+],
+"hold": 5,
+"learn": [
+0.636,
+0.623,
+0.611,
+0.612,
+0.639
+],
+"check": [
+0.875,
+0.8,
+0.897,
+1.0,
+0.989
+],
+"exam": null,
+"profit": [
+0.26,
+0.775,
+0.261
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 30%)",
+"weekly use:level low (under 70%)",
+"crude against gasoline, 20 days low (under 30%)"
+],
+"hold": 5,
+"learn": [
+0.81,
+0.672,
+0.782,
+0.833,
+0.915
+],
+"check": [
+0.778,
+0.704,
+0.769,
+0.741,
+0.904
+],
+"exam": [
+0.636,
+0.577,
+0.614,
+0.621,
+0.693
+],
+"profit": [
+1.017,
+0.336,
+0.236
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 70%)",
+"switch cost gasoline 20-day average high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.65,
+0.663,
+0.615,
+0.626,
+0.667
+],
+"check": [
+0.75,
+0.611,
+0.622,
+0.679,
+0.778
+],
+"exam": null,
+"profit": [
+0.368,
+-0.186,
+0.632
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 40%)",
+"weekly use:month low (under 60%)",
+"weekly cushing_stock:level high (over 30%)"
+],
+"hold": 1,
+"learn": [
+0.682,
+0.625,
+0.687,
+0.678,
+0.803
+],
+"check": [
+0.727,
+0.682,
+0.735,
+0.731,
+0.674
+],
+"exam": null,
+"profit": [
+0.258,
+0.161,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 30%)",
+"switch cost heating 20-day average low (under 50%)",
+"switch cost natgas 20-day average low (under 30%)"
+],
+"hold": 5,
+"learn": [
+0.625,
+0.649,
+0.62,
+0.622,
+0.607
+],
+"check": [
+0.727,
+0.694,
+0.687,
+0.704,
+0.791
+],
+"exam": [
+0.6,
+0.684,
+0.623,
+0.656,
+0.77
+],
+"profit": [
+1.045,
+0.42,
+0.643
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 20%)",
+"switch cost natgas 20-day average low (under 70%)",
+"crude against natgas, 20 days high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.708,
+0.604,
+0.658,
+0.745,
+0.805
+],
+"check": [
+0.9,
+0.696,
+0.769,
+0.827,
+0.794
+],
+"exam": null,
+"profit": [
+0.709,
+0.405,
+0.14
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise low (under 20%)",
+"crude against heating, 120 days low (under 30%)",
+"crude away from natgas, 60 days high (over 30%)"
+],
+"hold": 10,
+"learn": [
+0.741,
+0.618,
+0.719,
+0.737,
+0.825
+],
+"check": [
+0.727,
+0.7,
+0.632,
+0.664,
+0.777
+],
+"exam": [
+0.333,
+0.49,
+0.416,
+0.351,
+0.123
+],
+"profit": [
+1.664,
+0.615,
+-0.284
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly refining:surprise high (over 70%)",
+"crude against gasoline, 20 days high (over 60%)",
+"crude against gasoline, 120 days low (under 40%)"
+],
+"hold": 20,
+"learn": [
+0.75,
+0.61,
+0.662,
+0.742,
+0.909
+],
+"check": [
+0.889,
+0.642,
+0.717,
+0.797,
+0.977
+],
+"exam": null,
+"profit": [
+0.696,
+1.099,
+-0.227
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 50%)",
+"crude against gasoline, 60 days low (under 50%)",
+"crude against natgas, 60 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.708,
+0.622,
+0.629,
+0.636,
+0.687
+],
+"check": [
+0.636,
+0.674,
+0.649,
+0.708,
+0.831
+],
+"exam": [
+0.667,
+0.56,
+0.725,
+0.797,
+1.0
+],
+"profit": [
+0.221,
+0.728,
+0.223
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"switch cost heating 20-day average low (under 60%)",
+"switch cost gasoline 20-day average high (over 40%)",
+"crude against natgas, 60 days high (over 80%)"
+],
+"hold": 3,
+"learn": [
+0.647,
+0.611,
+0.602,
+0.677,
+0.742
+],
+"check": [
+0.636,
+0.656,
+0.694,
+0.637,
+0.613
+],
+"exam": [
+0.625,
+0.644,
+0.679,
+0.634,
+0.544
+],
+"profit": [
+0.297,
+0.282,
+0.559
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise low (under 30%)",
+"weekly gasoline_stock:month high (over 80%)",
+"crude against gasoline, 5 days high (over 10%)"
+],
+"hold": 10,
+"learn": [
+0.75,
+0.65,
+0.688,
+0.715,
+0.646
+],
+"check": [
+0.692,
+0.654,
+0.656,
+0.62,
+0.691
+],
+"exam": [
+0.556,
+0.488,
+0.456,
+0.411,
+0.36
+],
+"profit": [
+0.786,
+0.721,
+-0.153
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline 20-day average high (over 50%)",
+"switch cost gasoline 20-day average low (under 60%)",
+"crude away from heating, 60 days high (over 10%)"
+],
+"hold": 5,
+"learn": [
+0.708,
+0.647,
+0.65,
+0.69,
+0.846
+],
+"check": [
+0.727,
+0.64,
+0.655,
+0.679,
+0.695
+],
+"exam": [
+0.75,
+0.8,
+0.745,
+0.786,
+0.991
+],
+"profit": [
+0.974,
+0.229,
+0.451
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly production:month high (over 40%)",
+"switch cost heating low (under 50%)",
+"crude against natgas, 60 days high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.652,
+0.618,
+0.663,
+0.656,
+0.634
+],
+"check": [
+1.0,
+0.929,
+0.955,
+1.0,
+1.0
+],
+"exam": [
+0.444,
+0.483,
+0.457,
+0.389,
+0.456
+],
+"profit": [
+0.505,
+0.257,
+-0.033
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month low (under 50%)",
+"weekly imports:surprise high (over 60%)",
+"crude against heating, 120 days low (under 10%)"
+],
+"hold": 3,
+"learn": [
+0.821,
+0.704,
+0.78,
+0.79,
+0.676
+],
+"check": [
+0.714,
+0.75,
+0.717,
+0.653,
+0.69
+],
+"exam": [
+0.6,
+0.5,
+0.548,
+0.507,
+0.281
+],
+"profit": [
+0.407,
+0.459,
+-0.076
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 40%)",
+"weekly production:surprise low (under 20%)",
+"switch cost heating low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.645,
+0.685,
+0.677,
+0.729
+],
+"check": [
+0.75,
+0.647,
+0.732,
+0.782,
+0.719
+],
+"exam": [
+0.727,
+0.556,
+0.673,
+0.653,
+0.623
+],
+"profit": [
+0.152,
+0.121,
+0.139
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise high (over 90%)",
+"crude against gasoline, 60 days low (under 50%)"
+],
+"hold": 5,
+"learn": [
+0.684,
+0.648,
+0.677,
+0.674,
+0.639
+],
+"check": [
+0.615,
+0.722,
+0.677,
+0.618,
+0.816
+],
+"exam": null,
+"profit": [
+0.764,
+2.095,
+-0.038
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level low (under 80%)",
+"switch cost heating low (under 20%)",
+"crude against natgas, 120 days high (over 30%)"
+],
+"hold": 1,
+"learn": [
+0.619,
+0.624,
+0.63,
+0.673,
+0.7
+],
+"check": [
+0.667,
+0.765,
+0.711,
+0.808,
+0.925
+],
+"exam": [
+0.667,
+0.5,
+0.598,
+0.537,
+0.632
+],
+"profit": [
+1.563,
+0.106,
+0.302
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"weekly use:month low (under 40%)",
+"weekly cushing_stock:surprise low (under 30%)",
+"crude against heating, 20 days low (under 70%)"
+],
+"hold": 1,
+"learn": [
+0.71,
+0.651,
+0.689,
+0.737,
+0.706
+],
+"check": [
+0.667,
+0.704,
+0.623,
+0.645,
+0.897
+],
+"exam": [
+0.652,
+0.657,
+0.641,
+0.669,
+0.596
+],
+"profit": [
+0.142,
+0.252,
+0.605
+]
+},
+{
+"kind": "real",
+"fuel": "crude",
+"rule": [
+"crude against heating, 120 days low (under 10%)",
+"crude against gasoline, 20 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.632,
+0.615,
+0.636,
+0.677,
+0.689
+],
+"check": [
+0.714,
+0.676,
+0.811,
+0.816,
+0.789
+],
+"exam": [
+0.286,
+0.351,
+0.241,
+0.259,
+0.125
+],
+"profit": [
+0.204,
+0.088,
+-0.532
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:level high (over 80%)",
+"heating against crude, 120 days low (under 30%)",
+"heating against gasoline, 5 days low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.688,
+0.649,
+0.7,
+0.795,
+0.923
+],
+"check": [
+0.9,
+0.633,
+0.679,
+0.786,
+0.65
+],
+"exam": null,
+"profit": [
+0.301,
+0.306,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:surprise high (over 80%)",
+"weekly exports:surprise low (under 10%)"
+],
+"hold": 10,
+"learn": [
+0.625,
+0.61,
+0.626,
+0.631,
+0.702
+],
+"check": [
+0.846,
+0.62,
+0.735,
+0.804,
+0.99
+],
+"exam": [
+0.5,
+0.512,
+0.54,
+0.411,
+0.368
+],
+"profit": [
+0.475,
+1.285,
+0.098
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly use:month high (over 10%)",
+"switch cost heating low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.656,
+0.619,
+0.637,
+0.669,
+0.759
+],
+"check": [
+0.615,
+0.7,
+0.672,
+0.63,
+0.775
+],
+"exam": [
+0.6,
+0.491,
+0.471,
+0.486,
+0.465
+],
+"profit": [
+1.054,
+0.35,
+-0.039
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly refining:surprise high (over 20%)",
+"weekly use:month high (over 90%)",
+"heating against natgas, 20 days high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.75,
+0.654,
+0.684,
+0.676,
+0.636
+],
+"check": [
+0.818,
+0.733,
+0.767,
+0.745,
+0.722
+],
+"exam": null,
+"profit": [
+0.157,
+0.152,
+-0.073
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 90%)",
+"weekly imports:surprise high (over 10%)",
+"heating away from gasoline, 60 days low (under 80%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.633,
+0.697,
+0.683,
+0.737
+],
+"check": [
+0.833,
+0.658,
+0.757,
+0.718,
+0.83
+],
+"exam": [
+0.625,
+0.522,
+0.532,
+0.538,
+0.561
+],
+"profit": [
+0.468,
+0.575,
+0.224
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"heating against gasoline, 60 days low (under 70%)"
+],
+"hold": 3,
+"learn": [
+0.727,
+0.604,
+0.631,
+0.688,
+0.735
+],
+"check": [
+0.762,
+0.627,
+0.667,
+0.735,
+0.675
+],
+"exam": null,
+"profit": [
+0.972,
+0.558,
+0.241
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"heating against gasoline, 120 days high (over 10%)"
+],
+"hold": 3,
+"learn": [
+0.727,
+0.637,
+0.634,
+0.707,
+0.788
+],
+"check": [
+0.737,
+0.607,
+0.642,
+0.687,
+0.62
+],
+"exam": [
+0.636,
+0.622,
+0.677,
+0.628,
+0.684
+],
+"profit": [
+1.008,
+0.471,
+0.482
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 90%)",
+"heating away from gasoline, 60 days low (under 80%)"
+],
+"hold": 10,
+"learn": [
+0.8,
+0.616,
+0.701,
+0.733,
+0.838
+],
+"check": [
+0.7,
+0.625,
+0.688,
+0.63,
+0.8
+],
+"exam": [
+0.444,
+0.514,
+0.452,
+0.495,
+0.719
+],
+"profit": [
+0.702,
+0.767,
+0.242
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:level high (over 80%)",
+"heating against crude, 120 days low (under 30%)"
+],
+"hold": 5,
+"learn": [
+0.778,
+0.641,
+0.698,
+0.793,
+0.835
+],
+"check": [
+0.909,
+0.656,
+0.719,
+0.795,
+0.66
+],
+"exam": null,
+"profit": [
+1.072,
+0.389,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:level high (over 60%)",
+"weekly refining:surprise high (over 80%)",
+"heating against crude, 20 days high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.7,
+0.614,
+0.667,
+0.677,
+0.634
+],
+"check": [
+0.8,
+0.75,
+0.879,
+0.874,
+0.985
+],
+"exam": null,
+"profit": [
+0.157,
+0.705,
+0.006
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:level low (under 60%)",
+"weekly crude_stock:month low (under 20%)",
+"heating against crude, 60 days high (over 40%)"
+],
+"hold": 3,
+"learn": [
+0.674,
+0.613,
+0.67,
+0.67,
+0.708
+],
+"check": [
+0.625,
+0.652,
+0.643,
+0.787,
+0.951
+],
+"exam": [
+0.455,
+0.588,
+0.569,
+0.476,
+0.649
+],
+"profit": [
+2.869,
+0.154,
+0.37
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:month low (under 40%)",
+"weekly production:month high (over 50%)",
+"heating away from natgas, 60 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.617,
+0.617,
+0.602,
+0.616,
+0.675
+],
+"check": [
+0.688,
+0.62,
+0.679,
+0.758,
+0.829
+],
+"exam": [
+0.5,
+0.571,
+0.489,
+0.471,
+0.478
+],
+"profit": [
+1.355,
+0.581,
+-0.008
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly use:month low (under 60%)",
+"heating against crude, 120 days low (under 30%)",
+"heating away from crude, 60 days high (over 40%)"
+],
+"hold": 3,
+"learn": [
+0.614,
+0.681,
+0.606,
+0.655,
+0.745
+],
+"check": [
+0.833,
+0.684,
+0.818,
+0.768,
+0.623
+],
+"exam": null,
+"profit": [
+1.366,
+0.195,
+0.306
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly imports:month high (over 60%)",
+"switch cost heating 20-day average low (under 70%)"
+],
+"hold": 10,
+"learn": [
+0.688,
+0.624,
+0.626,
+0.651,
+0.7
+],
+"check": [
+0.636,
+0.646,
+0.639,
+0.604,
+0.719
+],
+"exam": [
+0.5,
+0.512,
+0.507,
+0.471,
+0.421
+],
+"profit": [
+1.479,
+0.498,
+-0.005
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:surprise high (over 10%)",
+"weekly diesel_stock:level low (under 50%)",
+"heating away from natgas, 60 days high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.739,
+0.613,
+0.728,
+0.804,
+0.852
+],
+"check": [
+0.667,
+0.615,
+0.636,
+0.617,
+0.61
+],
+"exam": [
+0.286,
+0.356,
+0.308,
+0.302,
+0.105
+],
+"profit": [
+1.501,
+0.065,
+-0.522
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"switch cost natgas 20-day average low (under 60%)",
+"heating against crude, 20 days low (under 60%)"
+],
+"hold": 10,
+"learn": [
+0.628,
+0.602,
+0.653,
+0.657,
+0.701
+],
+"check": [
+0.769,
+0.698,
+0.735,
+0.697,
+0.795
+],
+"exam": [
+0.833,
+0.66,
+0.713,
+0.813,
+1.0
+],
+"profit": [
+3.652,
+0.759,
+1.373
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly gasoline_stock:month high (over 80%)"
+],
+"hold": 10,
+"learn": [
+0.889,
+0.652,
+0.748,
+0.823,
+0.948
+],
+"check": [
+0.75,
+0.686,
+0.686,
+0.683,
+0.869
+],
+"exam": null,
+"profit": [
+2.176,
+0.882,
+0.104
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"switch cost heating low (under 40%)",
+"heating against natgas, 20 days high (over 60%)",
+"heating against natgas, 120 days high (over 40%)"
+],
+"hold": 5,
+"learn": [
+0.619,
+0.604,
+0.624,
+0.694,
+0.744
+],
+"check": [
+0.75,
+0.623,
+0.647,
+0.645,
+0.725
+],
+"exam": [
+0.652,
+0.618,
+0.579,
+0.603,
+0.798
+],
+"profit": [
+1.824,
+0.4,
+0.79
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:level high (over 50%)",
+"weekly crude_stock:month low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.629,
+0.612,
+0.614,
+0.699,
+0.805
+],
+"check": [
+0.75,
+0.667,
+0.667,
+0.712,
+0.78
+],
+"exam": null,
+"profit": [
+1.277,
+0.504,
+0.121
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly gasoline_stock:month high (over 80%)",
+"heating against natgas, 60 days low (under 80%)"
+],
+"hold": 10,
+"learn": [
+0.882,
+0.631,
+0.717,
+0.808,
+0.9
+],
+"check": [
+0.7,
+0.682,
+0.658,
+0.642,
+0.785
+],
+"exam": null,
+"profit": [
+1.17,
+0.481,
+0.038
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly exports:month high (over 20%)",
+"weekly cushing_stock:surprise low (under 40%)",
+"heating against gasoline, 20 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.615,
+0.636,
+0.613,
+0.699,
+0.837
+],
+"check": [
+0.643,
+0.611,
+0.72,
+0.696,
+0.675
+],
+"exam": [
+0.308,
+0.214,
+0.351,
+0.388,
+0.306
+],
+"profit": [
+0.17,
+0.11,
+-0.097
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly exports:surprise high (over 40%)",
+"weekly production:surprise low (under 20%)",
+"switch cost heating low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.621,
+0.643,
+0.752,
+0.854
+],
+"check": [
+0.778,
+0.619,
+0.756,
+0.776,
+0.912
+],
+"exam": [
+0.615,
+0.667,
+0.683,
+0.647,
+0.667
+],
+"profit": [
+0.202,
+0.142,
+0.445
+]
+},
+{
+"kind": "real",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 90%)",
+"heating against crude, 20 days high (over 20%)",
+"heating against gasoline, 20 days low (under 70%)"
+],
+"hold": 1,
+"learn": [
+0.632,
+0.607,
+0.632,
+0.695,
+0.741
+],
+"check": [
+0.8,
+0.684,
+0.8,
+0.783,
+0.829
+],
+"exam": null,
+"profit": [
+0.256,
+0.275,
+0.029
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:month high (over 60%)",
+"gasoline against crude, 20 days low (under 60%)",
+"gasoline against crude, 60 days high (over 60%)"
+],
+"hold": 5,
+"learn": [
+0.682,
+0.65,
+0.693,
+0.756,
+0.848
+],
+"check": [
+0.75,
+0.606,
+0.655,
+0.745,
+0.718
+],
+"exam": [
+0.562,
+0.564,
+0.6,
+0.612,
+0.237
+],
+"profit": [
+0.979,
+-0.311,
+-0.026
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:surprise low (under 80%)",
+"weekly production:surprise high (over 90%)",
+"gasoline away from crude, 60 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.611,
+0.65,
+0.677,
+0.663,
+0.758
+],
+"check": [
+0.75,
+0.684,
+0.714,
+0.716,
+0.677
+],
+"exam": null,
+"profit": [
+0.113,
+0.216,
+0.032
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month high (over 60%)",
+"switch cost gasoline 20-day average high (over 80%)",
+"gasoline against heating, 5 days low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.652,
+0.629,
+0.657,
+0.72,
+0.879
+],
+"check": [
+0.75,
+0.606,
+0.607,
+0.777,
+0.75
+],
+"exam": null,
+"profit": [
+0.93,
+0.663,
+0.072
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 60%)",
+"gasoline against heating, 5 days high (over 80%)",
+"gasoline against heating, 60 days high (over 30%)"
+],
+"hold": 5,
+"learn": [
+0.641,
+0.62,
+0.656,
+0.673,
+0.77
+],
+"check": [
+0.75,
+0.636,
+0.648,
+0.669,
+0.835
+],
+"exam": [
+0.385,
+0.483,
+0.474,
+0.456,
+0.395
+],
+"profit": [
+1.724,
+0.432,
+-0.038
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:level high (over 80%)",
+"gasoline against crude, 5 days low (under 50%)"
+],
+"hold": 1,
+"learn": [
+0.636,
+0.605,
+0.667,
+0.706,
+0.962
+],
+"check": [
+0.75,
+0.667,
+0.816,
+0.833,
+1.0
+],
+"exam": null,
+"profit": [
+0.373,
+0.693,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"gasoline against crude, 5 days high (over 50%)",
+"gasoline against heating, 120 days high (over 30%)",
+"gasoline against natgas, 20 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.8,
+0.667,
+0.645,
+0.669,
+0.813
+],
+"check": [
+0.667,
+0.647,
+0.763,
+0.757,
+0.667
+],
+"exam": [
+0.455,
+0.583,
+0.458,
+0.612,
+0.784
+],
+"profit": [
+0.106,
+-0.054,
+0.067
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month high (over 70%)",
+"weekly imports:surprise low (under 40%)",
+"gasoline against natgas, 20 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.706,
+0.655,
+0.714,
+0.708,
+0.738
+],
+"check": [
+0.75,
+0.714,
+0.633,
+0.735,
+0.693
+],
+"exam": null,
+"profit": [
+0.343,
+-0.002,
+-0.06
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"gasoline against heating, 5 days low (under 40%)",
+"gasoline against natgas, 20 days high (over 70%)",
+"gasoline against natgas, 120 days low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.65,
+0.614,
+0.663,
+0.662,
+0.73
+],
+"check": [
+0.941,
+0.75,
+0.891,
+0.954,
+0.99
+],
+"exam": [
+0.375,
+0.474,
+0.548,
+0.404,
+0.5
+],
+"profit": [
+0.242,
+1.232,
+-0.042
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:level high (over 60%)",
+"weekly imports:month high (over 80%)",
+"switch cost gasoline high (over 60%)"
+],
+"hold": 1,
+"learn": [
+0.611,
+0.613,
+0.622,
+0.63,
+0.773
+],
+"check": [
+0.762,
+0.684,
+0.797,
+0.948,
+0.992
+],
+"exam": null,
+"profit": [
+0.134,
+0.495,
+0.008
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost heating low (under 80%)",
+"gasoline against heating, 5 days low (under 20%)",
+"gasoline against natgas, 20 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.75,
+0.722,
+0.772,
+0.766,
+0.771
+],
+"check": [
+0.875,
+0.909,
+1.0,
+1.0,
+1.0
+],
+"exam": [
+0.706,
+0.647,
+0.696,
+0.708,
+0.724
+],
+"profit": [
+0.178,
+0.337,
+0.055
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly production:level low (under 60%)",
+"switch cost heating low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.632,
+0.639,
+0.658,
+0.689,
+0.87
+],
+"check": [
+0.75,
+0.645,
+0.721,
+0.794,
+0.885
+],
+"exam": [
+0.692,
+0.583,
+0.623,
+0.683,
+0.86
+],
+"profit": [
+0.96,
+0.34,
+1.304
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 20%)",
+"gasoline against crude, 20 days high (over 60%)",
+"gasoline against natgas, 5 days high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.63,
+0.656,
+0.635,
+0.653,
+0.77
+],
+"check": [
+0.667,
+0.727,
+0.641,
+0.619,
+0.96
+],
+"exam": [
+0.5,
+0.526,
+0.451,
+0.38,
+0.491
+],
+"profit": [
+0.278,
+0.272,
+0.009
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 50%)",
+"weekly use:surprise high (over 50%)",
+"switch cost natgas low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.647,
+0.64,
+0.613,
+0.604,
+0.659
+],
+"check": [
+0.667,
+0.741,
+0.635,
+0.669,
+0.765
+],
+"exam": [
+0.636,
+0.625,
+0.587,
+0.552,
+0.404
+],
+"profit": [
+0.276,
+0.263,
+0.048
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 80%)",
+"weekly production:month low (under 30%)",
+"switch cost gasoline 20-day average high (over 60%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.667,
+0.7,
+0.718,
+0.948
+],
+"check": [
+0.8,
+0.821,
+0.906,
+0.988,
+1.0
+],
+"exam": null,
+"profit": [
+0.252,
+0.867,
+0.058
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly use:month high (over 10%)",
+"switch cost heating low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.706,
+0.651,
+0.725,
+0.768,
+0.739
+],
+"check": [
+0.615,
+0.667,
+0.627,
+0.623,
+0.705
+],
+"exam": [
+0.5,
+0.463,
+0.466,
+0.468,
+0.237
+],
+"profit": [
+0.523,
+0.293,
+-0.139
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:level low (under 30%)",
+"weekly use:surprise high (over 40%)",
+"weekly use:level low (under 50%)"
+],
+"hold": 1,
+"learn": [
+0.654,
+0.614,
+0.635,
+0.729,
+0.824
+],
+"check": [
+0.667,
+0.733,
+0.667,
+0.686,
+1.0
+],
+"exam": null,
+"profit": [
+0.277,
+0.392,
+-0.019
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 10%)",
+"weekly refining:month high (over 30%)",
+"gasoline against natgas, 20 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.657,
+0.696,
+0.688,
+0.62
+],
+"check": [
+0.667,
+0.778,
+0.636,
+0.646,
+0.75
+],
+"exam": null,
+"profit": [
+0.186,
+0.07,
+-0.096
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly diesel_stock:surprise high (over 10%)",
+"gasoline against crude, 5 days high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.737,
+0.632,
+0.711,
+0.725,
+0.783
+],
+"check": [
+0.9,
+0.75,
+0.76,
+0.854,
+0.831
+],
+"exam": null,
+"profit": [
+0.436,
+0.262,
+0.035
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost gasoline 20-day average high (over 80%)",
+"gasoline away from crude, 60 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.608,
+0.694,
+0.743,
+0.813
+],
+"check": [
+0.667,
+0.615,
+0.698,
+0.704,
+0.876
+],
+"exam": [
+0.615,
+0.542,
+0.763,
+0.857,
+0.974
+],
+"profit": [
+0.875,
+0.138,
+0.168
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 50%)",
+"switch cost natgas 20-day average low (under 80%)",
+"gasoline away from heating, 60 days high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.66,
+0.625,
+0.634,
+0.688,
+0.774
+],
+"check": [
+0.667,
+0.679,
+0.688,
+0.67,
+0.751
+],
+"exam": [
+0.5,
+0.545,
+0.59,
+0.468,
+0.219
+],
+"profit": [
+0.819,
+0.131,
+-0.062
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"gasoline against crude, 20 days low (under 70%)",
+"gasoline against heating, 60 days high (over 70%)",
+"gasoline against heating, 120 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.667,
+0.625,
+0.615,
+0.64,
+0.703
+],
+"check": [
+0.625,
+0.667,
+0.682,
+0.638,
+0.782
+],
+"exam": [
+0.556,
+0.556,
+0.381,
+0.366,
+0.19
+],
+"profit": [
+0.228,
+0.055,
+-0.024
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 30%)",
+"weekly exports:surprise high (over 60%)",
+"gasoline against crude, 120 days high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.812,
+0.76,
+0.803,
+0.752,
+0.753
+],
+"check": [
+0.7,
+0.8,
+0.75,
+0.883,
+0.923
+],
+"exam": null,
+"profit": [
+0.497,
+0.423,
+0.035
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:level low (under 50%)",
+"gasoline away from crude, 60 days high (over 30%)",
+"gasoline away from heating, 60 days low (under 50%)"
+],
+"hold": 5,
+"learn": [
+0.71,
+0.64,
+0.646,
+0.756,
+0.736
+],
+"check": [
+0.75,
+0.621,
+0.684,
+0.709,
+0.737
+],
+"exam": [
+0.722,
+0.629,
+0.742,
+0.794,
+0.877
+],
+"profit": [
+1.502,
+0.439,
+1.88
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise low (under 70%)",
+"weekly exports:level low (under 60%)",
+"switch cost gasoline high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.739,
+0.619,
+0.692,
+0.733,
+0.845
+],
+"check": [
+0.643,
+0.639,
+0.679,
+0.789,
+0.888
+],
+"exam": [
+0.6,
+0.565,
+0.743,
+0.792,
+0.614
+],
+"profit": [
+0.667,
+0.132,
+0.397
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 70%)",
+"switch cost gasoline 20-day average high (over 60%)",
+"gasoline against crude, 60 days high (over 60%)"
+],
+"hold": 1,
+"learn": [
+0.667,
+0.647,
+0.643,
+0.718,
+0.747
+],
+"check": [
+0.833,
+0.762,
+0.824,
+0.912,
+0.948
+],
+"exam": [
+0.733,
+0.636,
+0.705,
+0.894,
+0.982
+],
+"profit": [
+0.255,
+0.662,
+0.238
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost gasoline high (over 90%)",
+"gasoline against heating, 20 days high (over 30%)",
+"gasoline against heating, 60 days low (under 90%)"
+],
+"hold": 3,
+"learn": [
+0.765,
+0.604,
+0.723,
+0.83,
+0.876
+],
+"check": [
+0.778,
+0.625,
+0.659,
+0.662,
+0.609
+],
+"exam": null,
+"profit": [
+0.716,
+0.437,
+0.615
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 70%)",
+"weekly gasoline_stock:month high (over 60%)",
+"gasoline against heating, 5 days high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.676,
+0.638,
+0.696,
+0.735,
+0.765
+],
+"check": [
+0.778,
+0.649,
+0.653,
+0.705,
+0.895
+],
+"exam": [
+0.5,
+0.537,
+0.514,
+0.52,
+0.579
+],
+"profit": [
+1.59,
+0.47,
+0.045
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"gasoline against heating, 5 days high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.708,
+0.684,
+0.758,
+0.775,
+0.852
+],
+"check": [
+0.909,
+0.731,
+0.776,
+0.812,
+0.888
+],
+"exam": [
+0.467,
+0.5,
+0.424,
+0.336,
+0.377
+],
+"profit": [
+1.6,
+0.894,
+-0.029
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost natgas low (under 50%)",
+"gasoline against heating, 20 days low (under 30%)",
+"gasoline against natgas, 60 days high (over 50%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.667,
+0.685,
+0.674,
+0.669
+],
+"check": [
+0.643,
+0.613,
+0.685,
+0.747,
+0.76
+],
+"exam": [
+0.667,
+0.613,
+0.617,
+0.636,
+0.386
+],
+"profit": [
+0.42,
+0.232,
+0.149
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise high (over 60%)",
+"gasoline away from heating, 60 days low (under 50%)",
+"gasoline against natgas, 60 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.679,
+0.625,
+0.7,
+0.797,
+0.896
+],
+"check": [
+0.697,
+0.634,
+0.646,
+0.627,
+0.67
+],
+"exam": [
+0.56,
+0.618,
+0.571,
+0.589,
+0.719
+],
+"profit": [
+0.402,
+0.142,
+0.111
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly use:surprise high (over 20%)",
+"switch cost natgas low (under 10%)",
+"switch cost natgas 20-day average high (over 20%)"
+],
+"hold": 1,
+"learn": [
+0.632,
+0.636,
+0.621,
+0.687,
+0.658
+],
+"check": [
+0.75,
+0.765,
+0.696,
+0.652,
+0.615
+],
+"exam": [
+0.5,
+0.588,
+0.537,
+0.474,
+0.553
+],
+"profit": [
+0.082,
+0.061,
+0.062
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost natgas 20-day average low (under 30%)",
+"gasoline against heating, 5 days high (over 70%)",
+"gasoline against natgas, 120 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.684,
+0.702,
+0.747,
+0.857
+],
+"check": [
+0.667,
+0.692,
+0.75,
+1.0,
+1.0
+],
+"exam": [
+0.556,
+0.5,
+0.421,
+0.543,
+0.398
+],
+"profit": [
+0.321,
+0.158,
+-0.053
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise high (over 60%)",
+"weekly production:level low (under 60%)",
+"weekly production:month low (under 30%)"
+],
+"hold": 5,
+"learn": [
+0.632,
+0.604,
+0.635,
+0.69,
+0.867
+],
+"check": [
+0.643,
+0.659,
+0.621,
+0.753,
+0.925
+],
+"exam": [
+0.615,
+0.619,
+0.639,
+0.652,
+0.711
+],
+"profit": [
+0.46,
+0.415,
+0.368
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise low (under 60%)",
+"gasoline against heating, 5 days low (under 10%)",
+"gasoline against natgas, 20 days high (over 30%)"
+],
+"hold": 5,
+"learn": [
+0.611,
+0.618,
+0.619,
+0.626,
+0.666
+],
+"check": [
+0.833,
+0.694,
+0.779,
+0.783,
+0.865
+],
+"exam": [
+0.455,
+0.478,
+0.511,
+0.525,
+0.581
+],
+"profit": [
+0.635,
+1.063,
+-0.011
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:level high (over 80%)",
+"gasoline against crude, 5 days low (under 90%)",
+"gasoline against heating, 60 days low (under 90%)"
+],
+"hold": 1,
+"learn": [
+0.824,
+0.602,
+0.673,
+0.671,
+0.807
+],
+"check": [
+0.727,
+0.625,
+0.758,
+0.809,
+1.0
+],
+"exam": null,
+"profit": [
+0.368,
+0.579,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly use:surprise high (over 70%)",
+"gasoline against natgas, 20 days low (under 70%)",
+"gasoline against natgas, 60 days high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.609,
+0.608,
+0.62,
+0.643,
+0.684
+],
+"check": [
+0.692,
+0.781,
+0.691,
+0.735,
+0.738
+],
+"exam": [
+0.688,
+0.568,
+0.627,
+0.582,
+0.588
+],
+"profit": [
+0.234,
+0.33,
+0.386
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly production:month high (over 50%)",
+"weekly use:surprise low (under 10%)",
+"gasoline against heating, 60 days low (under 80%)"
+],
+"hold": 3,
+"learn": [
+0.7,
+0.609,
+0.673,
+0.663,
+0.71
+],
+"check": [
+0.636,
+0.667,
+0.66,
+0.657,
+0.64
+],
+"exam": null,
+"profit": [
+-0.074,
+0.236,
+0.105
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly production:surprise low (under 40%)",
+"switch cost gasoline high (over 80%)",
+"gasoline against crude, 60 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.667,
+0.714,
+0.746,
+0.746,
+0.733
+],
+"check": [
+0.727,
+0.76,
+0.718,
+0.948,
+0.969
+],
+"exam": null,
+"profit": [
+0.299,
+1.253,
+0.072
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise high (over 80%)",
+"weekly exports:surprise low (under 70%)",
+"gasoline against heating, 5 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.636,
+0.636,
+0.643,
+0.612,
+0.602
+],
+"check": [
+0.7,
+0.727,
+0.75,
+0.892,
+0.965
+],
+"exam": [
+0.333,
+0.417,
+0.483,
+0.375,
+0.429
+],
+"profit": [
+-0.1,
+0.211,
+-0.077
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 10%)",
+"weekly exports:month low (under 50%)",
+"switch cost gasoline 20-day average high (over 10%)"
+],
+"hold": 10,
+"learn": [
+0.611,
+0.603,
+0.626,
+0.632,
+0.762
+],
+"check": [
+0.75,
+0.667,
+0.654,
+0.714,
+0.865
+],
+"exam": null,
+"profit": [
+0.589,
+0.337,
+0.533
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly diesel_stock:level low (under 50%)",
+"gasoline against heating, 5 days high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.65,
+0.614,
+0.615,
+0.622,
+0.705
+],
+"check": [
+0.8,
+0.75,
+0.65,
+0.635,
+0.723
+],
+"exam": [
+0.25,
+0.385,
+0.291,
+0.179,
+0.079
+],
+"profit": [
+0.298,
+0.152,
+-0.12
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 60%)",
+"weekly gasoline_stock:month high (over 70%)",
+"gasoline away from natgas, 60 days low (under 50%)"
+],
+"hold": 5,
+"learn": [
+0.652,
+0.623,
+0.667,
+0.645,
+0.689
+],
+"check": [
+0.75,
+0.625,
+0.697,
+0.727,
+0.78
+],
+"exam": [
+0.643,
+0.675,
+0.605,
+0.662,
+0.991
+],
+"profit": [
+0.043,
+0.422,
+0.325
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly use:month low (under 30%)",
+"switch cost heating 20-day average low (under 20%)",
+"switch cost natgas low (under 90%)"
+],
+"hold": 5,
+"learn": [
+0.75,
+0.636,
+0.763,
+0.741,
+0.729
+],
+"check": [
+0.8,
+0.65,
+0.797,
+0.819,
+0.957
+],
+"exam": [
+0.654,
+0.563,
+0.582,
+0.518,
+0.728
+],
+"profit": [
+0.545,
+0.271,
+0.294
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 20%)",
+"weekly imports:month low (under 90%)",
+"switch cost heating 20-day average high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.625,
+0.724,
+0.671,
+0.738,
+0.762
+],
+"check": [
+0.7,
+0.706,
+0.643,
+0.72,
+1.0
+],
+"exam": null,
+"profit": [
+0.478,
+0.264,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 60%)",
+"weekly gasoline_stock:month high (over 80%)",
+"gasoline against crude, 5 days high (over 60%)"
+],
+"hold": 10,
+"learn": [
+0.684,
+0.606,
+0.629,
+0.642,
+0.789
+],
+"check": [
+0.889,
+0.618,
+0.721,
+0.835,
+0.85
+],
+"exam": [
+0.636,
+0.579,
+0.565,
+0.6,
+0.623
+],
+"profit": [
+0.782,
+1.024,
+0.032
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 30%)",
+"weekly exports:surprise high (over 50%)",
+"gasoline against heating, 5 days high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.684,
+0.689,
+0.716,
+0.725,
+0.895
+],
+"check": [
+0.615,
+0.681,
+0.687,
+0.625,
+0.878
+],
+"exam": [
+0.429,
+0.488,
+0.478,
+0.37,
+0.519
+],
+"profit": [
+0.773,
+1.202,
+-0.01
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"weekly gasoline_stock:month high (over 20%)",
+"switch cost heating 20-day average low (under 40%)"
+],
+"hold": 1,
+"learn": [
+0.824,
+0.604,
+0.742,
+0.73,
+0.94
+],
+"check": [
+0.727,
+0.647,
+0.65,
+0.633,
+0.725
+],
+"exam": [
+0.6,
+0.556,
+0.545,
+0.585,
+0.254
+],
+"profit": [
+0.624,
+0.389,
+0.096
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:surprise low (under 20%)",
+"switch cost gasoline low (under 90%)",
+"gasoline against heating, 5 days high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.923,
+0.66,
+0.841,
+0.915,
+0.907
+],
+"check": [
+0.692,
+0.63,
+0.649,
+0.733,
+0.848
+],
+"exam": [
+0.467,
+0.484,
+0.467,
+0.521,
+0.471
+],
+"profit": [
+0.876,
+0.082,
+-0.016
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 90%)",
+"weekly use:surprise high (over 10%)",
+"switch cost gasoline high (over 10%)"
+],
+"hold": 10,
+"learn": [
+0.812,
+0.609,
+0.719,
+0.768,
+0.795
+],
+"check": [
+0.75,
+0.643,
+0.646,
+0.652,
+0.73
+],
+"exam": [
+0.444,
+0.447,
+0.484,
+0.426,
+0.544
+],
+"profit": [
+1.194,
+0.913,
+-0.068
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost gasoline 20-day average high (over 90%)",
+"switch cost natgas low (under 40%)"
+],
+"hold": 1,
+"learn": [
+0.625,
+0.632,
+0.672,
+0.727,
+0.735
+],
+"check": [
+0.75,
+0.625,
+0.731,
+0.72,
+0.703
+],
+"exam": null,
+"profit": [
+0.565,
+0.012,
+0.143
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise low (under 40%)",
+"switch cost heating low (under 20%)",
+"gasoline against crude, 60 days low (under 20%)"
+],
+"hold": 5,
+"learn": [
+0.706,
+0.628,
+0.71,
+0.807,
+0.784
+],
+"check": [
+0.875,
+0.632,
+0.763,
+0.776,
+0.775
+],
+"exam": [
+0.1,
+0.333,
+0.303,
+0.138,
+0.061
+],
+"profit": [
+0.395,
+0.234,
+-0.265
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise high (over 70%)",
+"gasoline against heating, 5 days low (under 80%)",
+"gasoline against natgas, 20 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.688,
+0.682,
+0.667,
+0.692,
+0.82
+],
+"check": [
+0.75,
+0.8,
+0.963,
+1.0,
+1.0
+],
+"exam": [
+0.5,
+0.538,
+0.514,
+0.522,
+0.289
+],
+"profit": [
+0.146,
+0.525,
+-0.011
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"switch cost heating low (under 30%)",
+"gasoline away from crude, 60 days low (under 70%)",
+"gasoline against natgas, 20 days high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.75,
+0.621,
+0.662,
+0.739,
+0.783
+],
+"check": [
+0.727,
+0.627,
+0.678,
+0.661,
+0.738
+],
+"exam": [
+0.733,
+0.565,
+0.627,
+0.585,
+0.702
+],
+"profit": [
+1.022,
+0.563,
+0.765
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 90%)",
+"gasoline against natgas, 20 days low (under 70%)"
+],
+"hold": 20,
+"learn": [
+0.706,
+0.602,
+0.682,
+0.719,
+0.764
+],
+"check": [
+0.7,
+0.606,
+0.634,
+0.63,
+0.685
+],
+"exam": [
+0.667,
+0.508,
+0.512,
+0.525,
+0.579
+],
+"profit": [
+1.436,
+1.235,
+0.217
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 40%)",
+"weekly cushing_stock:surprise low (under 70%)",
+"gasoline against heating, 5 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.714,
+0.636,
+0.667,
+0.657,
+0.625
+],
+"check": [
+0.633,
+0.61,
+0.63,
+0.672,
+0.628
+],
+"exam": [
+0.5,
+0.567,
+0.573,
+0.636,
+0.772
+],
+"profit": [
+0.157,
+-0.002,
+0.112
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 20%)",
+"weekly exports:surprise high (over 70%)",
+"gasoline against crude, 120 days high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.636,
+0.617,
+0.663,
+0.653,
+0.659
+],
+"check": [
+0.833,
+0.731,
+0.8,
+0.803,
+0.718
+],
+"exam": null,
+"profit": [
+0.399,
+1.099,
+-0.1
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:level high (over 70%)",
+"switch cost heating low (under 50%)",
+"gasoline against crude, 5 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.8,
+0.778,
+0.909,
+0.854,
+0.799
+],
+"check": [
+0.727,
+0.75,
+0.744,
+0.84,
+0.746
+],
+"exam": null,
+"profit": [
+0.312,
+0.084,
+0.0
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"switch cost heating 20-day average low (under 50%)",
+"gasoline against crude, 20 days low (under 90%)"
+],
+"hold": 10,
+"learn": [
+0.778,
+0.608,
+0.768,
+0.796,
+0.9
+],
+"check": [
+0.769,
+0.625,
+0.636,
+0.699,
+0.88
+],
+"exam": [
+0.75,
+0.604,
+0.571,
+0.737,
+0.974
+],
+"profit": [
+1.739,
+0.846,
+0.606
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:surprise low (under 30%)",
+"weekly gasoline_stock:month high (over 80%)",
+"gasoline against heating, 5 days high (over 10%)"
+],
+"hold": 10,
+"learn": [
+0.87,
+0.62,
+0.791,
+0.803,
+0.828
+],
+"check": [
+0.786,
+0.614,
+0.667,
+0.702,
+0.772
+],
+"exam": [
+0.667,
+0.561,
+0.618,
+0.538,
+0.421
+],
+"profit": [
+1.958,
+0.795,
+0.2
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly use:month low (under 30%)",
+"gasoline away from heating, 60 days high (over 40%)",
+"gasoline against natgas, 120 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.65,
+0.615,
+0.711,
+0.712,
+0.692
+],
+"check": [
+0.778,
+0.667,
+0.8,
+0.94,
+0.978
+],
+"exam": null,
+"profit": [
+0.194,
+0.59,
+0.079
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"weekly use:surprise high (over 70%)",
+"gasoline against heating, 120 days high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.684,
+0.614,
+0.694,
+0.735,
+0.756
+],
+"check": [
+0.875,
+0.659,
+0.705,
+0.758,
+0.693
+],
+"exam": null,
+"profit": [
+1.237,
+0.694,
+0.118
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly production:surprise low (under 40%)",
+"switch cost gasoline high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.684,
+0.643,
+0.685,
+0.719,
+0.852
+],
+"check": [
+0.9,
+0.667,
+0.795,
+0.8,
+0.691
+],
+"exam": null,
+"profit": [
+0.169,
+0.69,
+0.208
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:level high (over 10%)",
+"switch cost heating low (under 50%)",
+"gasoline against natgas, 20 days high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.611,
+0.62,
+0.673,
+0.718,
+0.866
+],
+"check": [
+0.643,
+0.652,
+0.633,
+0.604,
+0.75
+],
+"exam": [
+0.462,
+0.472,
+0.488,
+0.416,
+0.281
+],
+"profit": [
+0.881,
+0.361,
+-0.101
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise low (under 20%)",
+"weekly exports:surprise low (under 90%)",
+"gasoline against natgas, 120 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.658,
+0.644,
+0.68,
+0.654,
+0.789
+],
+"check": [
+0.765,
+0.643,
+0.75,
+0.796,
+0.711
+],
+"exam": [
+0.125,
+0.5,
+0.25,
+0.294,
+0.24
+],
+"profit": [
+0.892,
+0.337,
+-0.163
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month high (over 70%)",
+"weekly use:month low (under 40%)",
+"gasoline against heating, 20 days high (over 60%)"
+],
+"hold": 5,
+"learn": [
+0.71,
+0.61,
+0.671,
+0.656,
+0.803
+],
+"check": [
+0.714,
+0.622,
+0.735,
+0.675,
+0.923
+],
+"exam": null,
+"profit": [
+1.001,
+0.493,
+-0.2
+]
+},
+{
+"kind": "real",
+"fuel": "gasoline",
+"rule": [
+"weekly production:surprise high (over 20%)",
+"gasoline against heating, 20 days low (under 40%)",
+"gasoline against natgas, 20 days high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.75,
+0.714,
+0.712,
+0.737,
+0.818
+],
+"check": [
+0.875,
+0.773,
+0.868,
+0.818,
+0.692
+],
+"exam": [
+0.667,
+0.52,
+0.63,
+0.554,
+0.509
+],
+"profit": [
+0.406,
+0.542,
+0.037
+]
+},
+{
+"kind": "real",
+"fuel": "natgas",
+"rule": [
+"weekly gasoline_stock:month low (under 90%)",
+"switch cost heating low (under 20%)",
+"switch cost natgas high (over 40%)"
+],
+"hold": 3,
+"learn": [
+0.642,
+0.64,
+0.668,
+0.671,
+0.824
+],
+"check": [
+0.7,
+0.636,
+0.767,
+0.674,
+0.684
+],
+"exam": [
+0.467,
+0.432,
+0.454,
+0.312,
+0.43
+],
+"profit": [
+4.03,
+0.312,
+-0.359
+]
+},
+{
+"kind": "real",
+"fuel": "natgas",
+"rule": [
+"weekly imports:month low (under 50%)",
+"weekly production:month low (under 20%)",
+"natgas against crude, 20 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.722,
+0.615,
+0.648,
+0.628,
+0.639
+],
+"check": [
+0.667,
+0.643,
+0.758,
+0.746,
+0.973
+],
+"exam": null,
+"profit": [
+0.296,
+0.108,
+-0.049
+]
+},
+{
+"kind": "real",
+"fuel": "natgas",
+"rule": [
+"weekly gasoline_stock:month low (under 50%)",
+"weekly production:month high (over 90%)",
+"switch cost heating low (under 80%)"
+],
+"hold": 3,
+"learn": [
+0.714,
+0.634,
+0.651,
+0.68,
+0.691
+],
+"check": [
+0.889,
+0.667,
+0.78,
+0.833,
+0.743
+],
+"exam": null,
+"profit": [
+2.634,
+0.338,
+0.15
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise high (over 20%)",
+"weekly exports:month low (under 10%)",
+"crude away from natgas, 60 days high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.69,
+0.659,
+0.719,
+0.708,
+0.757
+],
+"check": [
+0.889,
+0.815,
+0.873,
+0.966,
+0.985
+],
+"exam": [
+0.542,
+0.657,
+0.519,
+0.533,
+0.667
+],
+"profit": [
+0.571,
+0.343,
+0.187
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month high (over 20%)",
+"weekly refining:surprise high (over 90%)",
+"crude against gasoline, 20 days high (over 70%)"
+],
+"hold": 10,
+"learn": [
+0.867,
+0.679,
+0.763,
+0.824,
+0.822
+],
+"check": [
+0.8,
+0.7,
+0.724,
+0.811,
+0.749
+],
+"exam": null,
+"profit": [
+1.381,
+0.259,
+0.012
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise high (over 30%)",
+"weekly use:surprise low (under 60%)",
+"weekly cushing_stock:month low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.688,
+0.667,
+0.654,
+0.706,
+0.781
+],
+"check": [
+0.778,
+0.708,
+0.717,
+0.748,
+0.786
+],
+"exam": null,
+"profit": [
+0.555,
+0.435,
+0.092
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost heating 20-day average high (over 50%)",
+"switch cost natgas high (over 70%)",
+"crude against heating, 60 days low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.673,
+0.61,
+0.619,
+0.631,
+0.645
+],
+"check": [
+0.875,
+0.667,
+0.689,
+0.726,
+0.633
+],
+"exam": null,
+"profit": [
+2.89,
+0.68,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level low (under 30%)",
+"switch cost heating high (over 60%)",
+"crude away from gasoline, 60 days low (under 70%)"
+],
+"hold": 10,
+"learn": [
+0.75,
+0.643,
+0.674,
+0.731,
+0.752
+],
+"check": [
+0.8,
+0.633,
+0.654,
+0.747,
+0.736
+],
+"exam": null,
+"profit": [
+0.39,
+0.656,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level low (under 10%)",
+"weekly use:level low (under 70%)",
+"crude away from natgas, 60 days high (over 10%)"
+],
+"hold": 3,
+"learn": [
+0.636,
+0.602,
+0.657,
+0.731,
+0.903
+],
+"check": [
+0.647,
+0.649,
+0.621,
+0.674,
+0.918
+],
+"exam": null,
+"profit": [
+1.759,
+0.5,
+-0.221
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level low (under 30%)",
+"switch cost heating high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.645,
+0.606,
+0.653,
+0.714,
+0.705
+],
+"check": [
+0.8,
+0.646,
+0.606,
+0.67,
+0.667
+],
+"exam": null,
+"profit": [
+1.78,
+0.914,
+-0.127
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 60%)",
+"weekly gasoline_stock:level high (over 80%)"
+],
+"hold": 10,
+"learn": [
+0.607,
+0.608,
+0.601,
+0.617,
+0.607
+],
+"check": [
+0.615,
+0.611,
+0.605,
+0.62,
+0.611
+],
+"exam": null,
+"profit": [
+2.39,
+0.146,
+-0.04
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly use:month high (over 20%)",
+"crude away from heating, 60 days high (over 30%)",
+"crude against natgas, 20 days high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.615,
+0.634,
+0.661,
+0.697,
+0.675
+],
+"check": [
+0.714,
+0.688,
+0.667,
+0.761,
+0.895
+],
+"exam": [
+0.588,
+0.571,
+0.614,
+0.667,
+0.789
+],
+"profit": [
+0.698,
+0.426,
+0.236
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 80%)",
+"weekly production:surprise low (under 30%)",
+"switch cost natgas 20-day average high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.708,
+0.617,
+0.657,
+0.693,
+0.651
+],
+"check": [
+0.769,
+0.678,
+0.727,
+0.838,
+0.744
+],
+"exam": null,
+"profit": [
+1.64,
+0.911,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month low (under 30%)",
+"crude away from gasoline, 60 days low (under 60%)"
+],
+"hold": 1,
+"learn": [
+0.622,
+0.609,
+0.632,
+0.634,
+0.893
+],
+"check": [
+0.696,
+0.627,
+0.653,
+0.701,
+0.685
+],
+"exam": [
+0.353,
+0.527,
+0.457,
+0.417,
+0.061
+],
+"profit": [
+2.244,
+0.033,
+-0.165
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:surprise low (under 10%)",
+"crude against heating, 5 days high (over 80%)",
+"crude against heating, 20 days high (over 30%)"
+],
+"hold": 10,
+"learn": [
+0.644,
+0.612,
+0.634,
+0.659,
+0.706
+],
+"check": [
+0.75,
+0.652,
+0.78,
+0.794,
+0.905
+],
+"exam": null,
+"profit": [
+2.008,
+0.171,
+0.29
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost heating 20-day average high (over 30%)",
+"crude against heating, 5 days high (over 10%)",
+"crude away from gasoline, 60 days low (under 30%)"
+],
+"hold": 10,
+"learn": [
+0.679,
+0.616,
+0.662,
+0.695,
+0.748
+],
+"check": [
+0.8,
+0.625,
+0.673,
+0.748,
+0.982
+],
+"exam": null,
+"profit": [
+3.936,
+1.754,
+0.059
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly refining:surprise high (over 20%)",
+"weekly cushing_stock:surprise low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.75,
+0.61,
+0.718,
+0.767,
+0.871
+],
+"check": [
+0.667,
+0.667,
+0.682,
+0.671,
+0.777
+],
+"exam": [
+0.6,
+0.548,
+0.578,
+0.449,
+0.272
+],
+"profit": [
+0.478,
+0.144,
+-0.073
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise high (over 40%)",
+"weekly exports:level high (over 80%)",
+"crude away from natgas, 60 days high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.72,
+0.639,
+0.739,
+0.716,
+0.794
+],
+"check": [
+0.682,
+0.647,
+0.692,
+0.793,
+0.98
+],
+"exam": null,
+"profit": [
+0.226,
+1.032,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude against heating, 5 days low (under 70%)",
+"crude away from gasoline, 60 days high (over 50%)",
+"crude away from natgas, 60 days low (under 10%)"
+],
+"hold": 5,
+"learn": [
+0.625,
+0.653,
+0.716,
+0.838,
+0.972
+],
+"check": [
+0.625,
+0.615,
+0.686,
+0.67,
+0.729
+],
+"exam": null,
+"profit": [
+0.554,
+0.773,
+-0.038
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 40%)",
+"weekly use:month low (under 10%)",
+"switch cost heating 20-day average low (under 90%)"
+],
+"hold": 5,
+"learn": [
+0.737,
+0.653,
+0.66,
+0.689,
+0.754
+],
+"check": [
+0.833,
+0.7,
+0.766,
+0.836,
+0.966
+],
+"exam": null,
+"profit": [
+0.447,
+0.645,
+0.214
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month low (under 20%)",
+"crude against gasoline, 120 days high (over 10%)"
+],
+"hold": 3,
+"learn": [
+0.645,
+0.635,
+0.629,
+0.681,
+0.691
+],
+"check": [
+0.667,
+0.661,
+0.726,
+0.728,
+0.936
+],
+"exam": [
+0.417,
+0.529,
+0.482,
+0.454,
+0.316
+],
+"profit": [
+1.106,
+1.205,
+-0.164
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise high (over 90%)",
+"weekly diesel_stock:level high (over 60%)",
+"weekly refining:level high (over 30%)"
+],
+"hold": 10,
+"learn": [
+0.769,
+0.632,
+0.701,
+0.756,
+0.812
+],
+"check": [
+0.667,
+0.611,
+0.725,
+0.735,
+0.893
+],
+"exam": null,
+"profit": [
+1.841,
+0.32,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:surprise high (over 80%)",
+"weekly use:month low (under 50%)",
+"crude against heating, 5 days high (over 60%)"
+],
+"hold": 5,
+"learn": [
+0.658,
+0.61,
+0.628,
+0.669,
+0.766
+],
+"check": [
+0.63,
+0.632,
+0.602,
+0.644,
+0.621
+],
+"exam": [
+0.538,
+0.548,
+0.484,
+0.449,
+0.491
+],
+"profit": [
+1.111,
+0.058,
+-0.003
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline 20-day average low (under 20%)",
+"switch cost natgas high (over 10%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.605,
+0.602,
+0.616,
+0.651
+],
+"check": [
+0.7,
+0.676,
+0.663,
+0.723,
+0.956
+],
+"exam": null,
+"profit": [
+0.788,
+1.317,
+0.685
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:level low (under 50%)",
+"crude against gasoline, 60 days high (over 40%)"
+],
+"hold": 3,
+"learn": [
+0.8,
+0.607,
+0.667,
+0.752,
+0.754
+],
+"check": [
+0.667,
+0.603,
+0.632,
+0.642,
+0.634
+],
+"exam": [
+0.6,
+0.574,
+0.589,
+0.58,
+0.754
+],
+"profit": [
+0.961,
+0.658,
+0.711
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level low (under 30%)",
+"weekly exports:surprise low (under 40%)",
+"switch cost natgas 20-day average low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.671,
+0.678,
+0.756,
+0.776
+],
+"check": [
+0.667,
+0.64,
+0.756,
+0.738,
+0.75
+],
+"exam": [
+0.533,
+0.485,
+0.617,
+0.67,
+0.907
+],
+"profit": [
+0.658,
+0.341,
+0.161
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 70%)",
+"weekly imports:surprise high (over 60%)",
+"crude against gasoline, 120 days high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.621,
+0.696,
+0.758,
+0.745
+],
+"check": [
+0.714,
+0.615,
+0.647,
+0.681,
+0.796
+],
+"exam": null,
+"profit": [
+0.214,
+0.404,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude away from gasoline, 60 days low (under 20%)",
+"crude against natgas, 5 days low (under 10%)",
+"crude away from natgas, 60 days low (under 70%)"
+],
+"hold": 10,
+"learn": [
+0.654,
+0.646,
+0.619,
+0.667,
+0.714
+],
+"check": [
+0.75,
+0.676,
+0.742,
+0.783,
+0.761
+],
+"exam": [
+0.444,
+0.462,
+0.37,
+0.467,
+0.36
+],
+"profit": [
+0.527,
+0.044,
+-0.158
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly production:surprise high (over 90%)",
+"switch cost heating 20-day average low (under 80%)"
+],
+"hold": 20,
+"learn": [
+0.605,
+0.605,
+0.602,
+0.609,
+0.637
+],
+"check": [
+0.727,
+0.647,
+0.642,
+0.658,
+0.818
+],
+"exam": [
+0.75,
+0.625,
+0.653,
+0.673,
+0.772
+],
+"profit": [
+3.691,
+1.416,
+0.755
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly cushing_stock:surprise low (under 20%)",
+"crude against gasoline, 60 days low (under 90%)",
+"crude against natgas, 120 days low (under 90%)"
+],
+"hold": 20,
+"learn": [
+0.667,
+0.604,
+0.633,
+0.733,
+0.881
+],
+"check": [
+0.667,
+0.627,
+0.613,
+0.636,
+0.64
+],
+"exam": [
+0.875,
+0.636,
+0.663,
+0.78,
+0.719
+],
+"profit": [
+1.323,
+0.607,
+1.293
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 10%)",
+"weekly refining:surprise high (over 20%)",
+"crude against gasoline, 20 days low (under 70%)"
+],
+"hold": 20,
+"learn": [
+0.706,
+0.624,
+0.646,
+0.701,
+0.699
+],
+"check": [
+0.667,
+0.614,
+0.632,
+0.612,
+0.635
+],
+"exam": [
+0.5,
+0.592,
+0.516,
+0.504,
+0.553
+],
+"profit": [
+1.263,
+0.221,
+0.116
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level low (under 60%)",
+"weekly production:month high (over 90%)",
+"crude against gasoline, 5 days high (over 30%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.605,
+0.663,
+0.704,
+0.814
+],
+"check": [
+0.722,
+0.636,
+0.69,
+0.689,
+0.67
+],
+"exam": [
+0.556,
+0.5,
+0.571,
+0.596,
+0.589
+],
+"profit": [
+0.481,
+0.521,
+0.046
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:month high (over 20%)",
+"switch cost heating high (over 40%)",
+"crude away from gasoline, 60 days low (under 30%)"
+],
+"hold": 20,
+"learn": [
+0.667,
+0.615,
+0.616,
+0.618,
+0.698
+],
+"check": [
+0.778,
+0.662,
+0.702,
+0.709,
+0.778
+],
+"exam": null,
+"profit": [
+1.729,
+1.691,
+0.135
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 60%)",
+"weekly imports:level low (under 60%)",
+"crude against gasoline, 20 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.686,
+0.651,
+0.671,
+0.694,
+0.728
+],
+"check": [
+0.655,
+0.619,
+0.632,
+0.658,
+0.862
+],
+"exam": null,
+"profit": [
+0.485,
+0.977,
+0.004
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude away from heating, 60 days high (over 90%)",
+"crude against gasoline, 120 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.65,
+0.64,
+0.606,
+0.74,
+0.836
+],
+"check": [
+0.8,
+0.652,
+0.787,
+0.804,
+0.833
+],
+"exam": null,
+"profit": [
+0.263,
+0.534,
+0.125
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise high (over 60%)",
+"weekly production:month high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.64,
+0.601,
+0.623,
+0.606,
+0.679
+],
+"check": [
+0.839,
+0.701,
+0.786,
+0.757,
+0.852
+],
+"exam": [
+0.48,
+0.49,
+0.519,
+0.596,
+0.289
+],
+"profit": [
+4.429,
+1.692,
+0.017
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise high (over 40%)",
+"weekly gasoline_stock:month low (under 30%)",
+"switch cost heating high (over 30%)"
+],
+"hold": 20,
+"learn": [
+0.714,
+0.631,
+0.667,
+0.673,
+0.721
+],
+"check": [
+0.727,
+0.645,
+0.614,
+0.723,
+0.784
+],
+"exam": null,
+"profit": [
+12.645,
+0.602,
+0.019
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 20%)",
+"crude against heating, 120 days high (over 40%)",
+"crude against gasoline, 120 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.76,
+0.677,
+0.717,
+0.792,
+0.842
+],
+"check": [
+0.667,
+0.66,
+0.692,
+0.781,
+0.819
+],
+"exam": null,
+"profit": [
+0.375,
+0.371,
+0.298
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 60%)",
+"weekly imports:surprise low (under 10%)",
+"weekly use:month high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.667,
+0.644,
+0.654,
+0.759
+],
+"check": [
+0.833,
+0.643,
+0.741,
+0.726,
+0.776
+],
+"exam": null,
+"profit": [
+0.409,
+0.563,
+0.09
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:month high (over 90%)",
+"crude against heating, 120 days high (over 30%)",
+"crude against gasoline, 5 days low (under 70%)"
+],
+"hold": 3,
+"learn": [
+0.619,
+0.741,
+0.67,
+0.617,
+0.629
+],
+"check": [
+0.727,
+0.636,
+0.723,
+0.806,
+0.91
+],
+"exam": [
+0.429,
+0.478,
+0.491,
+0.591,
+0.649
+],
+"profit": [
+0.867,
+0.15,
+-0.027
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly production:level high (over 10%)",
+"switch cost gasoline high (over 80%)",
+"crude against natgas, 60 days low (under 60%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.667,
+0.651,
+0.662,
+0.655
+],
+"check": [
+0.615,
+0.646,
+0.706,
+0.697,
+0.8
+],
+"exam": null,
+"profit": [
+0.562,
+0.103,
+-0.075
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month low (under 80%)",
+"switch cost gasoline high (over 80%)"
+],
+"hold": 10,
+"learn": [
+0.75,
+0.618,
+0.665,
+0.771,
+0.85
+],
+"check": [
+0.636,
+0.625,
+0.66,
+0.626,
+0.724
+],
+"exam": null,
+"profit": [
+1.618,
+-0.345,
+0.29
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise low (under 30%)",
+"weekly diesel_stock:month high (over 20%)",
+"switch cost gasoline high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.688,
+0.619,
+0.627,
+0.654,
+0.732
+],
+"check": [
+0.846,
+0.625,
+0.75,
+0.695,
+0.606
+],
+"exam": null,
+"profit": [
+0.5,
+0.093,
+-0.142
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:month low (under 80%)",
+"switch cost natgas high (over 90%)",
+"crude against gasoline, 5 days low (under 80%)"
+],
+"hold": 5,
+"learn": [
+0.867,
+0.656,
+0.747,
+0.894,
+0.979
+],
+"check": [
+0.636,
+0.629,
+0.672,
+0.69,
+0.721
+],
+"exam": [
+0.556,
+0.52,
+0.583,
+0.574,
+0.324
+],
+"profit": [
+1.466,
+0.109,
+-0.019
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:surprise low (under 10%)",
+"weekly use:month low (under 90%)",
+"crude against natgas, 20 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.643,
+0.65,
+0.708,
+0.728,
+0.804
+],
+"check": [
+0.75,
+0.733,
+0.795,
+0.815,
+0.869
+],
+"exam": null,
+"profit": [
+0.318,
+0.222,
+-0.056
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 80%)",
+"switch cost gasoline high (over 80%)"
+],
+"hold": 3,
+"learn": [
+0.656,
+0.657,
+0.638,
+0.711,
+0.791
+],
+"check": [
+0.609,
+0.619,
+0.656,
+0.725,
+0.709
+],
+"exam": null,
+"profit": [
+1.294,
+-0.254,
+0.266
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 40%)",
+"crude against gasoline, 60 days high (over 70%)"
+],
+"hold": 20,
+"learn": [
+0.619,
+0.613,
+0.607,
+0.663,
+0.751
+],
+"check": [
+0.615,
+0.645,
+0.634,
+0.608,
+0.729
+],
+"exam": null,
+"profit": [
+1.106,
+0.271,
+0.058
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost natgas high (over 90%)",
+"crude against natgas, 60 days low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.722,
+0.606,
+0.687,
+0.685,
+0.678
+],
+"check": [
+0.625,
+0.629,
+0.722,
+0.726,
+0.923
+],
+"exam": null,
+"profit": [
+0.99,
+-0.093,
+0.15
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level high (over 30%)",
+"weekly production:month low (under 10%)",
+"weekly use:level high (over 40%)"
+],
+"hold": 3,
+"learn": [
+0.739,
+0.672,
+0.704,
+0.723,
+0.693
+],
+"check": [
+0.636,
+0.63,
+0.646,
+0.647,
+0.613
+],
+"exam": null,
+"profit": [
+0.644,
+0.223,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise low (under 40%)",
+"weekly production:surprise high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.646,
+0.635,
+0.675,
+0.669,
+0.685
+],
+"check": [
+0.667,
+0.722,
+0.725,
+0.811,
+0.851
+],
+"exam": null,
+"profit": [
+0.626,
+0.488,
+0.001
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:surprise high (over 50%)",
+"weekly imports:month low (under 40%)",
+"switch cost heating 20-day average high (over 20%)"
+],
+"hold": 5,
+"learn": [
+0.671,
+0.627,
+0.647,
+0.693,
+0.78
+],
+"check": [
+0.708,
+0.639,
+0.705,
+0.772,
+0.709
+],
+"exam": null,
+"profit": [
+5.369,
+0.529,
+0.045
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level low (under 80%)",
+"weekly refining:level high (over 80%)",
+"switch cost gasoline high (over 20%)"
+],
+"hold": 3,
+"learn": [
+0.8,
+0.615,
+0.707,
+0.862,
+0.991
+],
+"check": [
+0.647,
+0.63,
+0.69,
+0.677,
+0.974
+],
+"exam": null,
+"profit": [
+1.384,
+1.36,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly cushing_stock:month low (under 30%)",
+"crude against natgas, 20 days high (over 20%)",
+"crude away from natgas, 60 days low (under 90%)"
+],
+"hold": 1,
+"learn": [
+0.676,
+0.622,
+0.727,
+0.714,
+0.787
+],
+"check": [
+0.611,
+0.612,
+0.638,
+0.704,
+0.887
+],
+"exam": [
+0.486,
+0.557,
+0.586,
+0.593,
+0.465
+],
+"profit": [
+1.164,
+0.741,
+0.377
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise low (under 30%)",
+"switch cost natgas 20-day average high (over 90%)",
+"crude away from heating, 60 days high (over 20%)"
+],
+"hold": 5,
+"learn": [
+0.632,
+0.667,
+0.667,
+0.763,
+0.865
+],
+"check": [
+0.875,
+0.611,
+0.778,
+0.784,
+0.848
+],
+"exam": null,
+"profit": [
+0.628,
+0.059,
+0.097
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline low (under 30%)",
+"crude away from heating, 60 days low (under 10%)"
+],
+"hold": 3,
+"learn": [
+0.781,
+0.678,
+0.729,
+0.707,
+0.745
+],
+"check": [
+0.667,
+0.696,
+0.667,
+0.67,
+0.694
+],
+"exam": [
+0.615,
+0.667,
+0.66,
+0.753,
+0.895
+],
+"profit": [
+0.936,
+0.179,
+0.255
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month low (under 70%)",
+"weekly use:level low (under 50%)",
+"crude against heating, 120 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.629,
+0.661,
+0.694,
+0.683,
+0.619
+],
+"check": [
+0.889,
+0.821,
+0.8,
+0.948,
+0.981
+],
+"exam": [
+0.467,
+0.5,
+0.522,
+0.533,
+0.712
+],
+"profit": [
+0.13,
+0.775,
+0.244
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:month low (under 30%)",
+"weekly refining:month high (over 70%)",
+"weekly use:surprise high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.677,
+0.705,
+0.714,
+0.697
+],
+"check": [
+0.75,
+0.75,
+0.718,
+0.728,
+0.988
+],
+"exam": null,
+"profit": [
+0.051,
+0.349,
+-0.058
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:month low (under 70%)",
+"weekly exports:surprise low (under 40%)",
+"weekly use:surprise high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.625,
+0.657,
+0.648,
+0.665,
+0.632
+],
+"check": [
+0.9,
+0.727,
+0.904,
+0.873,
+0.808
+],
+"exam": null,
+"profit": [
+0.42,
+0.563,
+-0.052
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 60%)",
+"switch cost natgas high (over 90%)",
+"crude against heating, 60 days low (under 70%)"
+],
+"hold": 3,
+"learn": [
+0.65,
+0.644,
+0.686,
+0.679,
+0.682
+],
+"check": [
+0.667,
+0.722,
+0.711,
+0.676,
+0.608
+],
+"exam": null,
+"profit": [
+0.562,
+0.05,
+-0.126
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly use:surprise high (over 70%)",
+"switch cost gasoline 20-day average high (over 30%)",
+"crude away from gasoline, 60 days low (under 70%)"
+],
+"hold": 20,
+"learn": [
+0.815,
+0.628,
+0.664,
+0.762,
+0.953
+],
+"check": [
+0.636,
+0.602,
+0.617,
+0.608,
+0.709
+],
+"exam": [
+0.75,
+0.64,
+0.687,
+0.778,
+0.754
+],
+"profit": [
+12.406,
+1.834,
+1.097
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:level low (under 70%)",
+"crude against gasoline, 20 days low (under 70%)"
+],
+"hold": 3,
+"learn": [
+0.658,
+0.606,
+0.637,
+0.769,
+0.87
+],
+"check": [
+0.619,
+0.661,
+0.628,
+0.689,
+0.947
+],
+"exam": [
+0.609,
+0.613,
+0.568,
+0.586,
+0.649
+],
+"profit": [
+4.665,
+0.667,
+0.788
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly cushing_stock:surprise high (over 90%)",
+"crude against heating, 60 days low (under 70%)",
+"crude away from gasoline, 60 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.625,
+0.69,
+0.695,
+0.81,
+0.888
+],
+"check": [
+0.778,
+0.615,
+0.743,
+0.811,
+0.821
+],
+"exam": [
+0.625,
+0.636,
+0.615,
+0.569,
+0.464
+],
+"profit": [
+0.314,
+0.062,
+-0.002
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 90%)",
+"weekly imports:month high (over 50%)",
+"weekly use:month high (over 70%)"
+],
+"hold": 20,
+"learn": [
+0.733,
+0.615,
+0.678,
+0.65,
+0.725
+],
+"check": [
+0.7,
+0.667,
+0.673,
+0.769,
+0.88
+],
+"exam": null,
+"profit": [
+0.912,
+1.604,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly use:surprise high (over 20%)",
+"weekly cushing_stock:month low (under 40%)",
+"switch cost heating high (over 40%)"
+],
+"hold": 10,
+"learn": [
+0.778,
+0.62,
+0.708,
+0.819,
+0.96
+],
+"check": [
+0.733,
+0.602,
+0.656,
+0.67,
+0.749
+],
+"exam": null,
+"profit": [
+2.532,
+1.017,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly use:level low (under 80%)",
+"switch cost gasoline 20-day average high (over 20%)",
+"crude away from heating, 60 days low (under 10%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.608,
+0.629,
+0.647,
+0.738
+],
+"check": [
+0.688,
+0.733,
+0.676,
+0.608,
+0.828
+],
+"exam": null,
+"profit": [
+0.446,
+0.461,
+0.015
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:month high (over 30%)",
+"weekly diesel_stock:surprise high (over 70%)",
+"weekly imports:surprise low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.7,
+0.612,
+0.675,
+0.679,
+0.823
+],
+"check": [
+0.636,
+0.667,
+0.694,
+0.765,
+0.856
+],
+"exam": [
+0.545,
+0.577,
+0.615,
+0.511,
+0.456
+],
+"profit": [
+1.733,
+0.352,
+0.015
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:surprise high (over 20%)",
+"weekly imports:surprise low (under 10%)"
+],
+"hold": 3,
+"learn": [
+0.696,
+0.63,
+0.678,
+0.702,
+0.732
+],
+"check": [
+0.667,
+0.65,
+0.675,
+0.709,
+0.749
+],
+"exam": [
+0.417,
+0.593,
+0.518,
+0.4,
+0.184
+],
+"profit": [
+1.189,
+0.495,
+-0.103
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:level high (over 60%)",
+"weekly use:month low (under 50%)",
+"weekly cushing_stock:surprise high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.765,
+0.69,
+0.756,
+0.772,
+0.734
+],
+"check": [
+0.667,
+0.63,
+0.611,
+0.602,
+0.638
+],
+"exam": null,
+"profit": [
+0.286,
+0.082,
+-0.095
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise low (under 10%)",
+"weekly refining:surprise low (under 20%)",
+"weekly use:surprise high (over 10%)"
+],
+"hold": 5,
+"learn": [
+0.722,
+0.644,
+0.703,
+0.716,
+0.676
+],
+"check": [
+0.727,
+0.621,
+0.724,
+0.811,
+0.718
+],
+"exam": null,
+"profit": [
+0.201,
+0.082,
+0.327
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:surprise low (under 10%)",
+"weekly refining:month low (under 20%)",
+"crude away from gasoline, 60 days low (under 90%)"
+],
+"hold": 1,
+"learn": [
+0.824,
+0.63,
+0.8,
+0.81,
+0.83
+],
+"check": [
+0.727,
+0.647,
+0.659,
+0.61,
+0.613
+],
+"exam": null,
+"profit": [
+0.357,
+0.099,
+0.078
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level low (under 60%)",
+"weekly refining:surprise high (over 80%)",
+"crude away from heating, 60 days low (under 50%)"
+],
+"hold": 1,
+"learn": [
+0.614,
+0.646,
+0.603,
+0.618,
+0.659
+],
+"check": [
+0.692,
+0.714,
+0.729,
+0.636,
+0.629
+],
+"exam": [
+0.611,
+0.667,
+0.667,
+0.669,
+0.956
+],
+"profit": [
+1.421,
+0.205,
+0.484
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:month low (under 30%)",
+"weekly use:surprise low (under 90%)",
+"weekly cushing_stock:month high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.708,
+0.647,
+0.636,
+0.726,
+0.694
+],
+"check": [
+0.611,
+0.635,
+0.663,
+0.656,
+0.698
+],
+"exam": [
+0.333,
+0.511,
+0.438,
+0.475,
+0.316
+],
+"profit": [
+0.168,
+0.462,
+-0.126
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly cushing_stock:surprise high (over 50%)",
+"crude against heating, 5 days low (under 10%)",
+"crude against natgas, 120 days low (under 90%)"
+],
+"hold": 3,
+"learn": [
+0.75,
+0.659,
+0.67,
+0.782,
+0.8
+],
+"check": [
+0.75,
+0.68,
+0.712,
+0.676,
+0.603
+],
+"exam": [
+0.5,
+0.607,
+0.566,
+0.333,
+0.518
+],
+"profit": [
+0.216,
+0.294,
+0.015
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:surprise low (under 30%)",
+"weekly exports:month low (under 20%)",
+"weekly use:surprise high (over 40%)"
+],
+"hold": 10,
+"learn": [
+0.621,
+0.612,
+0.615,
+0.605,
+0.652
+],
+"check": [
+0.625,
+0.623,
+0.602,
+0.687,
+0.655
+],
+"exam": [
+0.364,
+0.632,
+0.439,
+0.413,
+0.412
+],
+"profit": [
+0.579,
+0.323,
+-0.08
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"switch cost gasoline low (under 40%)",
+"crude against heating, 5 days high (over 80%)",
+"crude against heating, 20 days low (under 50%)"
+],
+"hold": 10,
+"learn": [
+0.636,
+0.606,
+0.639,
+0.612,
+0.685
+],
+"check": [
+0.667,
+0.655,
+0.636,
+0.617,
+0.718
+],
+"exam": [
+0.5,
+0.543,
+0.562,
+0.569,
+0.509
+],
+"profit": [
+0.313,
+-0.118,
+0.149
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 10%)",
+"switch cost heating high (over 30%)",
+"crude against gasoline, 60 days high (over 10%)"
+],
+"hold": 1,
+"learn": [
+0.722,
+0.672,
+0.784,
+0.849,
+0.96
+],
+"check": [
+0.769,
+0.656,
+0.712,
+0.728,
+0.834
+],
+"exam": null,
+"profit": [
+1.281,
+0.229,
+0.034
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:level low (under 40%)",
+"crude against gasoline, 60 days high (over 30%)",
+"crude against natgas, 5 days high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.619,
+0.607,
+0.673,
+0.787,
+0.862
+],
+"check": [
+0.722,
+0.773,
+0.786,
+0.764,
+0.64
+],
+"exam": [
+0.467,
+0.488,
+0.402,
+0.386,
+0.333
+],
+"profit": [
+0.443,
+0.105,
+-0.41
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise high (over 80%)",
+"weekly production:surprise low (under 80%)",
+"crude against gasoline, 5 days high (over 70%)"
+],
+"hold": 10,
+"learn": [
+0.684,
+0.636,
+0.633,
+0.669,
+0.788
+],
+"check": [
+0.727,
+0.63,
+0.653,
+0.679,
+0.709
+],
+"exam": [
+0.5,
+0.719,
+0.564,
+0.585,
+0.86
+],
+"profit": [
+1.001,
+0.607,
+0.228
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month high (over 50%)",
+"crude against gasoline, 60 days high (over 80%)",
+"crude against natgas, 60 days high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.7,
+0.625,
+0.623,
+0.646,
+0.606
+],
+"check": [
+0.75,
+0.7,
+0.739,
+0.754,
+0.68
+],
+"exam": null,
+"profit": [
+0.255,
+0.17,
+-0.173
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise high (over 70%)",
+"weekly production:month high (over 70%)",
+"switch cost heating high (over 30%)"
+],
+"hold": 10,
+"learn": [
+0.609,
+0.625,
+0.607,
+0.66,
+0.725
+],
+"check": [
+0.667,
+0.636,
+0.653,
+0.707,
+0.743
+],
+"exam": null,
+"profit": [
+1.898,
+0.514,
+-0.094
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:month low (under 30%)",
+"weekly refining:surprise high (over 60%)",
+"weekly refining:surprise high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.688,
+0.63,
+0.654,
+0.658,
+0.605
+],
+"check": [
+0.625,
+0.632,
+0.667,
+0.663,
+0.806
+],
+"exam": null,
+"profit": [
+0.703,
+0.161,
+0.319
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 70%)",
+"switch cost natgas 20-day average low (under 30%)",
+"crude against natgas, 5 days high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.688,
+0.612,
+0.646,
+0.72,
+0.71
+],
+"check": [
+0.667,
+0.652,
+0.659,
+0.677,
+0.719
+],
+"exam": [
+0.643,
+0.646,
+0.676,
+0.714,
+0.912
+],
+"profit": [
+0.263,
+0.052,
+0.3
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:level low (under 40%)",
+"crude against gasoline, 5 days low (under 60%)"
+],
+"hold": 3,
+"learn": [
+0.647,
+0.641,
+0.721,
+0.791,
+0.721
+],
+"check": [
+0.667,
+0.704,
+0.689,
+0.699,
+0.686
+],
+"exam": [
+0.588,
+0.504,
+0.489,
+0.552,
+0.711
+],
+"profit": [
+0.461,
+0.31,
+0.291
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly production:month high (over 50%)",
+"weekly refining:level high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.667,
+0.614,
+0.629,
+0.659,
+0.763
+],
+"check": [
+0.818,
+0.648,
+0.662,
+0.722,
+0.913
+],
+"exam": null,
+"profit": [
+1.421,
+1.321,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:month low (under 10%)",
+"switch cost natgas low (under 40%)",
+"crude against natgas, 5 days low (under 30%)"
+],
+"hold": 10,
+"learn": [
+0.8,
+0.643,
+0.75,
+0.792,
+0.786
+],
+"check": [
+0.75,
+0.64,
+0.705,
+0.759,
+0.695
+],
+"exam": null,
+"profit": [
+1.487,
+0.052,
+0.515
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly refining:level low (under 10%)",
+"switch cost gasoline high (over 20%)",
+"crude against heating, 5 days high (over 80%)"
+],
+"hold": 3,
+"learn": [
+0.615,
+0.653,
+0.653,
+0.726,
+0.726
+],
+"check": [
+0.75,
+0.688,
+0.656,
+0.973,
+1.0
+],
+"exam": null,
+"profit": [
+0.333,
+0.459,
+0.098
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly crude_stock:level high (over 50%)",
+"switch cost heating 20-day average high (over 10%)",
+"crude against gasoline, 120 days high (over 70%)"
+],
+"hold": 10,
+"learn": [
+0.733,
+0.603,
+0.639,
+0.654,
+0.685
+],
+"check": [
+0.667,
+0.603,
+0.604,
+0.647,
+0.685
+],
+"exam": null,
+"profit": [
+1.063,
+-0.255,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude against heating, 5 days high (over 10%)",
+"crude against heating, 5 days high (over 90%)",
+"crude against gasoline, 5 days high (over 90%)"
+],
+"hold": 20,
+"learn": [
+0.762,
+0.617,
+0.606,
+0.661,
+0.853
+],
+"check": [
+0.9,
+0.662,
+0.71,
+0.808,
+0.895
+],
+"exam": [
+0.417,
+0.508,
+0.435,
+0.26,
+0.026
+],
+"profit": [
+1.578,
+0.956,
+-0.418
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level high (over 60%)",
+"crude against gasoline, 20 days high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.632,
+0.607,
+0.636,
+0.81,
+1.0
+],
+"check": [
+0.636,
+0.75,
+0.718,
+0.7,
+0.605
+],
+"exam": null,
+"profit": [
+0.503,
+0.061,
+0.041
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude against gasoline, 5 days low (under 50%)",
+"crude against gasoline, 20 days high (over 20%)",
+"crude against natgas, 20 days high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.778,
+0.631,
+0.72,
+0.799,
+0.984
+],
+"check": [
+0.692,
+0.621,
+0.709,
+0.74,
+0.888
+],
+"exam": [
+0.6,
+0.6,
+0.577,
+0.53,
+0.439
+],
+"profit": [
+1.062,
+0.425,
+0.088
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly imports:level high (over 50%)",
+"crude against gasoline, 5 days high (over 80%)",
+"crude away from gasoline, 60 days high (over 60%)"
+],
+"hold": 1,
+"learn": [
+0.613,
+0.629,
+0.618,
+0.706,
+0.672
+],
+"check": [
+0.619,
+0.615,
+0.614,
+0.675,
+0.654
+],
+"exam": [
+0.625,
+0.6,
+0.458,
+0.347,
+0.294
+],
+"profit": [
+-0.013,
+0.03,
+0.025
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 30%)",
+"crude against gasoline, 60 days low (under 90%)",
+"crude against natgas, 20 days high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.697,
+0.608,
+0.647,
+0.718,
+0.814
+],
+"check": [
+0.8,
+0.683,
+0.767,
+0.877,
+0.985
+],
+"exam": null,
+"profit": [
+1.06,
+0.588,
+0.189
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:month low (under 50%)",
+"weekly exports:surprise high (over 90%)",
+"weekly exports:month high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.733,
+0.641,
+0.645,
+0.663,
+0.616
+],
+"check": [
+0.778,
+0.667,
+0.706,
+0.83,
+0.895
+],
+"exam": [
+0.556,
+0.6,
+0.5,
+0.626,
+0.912
+],
+"profit": [
+0.241,
+0.494,
+0.087
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly refining:surprise high (over 80%)",
+"switch cost heating 20-day average high (over 50%)",
+"crude against gasoline, 20 days high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.778,
+0.657,
+0.718,
+0.723,
+0.827
+],
+"check": [
+0.833,
+0.818,
+0.766,
+0.68,
+0.714
+],
+"exam": null,
+"profit": [
+0.242,
+0.152,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:surprise low (under 10%)",
+"weekly exports:surprise high (over 50%)"
+],
+"hold": 10,
+"learn": [
+0.64,
+0.618,
+0.665,
+0.652,
+0.762
+],
+"check": [
+0.727,
+0.628,
+0.688,
+0.7,
+0.906
+],
+"exam": null,
+"profit": [
+2.175,
+0.419,
+0.407
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level high (over 40%)",
+"weekly diesel_stock:month low (under 90%)",
+"crude away from natgas, 60 days high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.65,
+0.618,
+0.667,
+0.652,
+0.645
+],
+"check": [
+0.857,
+0.603,
+0.697,
+0.842,
+0.961
+],
+"exam": null,
+"profit": [
+1.039,
+-0.164,
+0.09
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise low (under 20%)",
+"weekly exports:month high (over 80%)",
+"weekly production:level high (over 40%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.727,
+0.644,
+0.688,
+0.742
+],
+"check": [
+0.692,
+0.655,
+0.653,
+0.78,
+0.687
+],
+"exam": [
+0.533,
+0.378,
+0.494,
+0.444,
+0.061
+],
+"profit": [
+0.65,
+0.503,
+-0.163
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:month high (over 50%)",
+"weekly production:level high (over 60%)",
+"crude against gasoline, 120 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.727,
+0.648,
+0.734,
+0.832,
+0.862
+],
+"check": [
+0.769,
+0.667,
+0.705,
+0.725,
+0.819
+],
+"exam": null,
+"profit": [
+1.441,
+0.387,
+-0.075
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly diesel_stock:level high (over 80%)",
+"crude against gasoline, 120 days high (over 30%)",
+"crude against natgas, 5 days low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.607,
+0.697,
+0.778,
+0.878
+],
+"check": [
+0.636,
+0.667,
+0.717,
+0.683,
+0.851
+],
+"exam": null,
+"profit": [
+0.698,
+0.25,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:surprise high (over 40%)",
+"switch cost gasoline high (over 60%)",
+"switch cost natgas high (over 50%)"
+],
+"hold": 3,
+"learn": [
+0.621,
+0.617,
+0.636,
+0.704,
+0.837
+],
+"check": [
+0.769,
+0.615,
+0.701,
+0.719,
+0.739
+],
+"exam": null,
+"profit": [
+0.815,
+0.4,
+0.102
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly exports:level high (over 30%)",
+"weekly exports:month high (over 80%)",
+"crude away from natgas, 60 days low (under 70%)"
+],
+"hold": 5,
+"learn": [
+0.643,
+0.609,
+0.629,
+0.7,
+0.816
+],
+"check": [
+0.641,
+0.602,
+0.615,
+0.697,
+0.852
+],
+"exam": [
+0.538,
+0.5,
+0.508,
+0.54,
+0.588
+],
+"profit": [
+3.253,
+1.27,
+-0.005
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"crude against gasoline, 60 days low (under 40%)",
+"crude against natgas, 5 days high (over 70%)",
+"crude away from natgas, 60 days high (over 80%)"
+],
+"hold": 20,
+"learn": [
+0.688,
+0.639,
+0.683,
+0.724,
+0.833
+],
+"check": [
+0.667,
+0.636,
+0.714,
+0.722,
+0.827
+],
+"exam": [
+0.5,
+0.5,
+0.488,
+0.475,
+0.474
+],
+"profit": [
+2.481,
+0.698,
+-0.265
+]
+},
+{
+"kind": "shuffled",
+"fuel": "crude",
+"rule": [
+"weekly gasoline_stock:level low (under 70%)",
+"weekly exports:level high (over 50%)",
+"weekly refining:level low (under 70%)"
+],
+"hold": 1,
+"learn": [
+0.649,
+0.607,
+0.644,
+0.66,
+0.847
+],
+"check": [
+0.833,
+0.614,
+0.651,
+0.705,
+0.69
+],
+"exam": [
+0.55,
+0.567,
+0.562,
+0.618,
+0.86
+],
+"profit": [
+4.535,
+0.212,
+0.205
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly production:level high (over 70%)",
+"switch cost gasoline high (over 70%)",
+"heating away from natgas, 60 days high (over 70%)"
+],
+"hold": 1,
+"learn": [
+0.625,
+0.63,
+0.608,
+0.717,
+0.764
+],
+"check": [
+0.692,
+0.676,
+0.727,
+0.731,
+0.795
+],
+"exam": null,
+"profit": [
+0.051,
+0.354,
+-0.019
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly imports:month low (under 40%)",
+"heating against gasoline, 5 days low (under 60%)",
+"heating away from natgas, 60 days low (under 10%)"
+],
+"hold": 5,
+"learn": [
+0.733,
+0.733,
+0.723,
+0.693,
+0.793
+],
+"check": [
+0.667,
+0.655,
+0.654,
+0.683,
+0.711
+],
+"exam": null,
+"profit": [
+0.383,
+0.111,
+0.098
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly exports:month low (under 20%)",
+"heating against crude, 60 days low (under 30%)",
+"heating against gasoline, 5 days low (under 50%)"
+],
+"hold": 10,
+"learn": [
+0.812,
+0.634,
+0.696,
+0.768,
+0.727
+],
+"check": [
+0.636,
+0.622,
+0.603,
+0.61,
+0.907
+],
+"exam": [
+0.5,
+0.593,
+0.6,
+0.632,
+0.946
+],
+"profit": [
+0.686,
+0.43,
+0.208
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:month low (under 50%)",
+"heating against crude, 20 days low (under 30%)",
+"heating against gasoline, 120 days low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.722,
+0.737,
+0.727,
+0.64,
+0.759
+],
+"check": [
+0.769,
+0.667,
+0.652,
+0.67,
+0.911
+],
+"exam": null,
+"profit": [
+0.57,
+0.092,
+0.015
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"switch cost gasoline 20-day average low (under 30%)",
+"heating against natgas, 20 days high (over 60%)",
+"heating away from natgas, 60 days low (under 70%)"
+],
+"hold": 10,
+"learn": [
+0.688,
+0.633,
+0.683,
+0.683,
+0.74
+],
+"check": [
+0.769,
+0.633,
+0.72,
+0.741,
+0.9
+],
+"exam": [
+0.833,
+0.646,
+0.822,
+0.902,
+1.0
+],
+"profit": [
+1.061,
+0.51,
+1.836
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly imports:month low (under 20%)",
+"weekly refining:surprise high (over 80%)"
+],
+"hold": 3,
+"learn": [
+0.697,
+0.607,
+0.667,
+0.726,
+0.791
+],
+"check": [
+0.667,
+0.714,
+0.64,
+0.638,
+0.697
+],
+"exam": [
+0.9,
+0.792,
+0.824,
+0.849,
+0.825
+],
+"profit": [
+1.058,
+0.256,
+0.426
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly use:month low (under 20%)",
+"weekly cushing_stock:level high (over 10%)",
+"heating against crude, 20 days high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.682,
+0.667,
+0.693,
+0.736,
+0.922
+],
+"check": [
+0.812,
+0.675,
+0.756,
+0.817,
+0.87
+],
+"exam": null,
+"profit": [
+0.956,
+0.585,
+-0.029
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:surprise high (over 80%)",
+"switch cost gasoline 20-day average low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.627,
+0.604,
+0.614,
+0.66,
+0.682
+],
+"check": [
+0.652,
+0.662,
+0.697,
+0.735,
+0.745
+],
+"exam": [
+0.688,
+0.543,
+0.654,
+0.626,
+0.412
+],
+"profit": [
+3.111,
+0.295,
+-0.087
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly use:surprise low (under 90%)",
+"weekly cushing_stock:surprise low (under 20%)",
+"heating against natgas, 20 days low (under 40%)"
+],
+"hold": 3,
+"learn": [
+0.65,
+0.69,
+0.651,
+0.693,
+0.73
+],
+"check": [
+0.667,
+0.682,
+0.625,
+0.64,
+0.797
+],
+"exam": [
+0.476,
+0.512,
+0.488,
+0.564,
+0.658
+],
+"profit": [
+0.119,
+0.185,
+0.131
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 40%)",
+"weekly refining:surprise high (over 60%)",
+"heating against gasoline, 120 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.765,
+0.649,
+0.754,
+0.795,
+0.783
+],
+"check": [
+0.75,
+0.625,
+0.643,
+0.825,
+0.859
+],
+"exam": null,
+"profit": [
+0.323,
+0.047,
+0.118
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly production:month low (under 80%)",
+"heating against gasoline, 5 days high (over 90%)",
+"heating away from gasoline, 60 days low (under 50%)"
+],
+"hold": 3,
+"learn": [
+0.7,
+0.733,
+0.709,
+0.86,
+0.973
+],
+"check": [
+0.667,
+0.615,
+0.717,
+0.766,
+0.921
+],
+"exam": null,
+"profit": [
+0.753,
+0.355,
+-0.127
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:month high (over 60%)",
+"switch cost gasoline low (under 30%)"
+],
+"hold": 1,
+"learn": [
+0.677,
+0.632,
+0.688,
+0.651,
+0.659
+],
+"check": [
+0.714,
+0.621,
+0.69,
+0.675,
+0.854
+],
+"exam": [
+0.312,
+0.421,
+0.386,
+0.298,
+0.228
+],
+"profit": [
+1.471,
+0.346,
+-0.277
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:level high (over 20%)",
+"switch cost natgas 20-day average high (over 90%)",
+"heating against gasoline, 5 days high (over 80%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.704,
+0.649,
+0.685,
+0.79
+],
+"check": [
+0.7,
+0.684,
+0.737,
+0.693,
+0.788
+],
+"exam": [
+0.556,
+0.591,
+0.657,
+0.733,
+0.972
+],
+"profit": [
+0.366,
+0.125,
+0.204
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly cushing_stock:surprise low (under 70%)",
+"switch cost heating high (over 70%)",
+"heating against natgas, 5 days high (over 50%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.636,
+0.76,
+0.75,
+0.646
+],
+"check": [
+0.722,
+0.653,
+0.733,
+0.724,
+0.721
+],
+"exam": null,
+"profit": [
+0.305,
+0.687,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"switch cost heating high (over 30%)",
+"heating against natgas, 60 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.646,
+0.629,
+0.667,
+0.773,
+0.743
+],
+"check": [
+0.727,
+0.867,
+0.87,
+0.959,
+0.978
+],
+"exam": null,
+"profit": [
+0.913,
+0.425,
+-0.029
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly exports:level high (over 80%)",
+"weekly production:month low (under 30%)",
+"heating away from natgas, 60 days low (under 70%)"
+],
+"hold": 5,
+"learn": [
+0.625,
+0.604,
+0.701,
+0.8,
+0.966
+],
+"check": [
+0.714,
+0.633,
+0.699,
+0.722,
+0.994
+],
+"exam": null,
+"profit": [
+0.681,
+0.507,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"switch cost gasoline low (under 60%)",
+"switch cost gasoline 20-day average high (over 60%)",
+"heating against gasoline, 5 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.688,
+0.667,
+0.722,
+0.702,
+0.777
+],
+"check": [
+0.667,
+0.625,
+0.636,
+0.701,
+0.83
+],
+"exam": [
+0.7,
+0.611,
+0.564,
+0.655,
+0.561
+],
+"profit": [
+0.52,
+0.182,
+0.012
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly use:surprise high (over 10%)",
+"weekly use:month high (over 90%)",
+"heating against gasoline, 120 days high (over 60%)"
+],
+"hold": 1,
+"learn": [
+0.65,
+0.658,
+0.652,
+0.667,
+0.716
+],
+"check": [
+0.667,
+0.667,
+0.667,
+0.73,
+0.98
+],
+"exam": null,
+"profit": [
+0.599,
+0.549,
+0.099
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly crude_stock:surprise high (over 80%)",
+"weekly use:month low (under 20%)",
+"weekly cushing_stock:level low (under 80%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.61,
+0.605,
+0.667,
+0.843
+],
+"check": [
+0.75,
+0.657,
+0.742,
+0.767,
+0.865
+],
+"exam": null,
+"profit": [
+0.601,
+0.628,
+-0.082
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:month high (over 30%)",
+"weekly cushing_stock:surprise high (over 30%)",
+"switch cost gasoline high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.653,
+0.671,
+0.723,
+0.948
+],
+"check": [
+0.714,
+0.667,
+0.623,
+0.608,
+0.849
+],
+"exam": null,
+"profit": [
+0.841,
+0.646,
+0.033
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:month high (over 30%)",
+"weekly use:level low (under 60%)",
+"heating against gasoline, 60 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.636,
+0.603,
+0.61,
+0.605,
+0.709
+],
+"check": [
+0.818,
+0.643,
+0.63,
+0.726,
+0.816
+],
+"exam": null,
+"profit": [
+1.052,
+0.275,
+0.156
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:surprise high (over 70%)",
+"weekly use:month high (over 80%)",
+"heating away from crude, 60 days high (over 50%)"
+],
+"hold": 20,
+"learn": [
+0.824,
+0.626,
+0.748,
+0.812,
+0.967
+],
+"check": [
+0.875,
+0.673,
+0.708,
+0.787,
+0.97
+],
+"exam": null,
+"profit": [
+2.941,
+0.976,
+0.155
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly imports:level low (under 30%)",
+"weekly imports:month low (under 20%)",
+"weekly refining:surprise low (under 20%)"
+],
+"hold": 10,
+"learn": [
+0.765,
+0.635,
+0.664,
+0.664,
+0.746
+],
+"check": [
+0.778,
+0.622,
+0.677,
+0.673,
+0.761
+],
+"exam": null,
+"profit": [
+1.273,
+0.269,
+0.086
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly imports:level low (under 20%)",
+"weekly production:level high (over 20%)",
+"heating against crude, 5 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.643,
+0.618,
+0.663,
+0.707,
+0.863
+],
+"check": [
+0.75,
+0.643,
+0.789,
+0.783,
+0.977
+],
+"exam": null,
+"profit": [
+0.211,
+0.187,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly refining:surprise high (over 90%)",
+"switch cost heating 20-day average high (over 50%)",
+"heating away from natgas, 60 days low (under 50%)"
+],
+"hold": 3,
+"learn": [
+0.676,
+0.661,
+0.69,
+0.616,
+0.748
+],
+"check": [
+0.75,
+0.684,
+0.615,
+0.737,
+0.627
+],
+"exam": null,
+"profit": [
+1.091,
+0.156,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly imports:month high (over 80%)",
+"heating away from crude, 60 days high (over 10%)",
+"heating against natgas, 60 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.688,
+0.606,
+0.658,
+0.65,
+0.637
+],
+"check": [
+0.7,
+0.706,
+0.757,
+0.753,
+0.775
+],
+"exam": [
+0.333,
+0.462,
+0.361,
+0.357,
+0.386
+],
+"profit": [
+0.257,
+-0.125,
+-0.12
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:surprise low (under 10%)",
+"weekly imports:surprise high (over 60%)",
+"heating against crude, 5 days high (over 30%)"
+],
+"hold": 3,
+"learn": [
+0.654,
+0.723,
+0.693,
+0.686,
+0.731
+],
+"check": [
+0.636,
+0.609,
+0.612,
+0.697,
+0.786
+],
+"exam": [
+0.444,
+0.5,
+0.526,
+0.554,
+0.482
+],
+"profit": [
+1.178,
+0.223,
+0.054
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly refining:month high (over 30%)",
+"weekly use:level high (over 90%)",
+"heating against crude, 5 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.661,
+0.665,
+0.686,
+0.729
+],
+"check": [
+0.875,
+0.667,
+0.78,
+0.84,
+0.736
+],
+"exam": null,
+"profit": [
+0.755,
+-0.033,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly gasoline_stock:level high (over 80%)",
+"weekly diesel_stock:level high (over 80%)",
+"heating against gasoline, 60 days low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.733,
+0.646,
+0.707,
+0.709,
+0.814
+],
+"check": [
+0.778,
+0.629,
+0.725,
+0.758,
+0.978
+],
+"exam": null,
+"profit": [
+1.241,
+0.649,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly diesel_stock:level high (over 50%)",
+"heating against gasoline, 120 days high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.674,
+0.735,
+0.753,
+0.902
+],
+"check": [
+0.625,
+0.63,
+0.629,
+0.664,
+0.754
+],
+"exam": null,
+"profit": [
+3.125,
+0.007,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "heating",
+"rule": [
+"weekly use:level low (under 80%)",
+"switch cost natgas 20-day average low (under 10%)"
+],
+"hold": 3,
+"learn": [
+0.652,
+0.653,
+0.717,
+0.754,
+0.776
+],
+"check": [
+0.714,
+0.609,
+0.662,
+0.617,
+0.65
+],
+"exam": null,
+"profit": [
+0.764,
+0.677,
+1.11
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly production:surprise high (over 60%)",
+"weekly refining:surprise low (under 20%)",
+"gasoline against crude, 5 days high (over 80%)"
+],
+"hold": 10,
+"learn": [
+0.778,
+0.655,
+0.748,
+0.753,
+0.756
+],
+"check": [
+0.667,
+0.633,
+0.618,
+0.657,
+0.715
+],
+"exam": null,
+"profit": [
+0.977,
+0.313,
+0.039
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 10%)",
+"weekly refining:surprise low (under 40%)",
+"gasoline against crude, 20 days low (under 60%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.621,
+0.688,
+0.701,
+0.725
+],
+"check": [
+0.75,
+0.636,
+0.692,
+0.643,
+0.738
+],
+"exam": null,
+"profit": [
+0.191,
+0.181,
+-0.079
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly cushing_stock:surprise high (over 20%)",
+"switch cost heating 20-day average low (under 30%)",
+"gasoline away from heating, 60 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.615,
+0.658,
+0.614,
+0.677,
+0.733
+],
+"check": [
+0.733,
+0.759,
+0.733,
+0.675,
+0.898
+],
+"exam": [
+0.714,
+0.729,
+0.723,
+0.811,
+0.789
+],
+"profit": [
+0.438,
+0.252,
+0.603
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 50%)",
+"switch cost gasoline 20-day average low (under 50%)",
+"gasoline away from natgas, 60 days high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.667,
+0.66,
+0.667,
+0.636,
+0.763
+],
+"check": [
+0.8,
+0.71,
+0.816,
+0.937,
+0.982
+],
+"exam": null,
+"profit": [
+0.23,
+0.828,
+-0.016
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month high (over 50%)",
+"switch cost heating low (under 50%)",
+"gasoline away from crude, 60 days low (under 40%)"
+],
+"hold": 5,
+"learn": [
+0.708,
+0.628,
+0.679,
+0.702,
+0.809
+],
+"check": [
+0.8,
+0.625,
+0.661,
+0.876,
+0.944
+],
+"exam": null,
+"profit": [
+1.012,
+0.441,
+0.308
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly production:level high (over 40%)",
+"weekly cushing_stock:month low (under 40%)",
+"switch cost natgas high (over 50%)"
+],
+"hold": 3,
+"learn": [
+0.722,
+0.617,
+0.708,
+0.735,
+0.605
+],
+"check": [
+0.714,
+0.621,
+0.658,
+0.72,
+0.98
+],
+"exam": [
+0.5,
+0.553,
+0.514,
+0.482,
+0.395
+],
+"profit": [
+0.201,
+0.875,
+0.164
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 20%)",
+"weekly diesel_stock:surprise low (under 60%)",
+"weekly diesel_stock:month high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.645,
+0.718,
+0.604,
+0.608,
+0.753
+],
+"check": [
+0.643,
+0.622,
+0.662,
+0.701,
+0.818
+],
+"exam": [
+0.615,
+0.605,
+0.597,
+0.579,
+0.36
+],
+"profit": [
+0.617,
+0.398,
+0.155
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:level high (over 20%)",
+"weekly refining:month high (over 80%)",
+"gasoline against crude, 120 days low (under 60%)"
+],
+"hold": 20,
+"learn": [
+0.824,
+0.616,
+0.667,
+0.706,
+0.885
+],
+"check": [
+0.667,
+0.615,
+0.685,
+0.688,
+0.87
+],
+"exam": null,
+"profit": [
+2.023,
+0.737,
+0.015
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise low (under 30%)",
+"weekly refining:month high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.727,
+0.625,
+0.66,
+0.731,
+0.896
+],
+"check": [
+0.769,
+0.686,
+0.771,
+0.789,
+0.795
+],
+"exam": [
+0.375,
+0.348,
+0.429,
+0.392,
+0.535
+],
+"profit": [
+0.662,
+0.597,
+-0.226
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly refining:surprise low (under 40%)",
+"weekly cushing_stock:level high (over 20%)",
+"switch cost natgas high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.714,
+0.719,
+0.721,
+0.817,
+0.757
+],
+"check": [
+0.733,
+0.667,
+0.8,
+0.884,
+0.915
+],
+"exam": null,
+"profit": [
+0.534,
+0.239,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly production:month low (under 10%)",
+"gasoline against natgas, 20 days high (over 70%)"
+],
+"hold": 5,
+"learn": [
+0.632,
+0.622,
+0.656,
+0.645,
+0.862
+],
+"check": [
+0.818,
+0.605,
+0.758,
+0.784,
+0.826
+],
+"exam": [
+0.556,
+0.478,
+0.614,
+0.684,
+0.816
+],
+"profit": [
+0.468,
+0.32,
+0.078
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly refining:level high (over 50%)",
+"weekly cushing_stock:level low (under 90%)",
+"switch cost natgas high (over 70%)"
+],
+"hold": 3,
+"learn": [
+0.75,
+0.632,
+0.75,
+0.807,
+0.916
+],
+"check": [
+1.0,
+0.607,
+0.775,
+0.888,
+0.969
+],
+"exam": [
+0.75,
+0.477,
+0.732,
+0.847,
+0.974
+],
+"profit": [
+0.977,
+0.931,
+0.234
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise high (over 80%)",
+"switch cost natgas low (under 20%)",
+"gasoline away from heating, 60 days low (under 60%)"
+],
+"hold": 3,
+"learn": [
+0.667,
+0.629,
+0.642,
+0.647,
+0.775
+],
+"check": [
+0.846,
+0.75,
+0.797,
+0.824,
+1.0
+],
+"exam": [
+0.9,
+0.636,
+0.783,
+0.894,
+1.0
+],
+"profit": [
+0.477,
+0.496,
+0.317
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:surprise high (over 30%)",
+"weekly gasoline_stock:surprise high (over 70%)",
+"weekly imports:surprise low (under 30%)"
+],
+"hold": 5,
+"learn": [
+0.68,
+0.606,
+0.65,
+0.684,
+0.768
+],
+"check": [
+0.667,
+0.68,
+0.654,
+0.644,
+0.65
+],
+"exam": null,
+"profit": [
+0.724,
+0.308,
+0.456
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise high (over 80%)",
+"weekly exports:level low (under 90%)",
+"switch cost natgas 20-day average low (under 20%)"
+],
+"hold": 5,
+"learn": [
+0.75,
+0.643,
+0.675,
+0.712,
+0.763
+],
+"check": [
+0.625,
+0.714,
+0.667,
+0.689,
+0.719
+],
+"exam": [
+0.692,
+0.606,
+0.656,
+0.725,
+0.772
+],
+"profit": [
+0.311,
+0.573,
+0.435
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month low (under 20%)",
+"weekly use:month high (over 50%)",
+"gasoline away from crude, 60 days high (over 60%)"
+],
+"hold": 3,
+"learn": [
+0.692,
+0.722,
+0.69,
+0.642,
+0.723
+],
+"check": [
+0.9,
+0.682,
+0.87,
+0.95,
+1.0
+],
+"exam": [
+0.75,
+0.636,
+0.679,
+0.759,
+0.877
+],
+"profit": [
+0.631,
+0.376,
+0.234
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise low (under 40%)",
+"switch cost heating high (over 70%)",
+"gasoline against natgas, 20 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.727,
+0.608,
+0.664,
+0.689,
+0.794
+],
+"check": [
+0.667,
+0.719,
+0.704,
+0.791,
+0.742
+],
+"exam": null,
+"profit": [
+0.79,
+0.384,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise high (over 30%)",
+"switch cost heating high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.724,
+0.605,
+0.735,
+0.749,
+0.643
+],
+"check": [
+0.875,
+0.686,
+0.843,
+0.897,
+0.951
+],
+"exam": null,
+"profit": [
+1.154,
+0.631,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"switch cost heating high (over 80%)",
+"gasoline against natgas, 60 days low (under 60%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.69,
+0.737,
+0.819,
+0.799
+],
+"check": [
+0.667,
+0.619,
+0.778,
+0.716,
+0.966
+],
+"exam": null,
+"profit": [
+0.988,
+0.586,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"switch cost heating 20-day average high (over 60%)",
+"gasoline against crude, 5 days low (under 20%)",
+"gasoline away from natgas, 60 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.65,
+0.628,
+0.662,
+0.691,
+0.852
+],
+"check": [
+0.7,
+0.632,
+0.643,
+0.716,
+0.929
+],
+"exam": null,
+"profit": [
+0.267,
+0.07,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:level high (over 80%)",
+"gasoline against heating, 5 days low (under 80%)",
+"gasoline against heating, 20 days low (under 30%)"
+],
+"hold": 3,
+"learn": [
+0.647,
+0.609,
+0.684,
+0.675,
+0.688
+],
+"check": [
+0.75,
+0.733,
+0.828,
+0.911,
+1.0
+],
+"exam": null,
+"profit": [
+0.199,
+0.287,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 70%)",
+"weekly exports:month high (over 90%)",
+"weekly use:surprise high (over 20%)"
+],
+"hold": 3,
+"learn": [
+0.733,
+0.63,
+0.716,
+0.706,
+0.705
+],
+"check": [
+0.75,
+0.63,
+0.661,
+0.637,
+0.658
+],
+"exam": [
+0.375,
+0.421,
+0.425,
+0.449,
+0.57
+],
+"profit": [
+0.436,
+0.077,
+0.023
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise low (under 10%)",
+"weekly imports:level low (under 80%)"
+],
+"hold": 1,
+"learn": [
+0.727,
+0.657,
+0.687,
+0.769,
+0.929
+],
+"check": [
+0.65,
+0.625,
+0.656,
+0.709,
+0.685
+],
+"exam": [
+0.909,
+0.682,
+0.885,
+0.99,
+1.0
+],
+"profit": [
+1.068,
+0.47,
+0.608
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 70%)",
+"weekly cushing_stock:month high (over 30%)",
+"gasoline away from crude, 60 days high (over 90%)"
+],
+"hold": 10,
+"learn": [
+0.812,
+0.613,
+0.664,
+0.71,
+0.835
+],
+"check": [
+0.714,
+0.622,
+0.662,
+0.762,
+0.841
+],
+"exam": null,
+"profit": [
+0.621,
+0.421,
+-0.209
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:level high (over 30%)",
+"switch cost natgas 20-day average high (over 80%)",
+"gasoline against natgas, 20 days low (under 50%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.603,
+0.652,
+0.65,
+0.679
+],
+"check": [
+1.0,
+0.714,
+0.83,
+0.929,
+0.993
+],
+"exam": [
+0.375,
+0.484,
+0.447,
+0.439,
+0.58
+],
+"profit": [
+0.314,
+0.477,
+-0.034
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 40%)",
+"weekly refining:month high (over 50%)",
+"weekly cushing_stock:surprise high (over 50%)"
+],
+"hold": 1,
+"learn": [
+0.676,
+0.649,
+0.657,
+0.688,
+0.688
+],
+"check": [
+0.643,
+0.647,
+0.682,
+0.638,
+0.63
+],
+"exam": [
+0.5,
+0.462,
+0.534,
+0.551,
+0.693
+],
+"profit": [
+0.428,
+0.158,
+0.025
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 80%)",
+"weekly diesel_stock:surprise high (over 30%)",
+"weekly use:surprise high (over 30%)"
+],
+"hold": 5,
+"learn": [
+0.677,
+0.617,
+0.623,
+0.662,
+0.904
+],
+"check": [
+0.722,
+0.692,
+0.683,
+0.715,
+0.98
+],
+"exam": [
+0.533,
+0.571,
+0.597,
+0.613,
+0.816
+],
+"profit": [
+1.695,
+1.606,
+0.236
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise high (over 80%)",
+"gasoline away from heating, 60 days low (under 20%)"
+],
+"hold": 10,
+"learn": [
+0.68,
+0.611,
+0.623,
+0.655,
+0.709
+],
+"check": [
+0.789,
+0.618,
+0.722,
+0.771,
+0.896
+],
+"exam": [
+0.462,
+0.566,
+0.457,
+0.476,
+0.57
+],
+"profit": [
+0.843,
+1.088,
+0.123
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:month low (under 80%)",
+"weekly production:level high (over 60%)",
+"gasoline away from heating, 60 days low (under 50%)"
+],
+"hold": 10,
+"learn": [
+0.632,
+0.612,
+0.639,
+0.624,
+0.663
+],
+"check": [
+0.692,
+0.603,
+0.652,
+0.72,
+0.846
+],
+"exam": null,
+"profit": [
+1.2,
+1.586,
+0.368
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month high (over 40%)",
+"gasoline against natgas, 60 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.655,
+0.636,
+0.615,
+0.64,
+0.735
+],
+"check": [
+0.7,
+0.636,
+0.617,
+0.709,
+0.763
+],
+"exam": [
+0.5,
+0.476,
+0.429,
+0.455,
+0.517
+],
+"profit": [
+0.435,
+0.282,
+-0.018
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month low (under 90%)",
+"switch cost heating 20-day average low (under 40%)",
+"gasoline away from heating, 60 days low (under 10%)"
+],
+"hold": 5,
+"learn": [
+0.688,
+0.638,
+0.679,
+0.665,
+0.75
+],
+"check": [
+0.8,
+0.632,
+0.745,
+0.828,
+0.993
+],
+"exam": [
+0.818,
+0.604,
+0.683,
+0.732,
+0.921
+],
+"profit": [
+0.508,
+0.567,
+0.843
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:level high (over 60%)",
+"gasoline against heating, 20 days low (under 10%)"
+],
+"hold": 1,
+"learn": [
+0.733,
+0.765,
+0.763,
+0.816,
+0.902
+],
+"check": [
+0.714,
+0.76,
+0.771,
+0.856,
+0.974
+],
+"exam": null,
+"profit": [
+0.366,
+0.512,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month low (under 70%)",
+"weekly exports:month low (under 50%)",
+"weekly refining:level low (under 30%)"
+],
+"hold": 10,
+"learn": [
+0.783,
+0.618,
+0.654,
+0.745,
+0.713
+],
+"check": [
+0.75,
+0.696,
+0.707,
+0.795,
+0.986
+],
+"exam": [
+0.6,
+0.578,
+0.525,
+0.6,
+0.509
+],
+"profit": [
+1.247,
+0.556,
+0.288
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month low (under 20%)",
+"weekly imports:month low (under 70%)",
+"weekly refining:month low (under 80%)"
+],
+"hold": 1,
+"learn": [
+0.625,
+0.667,
+0.665,
+0.683,
+0.759
+],
+"check": [
+0.7,
+0.636,
+0.686,
+0.732,
+0.805
+],
+"exam": [
+0.538,
+0.625,
+0.492,
+0.419,
+0.579
+],
+"profit": [
+0.63,
+0.464,
+0.064
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise low (under 50%)",
+"weekly production:surprise low (under 20%)",
+"switch cost natgas high (over 80%)"
+],
+"hold": 5,
+"learn": [
+0.647,
+0.683,
+0.678,
+0.661,
+0.665
+],
+"check": [
+0.692,
+0.722,
+0.796,
+0.757,
+1.0
+],
+"exam": null,
+"profit": [
+0.326,
+0.822,
+-0.004
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:month low (under 60%)",
+"weekly exports:month low (under 30%)",
+"weekly refining:level low (under 40%)"
+],
+"hold": 10,
+"learn": [
+0.667,
+0.604,
+0.678,
+0.739,
+0.886
+],
+"check": [
+0.7,
+0.708,
+0.733,
+0.8,
+0.979
+],
+"exam": [
+0.455,
+0.603,
+0.519,
+0.43,
+0.439
+],
+"profit": [
+1.183,
+0.519,
+0.189
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly use:month high (over 30%)",
+"weekly cushing_stock:month high (over 80%)"
+],
+"hold": 1,
+"learn": [
+0.667,
+0.615,
+0.645,
+0.684,
+0.757
+],
+"check": [
+0.615,
+0.629,
+0.697,
+0.776,
+0.842
+],
+"exam": [
+0.4,
+0.571,
+0.489,
+0.437,
+0.254
+],
+"profit": [
+0.56,
+0.639,
+-0.088
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"switch cost gasoline 20-day average high (over 40%)",
+"gasoline against natgas, 120 days low (under 80%)",
+"gasoline away from natgas, 60 days low (under 10%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.648,
+0.655,
+0.629,
+0.696
+],
+"check": [
+0.7,
+0.694,
+0.621,
+0.625,
+0.608
+],
+"exam": null,
+"profit": [
+0.501,
+0.285,
+-0.074
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:month high (over 20%)",
+"gasoline away from heating, 60 days low (under 60%)",
+"gasoline away from natgas, 60 days low (under 10%)"
+],
+"hold": 10,
+"learn": [
+0.8,
+0.634,
+0.74,
+0.82,
+0.808
+],
+"check": [
+0.636,
+0.667,
+0.612,
+0.62,
+0.84
+],
+"exam": null,
+"profit": [
+2.102,
+0.348,
+-0.018
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:level high (over 30%)",
+"weekly use:surprise low (under 20%)",
+"gasoline against heating, 5 days high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.812,
+0.737,
+0.776,
+0.934,
+0.968
+],
+"check": [
+0.667,
+0.643,
+0.743,
+0.778,
+0.9
+],
+"exam": null,
+"profit": [
+0.222,
+0.114,
+0.083
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly refining:level low (under 90%)",
+"switch cost gasoline 20-day average high (over 50%)",
+"gasoline against crude, 5 days low (under 20%)"
+],
+"hold": 5,
+"learn": [
+0.654,
+0.621,
+0.649,
+0.638,
+0.684
+],
+"check": [
+0.76,
+0.667,
+0.8,
+0.88,
+0.99
+],
+"exam": [
+0.6,
+0.538,
+0.623,
+0.55,
+0.342
+],
+"profit": [
+0.841,
+1.743,
+0.296
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 50%)",
+"gasoline against heating, 20 days high (over 50%)",
+"gasoline against heating, 60 days low (under 60%)"
+],
+"hold": 3,
+"learn": [
+0.634,
+0.621,
+0.698,
+0.711,
+0.845
+],
+"check": [
+0.8,
+0.667,
+0.704,
+0.721,
+0.764
+],
+"exam": [
+0.5,
+0.531,
+0.515,
+0.523,
+0.632
+],
+"profit": [
+1.661,
+0.26,
+0.033
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise high (over 70%)",
+"switch cost heating 20-day average high (over 60%)",
+"gasoline against crude, 20 days high (over 10%)"
+],
+"hold": 10,
+"learn": [
+0.621,
+0.607,
+0.626,
+0.654,
+0.863
+],
+"check": [
+0.818,
+0.686,
+0.808,
+0.863,
+0.926
+],
+"exam": null,
+"profit": [
+1.757,
+1.246,
+0.0
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:month high (over 70%)",
+"weekly refining:month high (over 60%)",
+"gasoline away from heating, 60 days high (over 10%)"
+],
+"hold": 1,
+"learn": [
+0.688,
+0.639,
+0.66,
+0.683,
+0.654
+],
+"check": [
+0.667,
+0.625,
+0.618,
+0.625,
+0.62
+],
+"exam": [
+0.737,
+0.719,
+0.746,
+0.798,
+0.833
+],
+"profit": [
+0.622,
+0.231,
+0.629
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly gasoline_stock:surprise low (under 90%)",
+"gasoline against heating, 120 days high (over 60%)",
+"gasoline against natgas, 20 days high (over 90%)"
+],
+"hold": 3,
+"learn": [
+0.704,
+0.611,
+0.69,
+0.701,
+0.798
+],
+"check": [
+0.727,
+0.65,
+0.789,
+0.81,
+0.804
+],
+"exam": null,
+"profit": [
+0.381,
+0.102,
+-0.15
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly crude_stock:month high (over 20%)",
+"weekly use:month high (over 90%)"
+],
+"hold": 5,
+"learn": [
+0.667,
+0.611,
+0.651,
+0.654,
+0.926
+],
+"check": [
+0.688,
+0.63,
+0.644,
+0.714,
+0.87
+],
+"exam": null,
+"profit": [
+0.966,
+0.854,
+0.341
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:month low (under 60%)",
+"weekly use:month high (over 90%)"
+],
+"hold": 1,
+"learn": [
+0.739,
+0.643,
+0.686,
+0.763,
+0.819
+],
+"check": [
+0.667,
+0.605,
+0.613,
+0.673,
+0.895
+],
+"exam": null,
+"profit": [
+0.611,
+0.877,
+0.36
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly use:month high (over 90%)",
+"gasoline against crude, 60 days low (under 40%)"
+],
+"hold": 3,
+"learn": [
+0.737,
+0.643,
+0.693,
+0.729,
+0.894
+],
+"check": [
+0.867,
+0.735,
+0.757,
+0.86,
+0.99
+],
+"exam": null,
+"profit": [
+0.56,
+1.418,
+0.116
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly diesel_stock:surprise low (under 20%)",
+"weekly use:level high (over 60%)",
+"switch cost gasoline high (over 60%)"
+],
+"hold": 10,
+"learn": [
+0.706,
+0.618,
+0.667,
+0.766,
+0.807
+],
+"check": [
+0.714,
+0.633,
+0.652,
+0.698,
+0.735
+],
+"exam": null,
+"profit": [
+0.367,
+0.876,
+-0.032
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly imports:surprise high (over 30%)",
+"weekly refining:surprise low (under 20%)",
+"gasoline against heating, 60 days low (under 20%)"
+],
+"hold": 3,
+"learn": [
+0.688,
+0.677,
+0.644,
+0.745,
+0.926
+],
+"check": [
+0.688,
+0.606,
+0.652,
+0.685,
+0.745
+],
+"exam": null,
+"profit": [
+0.371,
+0.264,
+0.059
+]
+},
+{
+"kind": "shuffled",
+"fuel": "gasoline",
+"rule": [
+"weekly exports:surprise high (over 90%)",
+"weekly refining:level low (under 50%)",
+"gasoline against crude, 5 days high (over 10%)"
+],
+"hold": 1,
+"learn": [
+0.667,
+0.676,
+0.673,
+0.697,
+0.772
+],
+"check": [
+0.667,
+0.667,
+0.733,
+0.771,
+0.847
+],
+"exam": [
+0.414,
+0.435,
+0.485,
+0.481,
+0.754
+],
+"profit": [
+0.223,
+0.36,
+-0.064
+]
+},
+{
+"kind": "shuffled",
+"fuel": "natgas",
+"rule": [
+"weekly crude_stock:surprise high (over 50%)",
+"weekly cushing_stock:month high (over 20%)",
+"natgas against gasoline, 20 days low (under 20%)"
+],
+"hold": 1,
+"learn": [
+0.833,
+0.703,
+0.722,
+0.699,
+0.647
+],
+"check": [
+0.69,
+0.774,
+0.735,
+0.78,
+0.904
+],
+"exam": [
+0.474,
+0.526,
+0.472,
+0.312,
+0.132
+],
+"profit": [
+0.409,
+0.358,
+-0.301
+]
+}
+]
