@@ -1,0 +1,51 @@
+/* The Race: two rules, one pot that just holds, pretend money, live prices. Reads GET /api/race and never trades. */
+(function () {
+  'use strict';
+  const COLORS = { hold: '#000000', calm_down: '#C00000', calm_market: '#000080' };
+  const el = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) if (v != null) e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null)); return e; };
+  const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = v => Math.round(v * 100) + '%';
+  let root = null, timer = 0;
+
+  function chart(d) {
+    const NS = 'http://www.w3.org/2000/svg', W = 900, H = 260, L = 70, all = d.pots.flatMap(p => p.line), lo = Math.min(...all), hi = Math.max(...all), pad = Math.max(2, (hi - lo) * 0.1);
+    const x = i => L + (W - L - 10) * (d.days < 2 ? 0 : i / (d.days - 1)), y = v => 10 + (H - 40) * (1 - (v - lo + pad) / (hi - lo + 2 * pad));
+    const s = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (txt) e.textContent = txt; return e; };
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'tw-race-chart', role: 'img', 'aria-label': 'Money in each pot, day by day' });
+    for (const v of [lo, (lo + hi) / 2, hi]) svg.append(s('line', { x1: L, x2: W - 10, y1: y(v), y2: y(v), stroke: '#C0C0C0' }), s('text', { x: L - 6, y: y(v) + 5, 'text-anchor': 'end', 'font-size': 16 }, '$' + v.toFixed(0)));
+    for (const p of d.pots) svg.append(s('polyline', { points: p.line.map((v, i) => `${x(i)},${y(v)}`).join(' '), fill: 'none', stroke: COLORS[p.id] || '#808080', 'stroke-width': 3 }));
+    svg.append(s('text', { x: L, y: H - 6, 'font-size': 16 }, d.dates[0]), s('text', { x: W - 10, y: H - 6, 'text-anchor': 'end', 'font-size': 16 }, d.dates[d.dates.length - 1]));
+    return svg;
+  }
+  function headline(d) {
+    if (d.stage === 'off') return ['The race is waiting for real prices', 'It only runs in Live mode, because made-up prices prove nothing. Go to Connectors and switch to Live. The oil prices are free and need no key.'];
+    if (d.stage === 'waiting') return ['Getting ready', d.error ? 'The prices did not arrive yet. The app tries again every hour.' : 'The first prices are on their way. This takes a few minutes.'];
+    if (d.stage === 'checking') return [`Warm-up: day ${d.days_traded} of ${d.check_days}`, 'The first two weeks only check that everything works. Who is ahead now is mostly luck.'];
+    if (d.stage === 'running') return [`Race day ${d.days_traded} of ${d.full_days}`, 'It takes three months before the score means something, and even then a good rule can lose to bad luck.'];
+    const w = d.pots.filter(p => p.passed);
+    return w.length ? [`${w.map(p => p.label).join(' and ')} passed on day ${d.full_days}`, 'More money than holding, and better than at least 95 of 100 lucky copies. Talk about it together before anything else.'] : ['No rule passed on day ' + d.full_days, 'No rule beat both holding and luck, so no real money on these. The pots keep running so you can watch: a slow winner can need a year.'];
+  }
+  function draw(d) {
+    const [big, small] = headline(d), box = el('section', { class: 'tw-race' }, el('h3', {}, big), el('p', {}, small));
+    if (d.pots && d.pots.length) {
+      box.append(chart(d), el('div', { class: 'tw-race-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Pot', 'Money now', 'Against holding', 'Worst drop', 'In oil now', 'Beats lucky copies'].map(t => el('th', {}, t)))),
+        el('tbody', {}, d.pots.map(p => el('tr', { 'data-pot': p.id }, el('td', {}, el('i', { style: `background:${COLORS[p.id]}` }), el('b', {}, p.label), el('div', {}, p.about)), el('td', { class: 'n' }, money(p.money)),
+          el('td', { class: 'n' }, p.id === 'hold' ? '–' : (p.ahead >= 0 ? '+' : '') + money(p.ahead)), el('td', { class: 'n' }, pct(p.worst_fall)), el('td', { class: 'n' }, pct((p.in_oil.USO + p.in_oil.BNO) / 2)),
+          el('td', { class: 'n' }, p.beats_copies == null ? '–' : `${p.beats_copies} of 100`)))))));
+      const h = d.health, bad = [];
+      if (h.late_days) bad.push(`${h.late_days} day(s) were written down late, because the app was off`);
+      if (h.holes.length) bad.push(`days are missing: ${h.holes.join(', ')}`);
+      if (h.wild_days.length) bad.push(`very big price jumps to check: ${h.wild_days.join(', ')}`);
+      if (h.prices_missing) bad.push(`${h.prices_missing} price(s) are missing`);
+      if (d.error) bad.push('the last price check failed, the app tries again every hour');
+      box.append(el('p', { class: bad.length ? 'warn' : 'good', id: 'race-health' }, bad.length ? 'Look at this: ' + bad.join('; ') + '.' : 'All good: every day was written down on time.'));
+    }
+    box.append(el('p', { class: 'small' }, 'Every pot started with a pretend $1,000, half USO and half BNO. Nothing here places a trade or tells you to. Keep the app running, or open it once every trading day.'));
+    root.replaceChildren(box);
+  }
+  async function load() {
+    try { const r = await fetch('/api/race'); if (!r.ok) throw new Error(r.status); const d = await r.json(); if (root) draw(d); }
+    catch (e) { if (root) root.replaceChildren(el('p', { role: 'alert' }, 'Could not load the race. Is the app still running?')); }
+  }
+  if (window.TW && window.TW.registerScreen) window.TW.registerScreen('race', { init() {}, enter() { root = document.querySelector('#screen-race .planned-body'); clearInterval(timer); timer = setInterval(load, 60000); return load(); }, leave() { clearInterval(timer); root = null; } });
+}());

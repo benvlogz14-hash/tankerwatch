@@ -1,0 +1,15 @@
+# The Race: the two best rules on live prices, with pretend money
+
+**Start it:** Connectors, then Live mode. The oil prices are free and need no key. Then open **Race**. Keep the app open, or open it once every trading day.
+
+- Four things can be seen: a pot that just holds, `calm_down_days`, `calm_market`, and how many of 100 lucky copies each rule beats.
+- Each finished trading day the wishes are written down before the next price is known. They never change afterwards. It places no orders.
+- **Days 1 to 10** only check the machinery: prices arrive, no day is missed, no wild jumps.
+- **Day 63** gives the verdict, once: more money than holding, and better than at least 95 of 100 lucky copies. Fixed before the start.
+
+**What to expect** (3.4 million rehearsed races, started on every day from 2007 to April 2024, `results/arena/exam/rehearsal.txt`; they overlap, so they are not
+independent): after two weeks a rule is ahead of holding only about 3 times in 10, because it owns less oil and oil often rises. Its strength is losing
+less in crashes. About 1 race in 10 passes on day 63, against 1 in 20 for a lucky copy. So failing on day 63 does not prove a rule is bad, and passing is a
+reason to keep testing, not proof.
+
+This does not replace the founders' rules (`docs/TRADING_RISK.md`): real money needs the 90-day practice run, and that clock starts with live ships and prices.

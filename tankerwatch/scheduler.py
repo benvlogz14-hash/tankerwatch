@@ -663,6 +663,17 @@ class Scheduler:
                 await self.count_real_day()
             await self._sleep(self.PRACTICE_CHECK_S)
 
+    async def _job_race(self) -> None:
+        """The Race (trading/race.py): once an hour, live mode only, write down what each rule wants. Never trades."""
+        if self.data_mode != "live":
+            return
+        from .trading import race
+        await self._sleep(20.0)
+        while True:
+            if not self._replay_owns_analytics():
+                await race.step(self.db)
+            await self._sleep(3600.0)
+
     def _spawn(self, coro: Any, name: str) -> None:
         async def guarded() -> None:
             try:
@@ -680,6 +691,7 @@ class Scheduler:
         self._spawn(self._job_equity(), "equity")
         self._spawn(self._job_prune(), "prune")
         self._spawn(self._job_practice(), "practice")
+        self._spawn(self._job_race(), "race")
 
     async def _stop_jobs(self) -> None:
         for t in self._tasks:
