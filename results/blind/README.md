@@ -80,3 +80,20 @@ Every score, trade count and daily balance is in the JSON file. Run it again wit
 
 The next-day model was right 50.1 % and 50.5 % of the time; always saying "up" was right 51.8 % and 51.6 %.
 **Past prices alone did not predict the next day.** More tuning on this data is not evidence. New information (ships) would be.
+
+## Tanker traffic and US oil stocks
+
+`tankerwatch/research/history.py`. Three guesses fixed before the first run: hold oil when supply looks low, cash otherwise.
+Ship cargo is IMF PortWatch's estimate for 28 sea passages; stocks are the US EIA's weekly figures. Data ends 30 September 2026.
+
+| $10 at the start | Period | Result | Just holding oil | Luck |
+|---|---|---|---|---|
+| Less tanker cargo than usual, all passages | 2019-2026 | $4.66 | $16.55 | 77 % |
+| Less tanker cargo than usual, Strait of Hormuz | 2019-2026 | $3.71 | $16.55 | 87 % |
+| US stocks falling more than usual | 1987-2026 | $4.29 | $49.41 | 78 % |
+
+"Luck" is how often the same trades on wrong dates did at least as well. Under 1.7 % would have been evidence. **None of the three helped.**
+
+This is not a test of the app's own ship signal. It uses cargo through sea passages, known 10 days late; the app also looks at
+loading, unloading and floating storage, and sees them the same day. Seven years is also short. So the ship idea is unproven, not
+disproved, and only the practice run on real data can test it. Do not re-tune on these periods and call the result a pass.
