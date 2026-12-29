@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: run the installer on a real Windows PC and tell me what breaks. Do not re-tune on the 50 blind stretches; they are used up
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-28 23:49 UTC
-- now: read the hand-off and Connectors code. Connectors page: clear, no problems found by reading. Hand-off: it offered a real-broker button on simulated trades; PR 31 removes links for made-up, replayed, unfilled or data-not-ready trades and adds cash-only and practice-not-finished warnings. No real key here, so live feeds and broker links stay untested
-- next: asking Ben if the broker buttons should wait until practice is finished
-- blocked: PR 30 and PR 31 review and merge
-- need from you: review PR 31 first (real-money safety), then PR 30
+- updated: 2026-12-29 00:18 UTC
+- now: repeated the 50-stretch price test: same 150 results, headline stands. PR 32 adds one limit: the test has no 10% or 2% stops, and the normal settings fell over 10% in 32 of 50. Read the installer code, not run: no Windows here
+- next: asking Ben to try the installer on a PC
+- blocked: PR 30, 31 and 32 review and merge
+- need from you: please do not hand out the installer before PR 31 is merged and it is rebuilt: the current build has broker buttons on made-up trades. Also the welcome line 'where we make money' promises more than our own test shows; suggest 'where we watch the oil'
