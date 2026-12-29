@@ -1,7 +1,7 @@
 # What the books say, tested on real prices (Jeffrey)
 
 Six agents read books and papers on trend, the futures curve, risk, oil supply, shorting and failure; a seventh checked the sources
-(`library.json`: 32 ideas with links; most were read as summaries, not in full). Then the ideas we could test were run with published settings, nothing tuned.
+(`library.json`: 28 ideas and 36 warnings with links; most were read as summaries, not in full). Then the ideas we could test were run with published settings, nothing tuned.
 
 | idea | what the books say | on our prices |
 |---|---|---|

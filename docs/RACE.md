@@ -14,3 +14,6 @@ Four rules run at once, so the chance that at least one passes by luck alone is 
 reason to keep testing, not proof.
 
 This does not replace the founders' rules (`docs/TRADING_RISK.md`): real money needs the 90-day practice run, and that clock starts with live ships and prices.
+
+**New-high rule:** it often owns nothing for months. In Donald's rehearsals it passed day 63 in only 1.4 % of races, so a fail on day 63 says almost nothing about it.
+A rule that joins a race already running gets no verdict in that race: update the app before you start.

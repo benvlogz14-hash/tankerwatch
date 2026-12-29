@@ -176,7 +176,8 @@ def judge(journal: dict[str, Any], prices: dict[str, pd.Series]) -> bool:
     if s["health"]["prices_missing"] or any(x["beats_copies"] is None for x in s["pots"][1:]):
         return False
     journal["verdict"] = {"day": idx[-1], "hold": s["pots"][0]["money"], **{x["id"]: {"money": x["money"], "beats_copies": x["beats_copies"],
-                          "passed": x["ahead"] > 0 and x["beats_copies"] >= 95} for x in s["pots"][1:]}}
+                          "passed": x["ahead"] > 0 and x["beats_copies"] >= 95} for x in s["pots"][1:]
+                          if x["id"] in journal["days"][idx[0]]["USO"]}}      # a rule that joined later gets no verdict
     return True
 
 
