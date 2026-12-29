@@ -10,6 +10,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 ## Works, so far (tested on old prices only)
 - **Slow price trends** (one to twelve months). Own oil, step out when the trend breaks. `calls/`
 - **Week-ahead drop calls, from the market's own prices only:** $12,725 against $3,907 holding and $6,564 for the 100-day average, blind 1997-2026. Live test running in the Race. `calls/freeze.txt`
+  Shaken by Donald: 44 small changes to its facts all beat holding and the average; it is softer on which early years it learns from. `calls/donald/`
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
 
@@ -21,6 +22,9 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Shorting oil.** Also forbidden by the founders' rules.
 - **The curve rule outside oil:** beat holding in 10 of 26 markets. `curve_world/`
 
+- **Pairing the winners again (deep):** 151 million runs, week-ahead $3,447 against $2,792 holding, worse than plain price facts. `calls/donald/`
+- **300 million runs of rounds 1, 3 and 5 against luck:** a little steadier than mixed-up prices, but no more money than holding. `hundred_million/donald/`
+
 ## Why early results looked better (57 to 60 %)
 - They were often one market, few years, or the best of many tries. Oil itself has up months more than half the time, so a rule that mostly owns oil scores well for free.
 - Winning often is easy and can still lose: taking profit at 1 % and stopping at 10 % won 82 % of trades and turned $1,000 into $21.
@@ -30,4 +34,5 @@ Add a line after every round: what was tried, the blind result against holding, 
 2. Always show holding, the 100-day average and scrambled copies next to a result.
 3. Trade a day late and pay 0.15 % a side. No borrowing, no shorting, never below zero.
 4. "Run until it passes" finds luck. The number of tries goes in the report.
-5. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
+5. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
+6. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).

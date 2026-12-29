@@ -26,4 +26,16 @@ gives $4,180 instead of $3,996, and then nothing before 2010 moves when later pr
 
 **For the next round:** fewer facts, not more. Slow price trend only, and the 100-day average as the rival to beat, fixed before the run.
 
+## The prices-only version, now the fifth rule in the Race (`shake.py`, `shake.txt`)
+
+**It is sturdier than I expected.** 1997 to 2023: holding $2,792, 100-day average $6,391, this version $9,357.
+- **44 small changes to the list of facts** (a length, a line or a kind left out, every length moved up to 15 %): all 44 beat holding and the average, from $7,209 to $13,783.
+- **Leaving out any one market:** the rest still beat holding.
+- **Soft spot: the first years it learns from.** Starting in 1985 to 1991 gives $6,006 to $11,695, sometimes no better than the average.
+- **The app does what was tested:** `week.score` and the test agree on every day in all four markets.
+- This does not make it proven. We chose "prices only" after seeing these same years, and `shake.py` cannot remove that. Only live prices can.
+- **Three months will often say nothing.** In 64 to 70 % of the 63-day stretches since 1997 the frozen rules never step out on a market. Then the pot is the same as holding and cannot win or lose.
+
+**100 million runs with the deep version** (`deep-24.txt`, 151,042,400 runs, all facts, no Yahoo file): the week-ahead calls made $3,447 against $2,792 holding and beat 92 % of 24 lucky worlds; the day-ahead calls made $1,136, 54 %.
+
 Rerun: `python beyond.py PYSYSTEMTRADE_DIR` (a few minutes), output in `beyond.txt`.

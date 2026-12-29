@@ -1,0 +1,24 @@
+holding [2792, 3269, 854] | 100-day average [6391, 6285, 1017] | 50 to 200 days, middle [5117, 5459, 953]
+as in the app [9357, 4792, 1953]
+leave out one length                             9 versions: middle $  9,168, from $  7,209 to $ 10,736 | 1997-2010 middle $ 4,772 | 2011-2023 middle $ 1,922
+leave out one kind of fact                       4 versions: middle $  8,423, from $  8,120 to $  9,408 | 1997-2010 middle $ 4,525 | 2011-2023 middle $ 2,000
+leave out one line (-1.5 to 1.5)                 7 versions: middle $  9,096, from $  7,319 to $ 11,428 | 1997-2010 middle $ 4,506 | 2011-2023 middle $ 1,981
+normal swing over 40, 50, 80, 100 days           4 versions: middle $  9,463, from $  9,184 to $ 10,094 | 1997-2010 middle $ 4,579 | 2011-2023 middle $ 2,131
+every length moved a little (up to 15 %)        20 versions: middle $  9,570, from $  7,528 to $ 13,783 | 1997-2010 middle $ 4,948 | 2011-2023 middle $ 1,973
+
+all 44 small changes: beat holding 100%, beat the 100-day average 100%, as good as the version in the app 45%; middle $9,269
+
+What it learned from
+   first prices: {'US oil': '1985-01-02', 'gas oil': '1986-06-17', 'heating oil': '1985-01-02', 'gasoline': '1985-01-16'}
+   learning starts in 1984: $  9,357 | 1997-2010 $ 4,792 | 2011-2023 $ 1,953
+   learning starts in 1985: $  9,357 | 1997-2010 $ 4,792 | 2011-2023 $ 1,953
+   learning starts in 1986: $  6,877 | 1997-2010 $ 2,614 | 2011-2023 $ 2,631
+   learning starts in 1987: $  6,436 | 1997-2010 $ 2,998 | 2011-2023 $ 2,147
+   learning starts in 1988: $ 11,695 | 1997-2010 $ 4,851 | 2011-2023 $ 2,411
+   learning starts in 1989: $  9,099 | 1997-2010 $ 4,453 | 2011-2023 $ 2,044
+   learning starts in 1990: $  9,246 | 1997-2010 $ 4,211 | 2011-2023 $ 2,196
+   learning starts in 1991: $  6,006 | 1997-2010 $ 3,052 | 2011-2023 $ 1,968
+   without US oil: $ 13,074 against $ 4,181 holding
+   without gas oil: $  7,713 against $ 2,661 holding
+   without heating oil: $  9,812 against $ 2,945 holding
+   without gasoline: $  6,340 against $ 1,856 holding
