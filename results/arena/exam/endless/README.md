@@ -21,3 +21,7 @@ What all real schools agree on: hold and step out on drop calls; 7 to 10 days ah
 Picked by hand with hindsight, stock dividends left out, and only stocks made more ($5,722). An idea to test, not a result. The founders' rules allow cash oil funds only.
 
 `weekly.txt`: what a day, week and month looked like. Round 2 (`TW_ALL=1`): learns from all 26 markets, graded on weeks won.
+
+**Was the four-way mix a lucky choice (`baskets.txt`, 1,365 baskets of four from 15 things, since 2008)?** Partly. It was steadier than 99 % of the baskets with oil, which only hindsight can pick.
+The 50 best baskets of the first half were no better than the rest in the second half (steadier than 45 %). What does hold: spreading helps whichever four you take.
+The middle basket had 57 % of months up. US stocks alone had 64 %.

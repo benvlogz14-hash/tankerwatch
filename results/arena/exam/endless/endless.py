@@ -73,6 +73,15 @@ def simple(sc,a,b,n=100,others=False):
     return marks(o,a,b)
 if __name__=='__main__':
     pst,outp,out,sid,kind,mins=sys.argv[1:7]; sid=int(sid); rng=np.random.default_rng([2026,sid,kind=='fake']); sc=School(pst,outp,float(rng.uniform(.15,.85)) if kind=='fake' else 0); tab={k:{str(v):[0,0.] for v in V} for k,V in GENES.items()}; best=[]; runs=0;n=0;t0=time.time();log=[]; seen=set(); f=f'{out}/{kind}{sid}'
+    if os.environ.get('TW_FROM'):           # go on from the last round: its table and its best lessons (same kind only)
+        import glob
+        for q in glob.glob(os.environ['TW_FROM']+f'/{kind}*.json'):
+            old=json.load(open(q))
+            for k in tab:
+                for v,x in old['tab'][k].items(): z=min(1,30/max(x[0],1)); tab[k][v][0]+=x[0]*z; tab[k][v][1]+=x[1]*z
+            for _,g,_ in old['best'][:15]:
+                if json.dumps(g) not in seen: seen.add(json.dumps(g)); m=marks(sc.lesson(g)[0],1997,2015); best.append((grade(m),g,m))
+        best.sort(key=lambda x:-x[0])
     while time.time()-t0<float(mins)*60:
         g={}
         base=best[int(rng.integers(min(len(best),12)))][1] if len(best)>20 and rng.random()<.6 else None

@@ -1,0 +1,23 @@
+since 2008-02-28 to 2026-12-28
+our four: {'months up': 0.57, 'years up': 0.74, '$1,000': 2649.41, 'worst fall': 0.16, 'steady': 0.61}
+all 1365 baskets, middle: {'months up': 0.57, 'years up': 0.68, '$1,000': 2448.75, 'worst fall': 0.39, 'steady': 0.4}
+all 364 baskets with oil, middle: {'months up': 0.55, 'years up': 0.63, '$1,000': 2019.06, 'worst fall': 0.38, 'steady': 0.34}
+our four beat this share of the baskets with oil: {'months up': '83%', 'years up': '80%', '$1,000': '87%', 'worst fall': '95%', 'steady': '99%'}
+baskets with 60 % of months up: 15%, single things: 13%
+                     months up  years up   $1,000  worst fall  steady
+oil                       0.32      0.37   634.97        0.61    0.02
+US stocks                 0.64      0.74  5424.49        0.48    0.66
+long bonds                0.51      0.58  1537.24        0.48    0.23
+gold                      0.54      0.58  3735.72        0.42    0.49
+copper                    0.55      0.58  1396.40        0.65    0.20
+oil shares                0.56      0.63  2846.30        0.64    0.34
+poor-country stocks       0.51      0.58  1751.84        0.57    0.25
+risky bonds               0.65      0.79  2537.02        0.30    0.54
+gasoline                  0.56      0.68  2298.05        0.85    0.32
+oil, other fund           0.53      0.58   672.54        0.89    0.09
+dollar                    0.52      0.68  1443.30        0.17    0.29
+Australian dollar         0.49      0.37   688.62        0.44   -0.10
+US against Canada         0.52      0.47  1470.00        0.25    0.28
+Exxon                     0.53      0.58  3515.23        0.58    0.40
+tanker shares             0.49      0.47   673.16        0.98    0.25
+blind: the 50 best baskets of the first half are steadier than 45% of baskets in the second half; months up there 61%, all baskets 62%
