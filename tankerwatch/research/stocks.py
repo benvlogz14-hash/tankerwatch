@@ -48,6 +48,14 @@ def on_days(feat: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.DataFrame:
     return f.reindex(dates, method="ffill", tolerance=pd.Timedelta(days=21))
 
 
+GROUPS = {"storage": ["crude_stock", "gasoline_stock", "diesel_stock", "cushing_stock"],
+          "movement": ["imports", "exports", "production", "refining", "use"], "everything": None}
+
+
+def names(f: pd.DataFrame) -> list[str]:
+    return [f"{c}|{'below' if b else 'above'}|{k}|{h}" for c in f.columns for k in (-1.0, -0.5, 0.0, 0.5, 1.0) for b in (1, 0) for h in (1, 5, 20)]
+
+
 def strategies(f: pd.DataFrame) -> np.ndarray:
     cols = []
     for c in f.columns:
@@ -74,8 +82,27 @@ def trade(p: np.ndarray, f: pd.DataFrame) -> dict[str, np.ndarray]:
         past = L[250:a - 1]; steady = past.mean(0) / (past.std(0) + 1e-9)
         best[a:a + size] = W[a:a + size, int(past.sum(0).argmax())]
         crowd[a:a + size] = W[a:a + size][:, np.argsort(-steady)[:W.shape[1] // 20]].mean(1)
-    rule = (f.iloc[:, 1] < 0).astype(float).to_numpy()
+    rule = (f.iloc[:, 1] < 0).astype(float).to_numpy()      # level of the first series: crude stocks, or imports
     return {k: daily(w, ret)[first:] for k, w in (("rule", rule), ("best", best), ("crowd", crowd), ("model", model(f, np.log(p))), ("holding", np.ones(n)))}
+
+
+def study(p: np.ndarray, f: pd.DataFrame, res: dict[str, np.ndarray]) -> dict[str, Any]:
+    """What did the best do differently, and did it last? Strategies are ranked on the first half and checked on the second."""
+    n = len(p); first = n - len(res["holding"]); mid = first + len(res["holding"]) // 2
+    D = daily(strategies(f), np.append(0, p[1:] / p[:-1] - 1)); nm = names(f); hold = res["holding"]
+    st = lambda x: x.mean(0) / (x.std(0) + 1e-9) * np.sqrt(252)  # noqa: E731
+    a, b = st(D[first:mid]), st(D[mid:]); used = (D[first:mid] != 0).mean(0) > 0.05
+    ia = np.where(used)[0]; top = ia[np.argsort(-a[ia])][:max(10, len(ia) // 20)]
+    ha, hb = float(st(hold[:mid - first])), float(st(hold[mid - first:]))
+    traits = pd.Series([nm[i].rsplit("|", 2)[0] for i in top]).value_counts()
+    per = lambda v: np.prod(1 + v.reshape(RUNS, -1), 1) - 1  # noqa: E731
+    size = len(hold) // RUNS; win = np.argsort(-per(res["best"])); k = RUNS // 5; g = np.arange(first, n).reshape(RUNS, size); lr = np.diff(np.log(p), prepend=np.log(p[0]))
+    trait = {"oil price move in the run": per(hold), "daily swing": lr[g].std(1) * np.sqrt(252), "oil move in the 3 months before": np.array([np.log(p[x[0] - 1] / p[x[0] - 64]) for x in g])}
+    trait.update({c + " at the start": np.array([f[c].iloc[x[0] - 1] for x in g], float) for c in f.columns if c.endswith("level")})
+    return {"strategies": int(len(ia)), "first_vs_second_half": float(np.corrcoef(pd.Series(a[ia]).rank(), pd.Series(b[ia]).rank())[0, 1]),
+            "top_first_half": float(a[top].mean()), "same_ones_second_half": float(b[top].mean()), "all_second_half": float(b[ia].mean()),
+            "holding_halves": [ha, hb], "top_beating_holding_later": float((b[top] > hb).mean()), "what_the_top_used": traits.head(6).to_dict(),
+            "best_20_runs_vs_other_80": {c: [float(np.nanmean(v[win[:k]])), float(np.nanmean(v[win[k:]]))] for c, v in trait.items()}}
 
 
 def score(v: np.ndarray) -> dict[str, float]:
@@ -96,12 +123,13 @@ def _luck(t: tuple[pd.DatetimeIndex, np.ndarray, pd.DataFrame, int]) -> dict[str
     return {k: score(v)["steadiness"] for k, v in trade(p, on_days(f, dates)).items()}
 
 
-def run(price_csv: str, weekly_csv: str, luck: int = LUCK) -> dict[str, Any]:
-    dates, p, w = load(price_csv, weekly_csv); feat = features(w); feat = feat[feat.index >= dates[0] - pd.Timedelta(days=30)]
+def run(price_csv: str, weekly_csv: str, luck: int = LUCK, columns: list[str] | None = None) -> dict[str, Any]:
+    dates, p, w = load(price_csv, weekly_csv); w = w[columns] if columns else w; feat = features(w); feat = feat[feat.index >= dates[0] - pd.Timedelta(days=30)]
     res = trade(p, on_days(feat, dates)); out: dict[str, Any] = {"summary": {k: score(v) for k, v in res.items()}}
     first = len(p) - len(res["rule"]); out.update({"from": str(dates[first].date()), "to": str(dates[-1].date()), "days_each": len(res["rule"]) // RUNS, "series": list(w.columns)})
     out["every"] = {k: [round(float(x), 5) for x in np.prod(1 + v.reshape(RUNS, -1), 1) - 1] for k, v in res.items()}
     half = len(res["rule"]) // 2; out["halves"] = {k: [float(10 * np.prod(1 + v[:half])), float(10 * np.prod(1 + v[half:]))] for k, v in res.items()}
+    out["study"] = study(p, on_days(feat, dates), res)
     if luck:
         shifts = np.random.default_rng(1).integers(104, len(feat) - 104, luck)
         with ProcessPoolExecutor(os.cpu_count()) as ex:
@@ -112,13 +140,17 @@ def run(price_csv: str, weekly_csv: str, luck: int = LUCK) -> dict[str, Any]:
 
 def main() -> None:
     a = argparse.ArgumentParser(); a.add_argument("prices"); a.add_argument("weekly"); a.add_argument("--out"); a = a.parse_args()
-    o = run(a.prices, a.weekly)
+    done = {}
+    for g, cols in GROUPS.items():
+        o = done[g] = run(a.prices, a.weekly, columns=cols)
+        print(f"\n== {g}: {RUNS} blind runs of {o['days_each']} days, {o['from']} to {o['to']}")
+        print("          profit 20%+  a year  $10 ->  steadiness  worst fall  1st half  2nd half  beats wrong years")
+        for k, x in o["summary"].items():
+            print(f"{k:9} {x['runs_in_profit']:6} {x['runs_20pct']:4} {x['a_year']:7.1%} {x['ten_dollars']:7.2f} {x['steadiness']:9.2f} {x['worst_fall']:11.0%} {o['halves'][k][0]:9.2f} {o['halves'][k][1]:9.2f}   {o['beats_wrong_years'].get(k, float('nan')):.0%}")
+        for k, x in o["study"].items():
+            print("  ", k, x if not isinstance(x, dict) else {i: [round(j, 2) for j in y] if isinstance(y, list) else y for i, y in x.items()})
     if a.out:
-        Path(a.out).write_text(json.dumps(o))
-    print(f"{RUNS} blind runs of {o['days_each']} days, {o['from']} to {o['to']}, series: {', '.join(o['series'])}")
-    print("          profit 20%+  a year  $10 ->  steadiness  worst fall  1st half  2nd half  beats wrong years")
-    for k, s in o["summary"].items():
-        print(f"{k:9} {s['runs_in_profit']:6} {s['runs_20pct']:4} {s['a_year']:7.1%} {s['ten_dollars']:7.2f} {s['steadiness']:9.2f} {s['worst_fall']:11.0%} {o['halves'][k][0]:9.2f} {o['halves'][k][1]:9.2f}   {o['beats_wrong_years'].get(k, float('nan')):.0%}")
+        Path(a.out).write_text(json.dumps(done))
 
 
 if __name__ == "__main__":
