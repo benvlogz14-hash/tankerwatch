@@ -1,0 +1,11 @@
+just holding                       $1,000 ->    2,792  years won  63%  worst year  -53%  steady  0.10  beats holding in   0% of years
+
+ROUND 6 + fresh web material: 1,907,712 runs, 47 s
+ best rule each year               $1,000 ->    1,740  years won  48%  worst year  -13%  steady  0.18  beats holding in  37% of years
+ average of best 1000              $1,000 ->    1,821  years won  48%  worst year  -14%  steady  0.25  beats holding in  37% of years
+  pick for 2024: curve 20-day under +0% above 20-day speculators against their year low under 1.5x stop 1.0 take 9.0 stay 9999
+  materials: link between 1987-2005 and 2006-2023 -0.02; best early: [('speculators very low', '+5.7% then +0.9%'), ('no filter', '+5.5% then +1.8%'), ('policy worry month against year low', '+4.9% then +0.0%'), ('speculators month change high', '+4.3% then -1.6%'), ('war threats week against 3 months high', '+4.2% then -1.0%')]
+  2024-2026 without curve rules, best / best 1000: USO 669 / 791 (hold 2,033) | BNO 761 / 884 (hold 2,166) | UGA 775 / 942 (hold 1,885) | DBO 781 / 912 (hold 1,663) 
+   pick: none up 12 months speculators against their year low under 1.5x stop 1.0 take 0.2 stay 60
+
+runs in total: 1,907,712

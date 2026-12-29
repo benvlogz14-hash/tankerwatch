@@ -1,0 +1,58 @@
+
+Strait of Hormuz: normal 45 tankers a day, 6 big drops
+  2019-11-16 ships -26% (lowest in 60 days -38%) | oil the week before +1%, next 14 days -4%, the month after we would know +11%
+  2020-11-18 ships -30% (lowest in 60 days -34%) | oil the week before -0%, next 14 days +7%, the month after we would know +7%
+  2023-01-16 ships -26% (lowest in 60 days -26%) | oil the week before +6%, next 14 days -3%, the month after we would know -0%
+  2023-10-27 ships -26% (lowest in 60 days -32%) | oil the week before -3%, next 14 days -8%, the month after we would know -7%
+  2024-08-19 ships -26% (lowest in 60 days -31%) | oil the week before -5%, next 14 days -0%, the month after we would know -2%
+  2025-08-09 ships -26% (lowest in 60 days -31%) | oil the week before -5%, next 14 days +2%, the month after we would know -2%
+
+Bab el-Mandeb Strait: normal 17 tankers a day, 6 big drops
+  2021-03-28 ships -27% (lowest in 60 days -36%) | oil the week before -1%, next 14 days -2%, the month after we would know +10%
+  2024-01-02 ships -27% (lowest in 60 days -55%) | oil the week before -6%, next 14 days +2%, the month after we would know +8%
+  2025-01-08 ships -25% (lowest in 60 days -25%) | oil the week before +2%, next 14 days +4%, the month after we would know -6%
+  2025-08-20 ships -26% (lowest in 60 days -29%) | oil the week before +1%, next 14 days +2%, the month after we would know -4%
+  2025-12-10 ships -26% (lowest in 60 days -28%) | oil the week before -0%, next 14 days -0%, the month after we would know +5%
+  2026-07-25 ships -26% (lowest in 60 days -50%) | oil the week before +10%, next 14 days -14%, the month after we would know +20%
+
+Suez Canal: normal 17 tankers a day, 5 big drops
+  2020-06-11 ships -27% (lowest in 60 days -36%) | oil the week before -4%, next 14 days +6%, the month after we would know +5%
+  2021-03-25 ships -28% (lowest in 60 days -76%) | oil the week before -1%, next 14 days +2%, the month after we would know +9%
+  2022-02-03 ships -27% (lowest in 60 days -27%) | oil the week before +3%, next 14 days +1%, the month after we would know +16%
+  2024-01-09 ships -28% (lowest in 60 days -49%) | oil the week before +2%, next 14 days +3%, the month after we would know +6%
+  2024-11-20 ships -27% (lowest in 60 days -28%) | oil the week before +2%, next 14 days -0%, the month after we would know +8%
+
+Bosporus Strait: normal 23 tankers a day, 7 big drops
+  2019-04-26 ships -30% (lowest in 60 days -30%) | oil the week before -2%, next 14 days -2%, the month after we would know -13%
+  2021-01-31 ships -26% (lowest in 60 days -30%) | oil the week before -0%, next 14 days +14%, the month after we would know +10%
+  2022-03-12 ships -30% (lowest in 60 days -49%) | oil the week before -4%, next 14 days +6%, the month after we would know -8%
+  2023-11-29 ships -26% (lowest in 60 days -26%) | oil the week before +1%, next 14 days -10%, the month after we would know +4%
+  2025-04-04 ships -28% (lowest in 60 days -31%) | oil the week before -9%, next 14 days +2%, the month after we would know -2%
+  2026-01-03 ships -33% (lowest in 60 days -38%) | oil the week before +1%, next 14 days +4%, the month after we would know +6%
+  2026-07-28 ships -30% (lowest in 60 days -38%) | oil the week before -6%, next 14 days +6%, the month after we would know +24%
+
+Malacca Strait: normal 76 tankers a day, 0 big drops
+
+Panama Canal: normal 13 tankers a day, 7 big drops
+  2020-04-28 ships -25% (lowest in 60 days -32%) | oil the week before -24%, next 14 days +23%, the month after we would know +26%
+  2021-09-11 ships -27% (lowest in 60 days -30%) | oil the week before +0%, next 14 days +6%, the month after we would know +12%
+  2022-09-07 ships -26% (lowest in 60 days -28%) | oil the week before -8%, next 14 days +2%, the month after we would know +3%
+  2023-11-24 ships -27% (lowest in 60 days -32%) | oil the week before +0%, next 14 days -6%, the month after we would know +4%
+  2025-12-28 ships -26% (lowest in 60 days -26%) | oil the week before +1%, next 14 days +3%, the month after we would know +10%
+  2026-06-15 ships -27% (lowest in 60 days -29%) | oil the week before -10%, next 14 days -12%, the month after we would know +21%
+  2026-10-10 ships -26% (lowest in 60 days -28%) | oil the week before +1%, next 14 days +14%, the month after we would know -21%
+
+Cape of Good Hope: normal 14 tankers a day, 13 big drops
+  2019-04-10 ships -28% (lowest in 60 days -28%) | oil the week before +3%, next 14 days +2%, the month after we would know -11%
+  2019-12-08 ships -26% (lowest in 60 days -32%) | oil the week before +6%, next 14 days +3%, the month after we would know -3%
+  2021-01-26 ships -27% (lowest in 60 days -36%) | oil the week before -1%, next 14 days +10%, the month after we would know +14%
+  2021-06-29 ships -29% (lowest in 60 days -39%) | oil the week before +1%, next 14 days +3%, the month after we would know -6%
+  2021-11-07 ships -26% (lowest in 60 days -26%) | oil the week before -1%, next 14 days -5%, the month after we would know -4%
+  2022-03-06 ships -26% (lowest in 60 days -26%) | oil the week before +21%, next 14 days -6%, the month after we would know +3%
+  2022-08-16 ships -25% (lowest in 60 days -25%) | oil the week before -3%, next 14 days +6%, the month after we would know -12%
+  2023-03-05 ships -27% (lowest in 60 days -30%) | oil the week before +4%, next 14 days -16%, the month after we would know +21%
+  2023-09-16 ships -30% (lowest in 60 days -30%) | oil the week before +4%, next 14 days -1%, the month after we would know -6%
+  2024-07-08 ships -28% (lowest in 60 days -40%) | oil the week before -1%, next 14 days -3%, the month after we would know -6%
+  2025-01-31 ships -28% (lowest in 60 days -37%) | oil the week before -2%, next 14 days -3%, the month after we would know -5%
+  2025-12-11 ships -26% (lowest in 60 days -30%) | oil the week before -3%, next 14 days +1%, the month after we would know +5%
+  2026-07-20 ships -26% (lowest in 60 days -26%) | oil the week before +7%, next 14 days -3%, the month after we would know +16%
