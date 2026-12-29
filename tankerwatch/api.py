@@ -49,7 +49,8 @@ WS_BATCHED = {"position", "aircraft", "cargo"}
 #: Optional routers (Donald's screens), included when importable; see ``create_app``.
 OPTIONAL_ROUTERS: tuple[str, ...] = ("tankerwatch.api_markets", "tankerwatch.api_compare", "tankerwatch.api_voyages",
                                      "tankerwatch.api_news", "tankerwatch.api_briefing", "tankerwatch.api_voice",
-                                     "tankerwatch.api_research", "tankerwatch.api_replay", "tankerwatch.api_sim")
+                                     "tankerwatch.api_research", "tankerwatch.api_replay", "tankerwatch.api_sim",
+                                     "tankerwatch.api_race")
 WS_BATCH_SECONDS = 1.0
 WS_MAX_BATCH = 5000
 MASK_CHAR = "•"

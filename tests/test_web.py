@@ -70,7 +70,7 @@ def test_index_has_all_screens_and_scripts():
     assert 'type="password"' in (WEB / "app.js").read_text()
 
 
-MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "tracker.js", "news.js", "research.js",
+MODULE_SCRIPTS = ["charts-interactive.js", "markets.js", "compare.js", "race.js", "tracker.js", "news.js", "research.js",
                   "replay.js", "simulation.js", "paperdesk.js", "voice-input.js", "terminal.js", "handoff.js", "connect.js", "today.js"]   # today.js LAST
 
 

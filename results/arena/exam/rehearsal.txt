@@ -1,0 +1,10 @@
+rule         length     ahead of holding   made money (holding)   passes the bar   a lucky copy would pass
+calm_down    2 weeks          30%                55% (55%)              11.2%               4.1%
+calm_down    3 months         33%                57% (57%)               8.9%               4.7%
+calm_down    6 months         31%                55% (56%)              12.6%               4.8%
+calm_down    1 year           35%                53% (53%)              17.9%               4.7%
+calm_market  2 weeks          28%                55% (55%)               9.3%               4.6%
+calm_market  3 months         36%                56% (57%)              10.6%               4.9%
+calm_market  6 months         42%                54% (56%)              13.1%               4.9%
+calm_market  1 year           50%                55% (53%)              18.8%               4.9%
+simulated races 3,415,980

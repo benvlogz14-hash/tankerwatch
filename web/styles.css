@@ -841,3 +841,12 @@ body.crt .crt-target::after {
   #fleet-head th[data-col="lat"], #fleet-head th[data-col="lon"], #fleet-head th[data-col="confidence"],
   #fleet-body td[data-col="lat"], #fleet-body td[data-col="lon"], #fleet-body td[data-col="confidence"] { display: none; }
 }
+
+/* The Race */
+.tw-race{padding:12px;max-width:1000px;font-size:1.05rem;line-height:1.5}
+.tw-race h3{margin:0 0 4px;font-size:1.4rem}.tw-race p{margin:6px 0 12px;max-width:80ch}
+.tw-race-chart{display:block;width:100%;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080}
+.tw-race-scroll{overflow-x:auto;margin-top:12px}.tw-race table{width:100%;border-collapse:collapse;background:#fff}
+.tw-race th{background:#000080;color:#fff;text-align:left;padding:6px 8px}.tw-race td{border:1px solid #808080;padding:6px 8px;vertical-align:top}
+.tw-race td.n{text-align:right;white-space:nowrap;font-weight:bold}.tw-race td i{display:inline-block;width:14px;height:14px;margin-right:8px}
+.tw-race .good,.tw-race .warn{padding:8px 10px;border:2px solid #008000;background:#fff}.tw-race .warn{border-color:#C00000;font-weight:bold}
