@@ -81,19 +81,38 @@ Every score, trade count and daily balance is in the JSON file. Run it again wit
 The next-day model was right 50.1 % and 50.5 % of the time; always saying "up" was right 51.8 % and 51.6 %.
 **Past prices alone did not predict the next day.** More tuning on this data is not evidence. New information (ships) would be.
 
-## Tanker traffic and US oil stocks
+## Weekly US oil numbers: 300 blind runs, then the same on fund-like prices
+
+Nine official EIA series (`eia-weekly.csv`: storage, imports, exports, production, refining, use). Code: `tankerwatch/research/stocks.py`; the
+learners were committed before the data was opened, the wider list of series and the study were added after. "Better than wrong years" is the
+share of 200 reruns on shifted years that the real data beat. $10 at the start, main learner ("crowd"):
+
+| Group | physical oil price, 1993-2026 | better than wrong years | what a fund would earn, 1992-2024 | better than wrong years |
+|---|---|---|---|---|
+| storage | $74.53 | 100% | $10.82 | 36% |
+| movement | $11.92 | 38% | $15.99 | 72% |
+| everything | $42.22 | 97% | $13.35 | 44% |
+| just holding | $43.17 | | $19.15 | |
+
+**Storage helped predict the physical oil price, but the bot cannot buy physical oil.** The likely reason the gain vanishes: when tanks are full, later
+delivery costs more than oil today, so a fund pays more at each monthly switch. `wti-fund-like.csv` is the second futures contract rolled at expiry
+(EIA, ends April 2024, no fund fees). The weekly files contain later corrections by the EIA.
+**Test every future idea on the fund-like prices, not the physical price.**
+
+## Tanker traffic, and stocks as one simple rule
 
 `tankerwatch/research/history.py`. Three guesses fixed before the first run: hold oil when supply looks low, cash otherwise.
-Ship cargo is IMF PortWatch's estimate for 28 sea passages; stocks are the US EIA's weekly figures. Data ends 30 September 2026.
+Ship cargo is IMF PortWatch's estimate for 28 sea passages. First run on the physical price, to 30 September 2026. Then, after
+the finding above, the same three guesses unchanged on the fund-like price, which ends in April 2024. $10 at the start:
 
-| $10 at the start | Period | Result | Just holding oil | Luck |
-|---|---|---|---|---|
-| Less tanker cargo than usual, all passages | 2019-2026 | $4.66 | $16.55 | 77 % |
-| Less tanker cargo than usual, Strait of Hormuz | 2019-2026 | $3.71 | $16.55 | 87 % |
-| US stocks falling more than usual | 1987-2026 | $4.29 | $49.41 | 78 % |
+| Guess | physical price | just holding | luck | what a fund would earn | just holding | luck |
+|---|---|---|---|---|---|---|
+| Less tanker cargo than usual, all passages, from 2019 | $4.66 | $16.55 | 77 % | $7.73 | $11.25 | 49 % |
+| Less tanker cargo than usual, Strait of Hormuz, from 2019 | $3.71 | $16.55 | 87 % | $8.81 | $11.25 | 39 % |
+| US crude stocks falling more than usual, from 1987 | $4.29 | $49.41 | 78 % | $24.45 | $40.73 | 26 % |
 
 "Luck" is how often the same trades on wrong dates did at least as well. Under 1.7 % would have been evidence. **None of the three helped.**
 
 This is not a test of the app's own ship signal. It uses cargo through sea passages, known 10 days late; the app also looks at
-loading, unloading and floating storage, and sees them the same day. Seven years is also short. So the ship idea is unproven, not
+loading, unloading and floating storage, and sees them the same day. The period is also short. So the ship idea is unproven, not
 disproved, and only the practice run on real data can test it. Do not re-tune on these periods and call the result a pass.

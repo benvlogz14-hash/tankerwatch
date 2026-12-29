@@ -1,11 +1,11 @@
 """Did real tanker traffic or US oil stocks help time oil in the past? Three guesses, fixed before the first run.
 
-    python -m tankerwatch.research.history results/blind/wti-daily.csv --ships daily.csv --stocks results/blind/us-oil-stocks-weekly.csv
+    python -m tankerwatch.research.history results/blind/wti-daily.csv --ships daily.csv --stocks results/blind/eia-weekly.csv
 
 Ships:  daily.csv from github.com/datasets/shipping-chokepoints (IMF PortWatch, 28 sea passages, from 2019). The IMF asks
         for written permission before commercial use, so the file is not kept in this repo.
-Stocks: US crude stocks without the reserve, weekly from 1982, public domain, kept in results/blind. From
-        https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls (sheet "Data 1").
+Stocks: US crude stocks without the reserve, weekly from 1982 (US EIA, public domain): ``crude_stock`` in eia-weekly.csv.
+Run it on results/blind/wti-fund-like.csv as well: that is closer to what an oil fund earns than the physical price.
 
 The guesses. Each one holds oil when supply looks low and cash otherwise; never short, never borrowed:
   ships_all     tanker cargo through all passages, last 7 days, is below its average of the 60 days before
@@ -82,7 +82,7 @@ def load(prices: str, ships: str | None, stocks: str | None) -> tuple[pd.Series,
         out["ships_all"] = ship_signal(s.groupby("date")["tanker_tonnes"].sum())
         out["ships_hormuz"] = ship_signal(s[s["chokepoint"] == "Strait of Hormuz"].set_index("date")["tanker_tonnes"])
     if stocks:
-        out["stocks"] = stock_signal(pd.read_csv(stocks, parse_dates=["Date"]).set_index("Date")["Stocks"].astype(float).loc[:END])
+        out["stocks"] = stock_signal(pd.read_csv(stocks, parse_dates=["Date"]).set_index("Date")["crude_stock"].dropna().astype(float).loc[:END])
     return d, out
 
 
