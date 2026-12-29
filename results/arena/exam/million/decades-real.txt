@@ -1,0 +1,5 @@
+real rules 1000000 enough trades 915618 | over 60 everywhere: learn 57 check 0 exam companies 0 exam USO+BNO 0 | exam oil straight from check 0 too few oil trades 0
+ just holding learn [0.52 0.57 0.63 0.71]
+ just holding check [0.53 0.54 0.55 0.6 ]
+ just holding exam [0.53 0.55 0.56 0.59]
+ just holding oil [0.56 0.58 0.58 0.61]

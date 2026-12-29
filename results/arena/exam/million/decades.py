@@ -7,12 +7,12 @@ from multiprocessing import Pool
 from run import world,positions,C,SPAN,HOLD
 CO='XOM CVX BP HAL SLB OXY COP MUR APA EOG VLO'.split(); FU='XLE OIH XOP UGA UNG DBO USO BNO'.split(); OIL=['USO','BNO']; L,K='2006-01-01','2016-01-01'
 def load(path,kind,seed):
-    D=json.load(open(path)); rng=np.random.default_rng([99,seed]); P={}
-    for s in CO+FU:
-        p=pd.Series(D[s]['close'],pd.to_datetime(D[s]['date']))
-        if kind=='shuffled':
-            l=np.log(p).diff().fillna(0).to_numpy(); T=len(l); l=np.concatenate([l[a:a+20] for a in rng.permutation(np.arange(0,T,20))])[:T]; p=pd.Series(100*np.exp(np.cumsum(l)),p.index)
-        P[s]=p
+    D=json.load(open(path)); rng=np.random.default_rng([99,seed]); P={s:pd.Series(D[s]['close'],pd.to_datetime(D[s]['date'])) for s in CO+FU}
+    if kind=='shuffled':      # one new order for all markets, so companies still move together (Donald's finding); mixed between market starts and eras
+        days=pd.DatetimeIndex(sorted(set().union(*[p.index for p in P.values()]))); cut=sorted({0,len(days),*days.searchsorted([p.index[0] for p in P.values()]),*days.searchsorted(pd.to_datetime([L,K]))}); o=[]
+        for x,y in zip(cut,cut[1:]): o+=[np.arange(a,min(a+20,y)) for a in rng.permutation(np.arange(x,y,20))]
+        o=np.concatenate(o)
+        for s,p in P.items(): l=np.log(p).diff().reindex(days).fillna(0).to_numpy()[o]; k=days>=p.index[0]; P[s]=pd.Series(100*np.exp(np.cumsum(l[k])),days[k])
     return P
 def count(w,lr,a,b):
     w=w[a:b].copy(); w[-1]=False; prev=np.zeros_like(w); prev[1:]=w[:-1]; day=np.where(w,lr[a:b,None],0)-C*(w^prev); T,R=w.shape
