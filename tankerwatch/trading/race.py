@@ -115,6 +115,8 @@ def record(journal: dict[str, Any], prices: dict[str, pd.Series], now: datetime,
         raise ValueError(f"the race needs {WARMUP} days of prices for {' and '.join(FUNDS)}, got {len(p)}")
     days = journal.setdefault("days", {}); start = journal.get("start")
     new = [d for d in p.index if (d.isoformat() >= start and d.isoformat() not in days if start else d == p.index[-1])]
+    if curves is not None and new and not is_late(new[-1], now + timedelta(hours=2)) and any(new[-1] not in curves.get(f, pd.Series(dtype=float)).index for f in FUNDS):
+        new = new[:-1]                     # the newest day still lacks a futures price: try again next hour, until two hours before it would be late
     if not new:
         return 0
     journal.setdefault("start", new[0].isoformat()); wishes = {f: {k: r[2](p[f]) for k, r in RULES.items() if k != "curve"} for f in FUNDS}
@@ -150,10 +152,10 @@ def standings(journal: dict[str, Any], prices: dict[str, pd.Series] | None = Non
         if k != "hold" and prices and traded >= 1 and all(have):
             at = full.index.get_indexer(ds)
             if k == "curve":               # its lucky copies follow the real on and off pattern of 1985-2024, each from another day
-                at, w = np.arange(n) + 800, {f: _history() for f in FUNDS}; steps = -SHIFTS * 11
+                past = _history(); same = past[(np.arange(n)[:, None] + SHIFTS * 11) % len(past)]; copies = {f: same for f in FUNDS}
             else:
-                w, steps = {f: fn(full[f]).to_numpy(float) for f in FUNDS}, SHIFTS
-            c = np.mean([growth(np.column_stack([w[f][np.maximum(at - s, 0)] for s in steps]), ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
+                w = {f: fn(full[f]).to_numpy(float) for f in FUNDS}; copies = {f: np.column_stack([w[f][np.maximum(at - s, 0)] for s in SHIFTS]) for f in FUNDS}
+            c = np.mean([growth(copies[f], ret[f]) for f in FUNDS], 0); luck = int((eq[-1] > POT * np.prod(1 + c, 0)).sum())
         out["pots"].append({"id": k, "label": label, "about": about, "money": round(float(eq[-1]), 2), "line": [round(float(x), 2) for x in eq], "beats_copies": luck,
                             "worst_fall": round(float((1 - eq / np.maximum.accumulate(np.append(POT, eq))[1:]).max()), 4), "in_oil": {f: days[idx[-1]][f].get(k, 0.0) for f in FUNDS}})
     h, v = out["pots"][0]["money"], journal.get("verdict"); out["verdict"] = v

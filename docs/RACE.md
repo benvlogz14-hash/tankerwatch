@@ -17,3 +17,7 @@ This does not replace the founders' rules (`docs/TRADING_RISK.md`): real money n
 
 **New-high rule:** it often owns nothing for months. In Donald's rehearsals it passed day 63 in only 1.4 % of races, so a fail on day 63 says almost nothing about it.
 A rule that joins a race already running gets no verdict in that race: update the app before you start.
+
+**Curve rule:** three months are short for it too. In Donald's rehearsals it passed 5.7 % of races and a lucky copy 4.5 %, because it is often all in for months
+and then does the same as holding. Away from oil it does not hold up: untouched on 26 other futures markets it beat holding in 10
+(`results/arena/exam/curve_world`).

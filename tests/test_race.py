@@ -85,7 +85,7 @@ def test_step_uses_finished_days_only_and_survives_no_internet(monkeypatch):
     async def fetch(today):
         seen.append(today); return {f: s[[d < today for d in s.index]] for f, s in p.items()}
 
-    async def no_curves(today): return {}
+    async def no_curves(today): return {f: pd.Series(-.01, s.index) for f, s in p.items()}
 
     async def broken(today):
         raise RuntimeError("no internet")
@@ -130,8 +130,21 @@ def test_the_curve_rule_owns_oil_only_when_next_month_is_cheaper():
     p = _prices(); d = p["USO"].index; j = {}
     for i in range(1020, 1030):
         c = {f: pd.Series({d[i]: -.01 if i < 1025 else .01}) for f in race.FUNDS} if i != 1028 else {}
-        race.record(j, {f: s.iloc[:i + 1] for f, s in p.items()}, _at(d[i]), c)
+        race.record(j, {f: s.iloc[:i + 1] for f, s in p.items()}, _at(d[i]) + timedelta(hours=7), c)
     assert [x["USO"]["curve"] for x in j["days"].values()] == [1.0] * 5 + [0.0] * 5
     out = race.standings(j, p); assert out["health"]["no_curve"] == 1 and not out["health"]["ok"] and 0 <= out["pots"][-1]["beats_copies"] <= 100
     days = [date(2026, 12, 28)]; closes = {s: pd.Series({days[0]: v}) for (s, _), v in zip(race.months("CL", days[0], 2), (80.0, 79.0))}
     assert race.curve("CL", closes, days).iloc[0] < 0 and race.curve("CL", {}, days).empty
+
+
+def test_a_missing_futures_price_is_waited_for_and_then_saved_right():
+    p = _prices(); d = p["USO"].index; j = {}; q = {f: s.iloc[:1021] for f, s in p.items()}; good = {f: pd.Series({d[1020]: -.01}) for f in race.FUNDS}
+    assert race.record(j, q, _at(d[1020]) - timedelta(hours=10), {"USO": good["USO"]}) == 0 and not j.get("days")
+    assert race.record(j, q, _at(d[1020]) - timedelta(hours=9), good) == 1 and "no_curve" not in next(iter(j["days"].values()))
+    k = {}; assert race.record(k, q, _at(d[1020]) + timedelta(hours=7), {}) == 1 and next(iter(k["days"].values()))["no_curve"] and not next(iter(k["days"].values()))["late"]
+
+
+def test_the_race_can_run_for_years():
+    p = _prices(2400); j = {"start": p["USO"].index[1000].isoformat(), "days": {}}
+    race.record(j, p, _at(p["USO"].index[-1]), {f: pd.Series(-.01, p["USO"].index) for f in race.FUNDS})
+    out = race.standings(j, p); assert out["days"] == 1400 and all(0 <= x["beats_copies"] <= 100 for x in out["pots"][1:])
