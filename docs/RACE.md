@@ -21,3 +21,8 @@ A rule that joins a race already running gets no verdict in that race: update th
 **Curve rule:** three months are short for it too. In Donald's rehearsals it passed 5.7 % of races and a lucky copy 4.5 %, because it is often all in for months
 and then does the same as holding. Away from oil it does not hold up: untouched on 26 other futures markets it beat holding in 10
 (`results/arena/exam/curve_world`).
+
+**Week-ahead call (fifth rule):** holds oil, but steps out for a week when its rules call a drop. It votes with 200 rise and 200 drop rules on the fund's own past prices.
+They were learned from 1987 to 28 December 2026 and are frozen in `trading/week_rules.json`. Blind test 1997-2026 on four oil markets: $1,000 became $12,725, holding $3,907,
+stepping out under the 100-day average $6,564 (`results/arena/exam/calls/freeze.txt`). That version was picked after seeing that extra facts made it worse, so only live prices can prove it.
+The Today page shows the daily call. It never trades.

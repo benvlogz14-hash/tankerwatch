@@ -1,0 +1,9 @@
+      US oil only, step out / hold by stretch: {'1997-2003': '1.42x / 1.87x', '2004-2010': '2.35x / 1.36x', '2011-2017': '0.48x / 0.36x', '2018-2023': '1.53x / 0.91x', '2024-2026': '1.98x / 2.03x'}
+      hold but step out on a down call: $1,000 -> 12,725 (hold 3,907), worst fall 64% (hold 91%)
+week  ahead: UP calls right 54.1% of 9,429 (any moment 52.9%), DOWN right 53.3% of 3,506 (any moment 47.1%); extra per up call +0.120%; $1,000 -> 2,195, holding 3,907
+      best up rule now: gap to 63-step average over -0.5 AND wildness now under 0.5 | best down rule: 252-step move over -1 AND gap to 63-step average under -1
+298 price facts
+100-day average, same years: $1,000 -> 6,564
+beats this share of 60 lucky worlds: money 98%, drop calls right 98%
+lines by market {'US oil': 0.129, 'gas oil': 0.063, 'heating oil': 0.065, 'gasoline': 0.202}
+frozen: 200 rise rules, 200 drop rules, drop line 0.0
