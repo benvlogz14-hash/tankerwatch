@@ -52,3 +52,10 @@ The two 2024 to 2026 rounds use the physical price, so the monthly switch cost i
 Bar set before looking: 95 % on luck over all rounds together. `calm_down_days` and `news_reaction_slow` both got 98 %. But fuels move together, and
 that check let the lucky copies move apart. Sliding all markets by the same days: **87%** and **90%**. So: the best candidates so far, not proven,
 and neither made money in more tests than holding. Scripts and numbers: `results/arena/exam/`.
+
+## The coach: learns after every single test
+
+23 handed-in rules plus "hold" and "cash". After each 10-day test the money moves toward what has worked over the last 500 days, then the next
+test is traded blind. 2,511 tests traded, 62,775 rule-tests learned from, 753,300 on luck copies. On heating oil, gasoline and natural gas it was
+steadier than holding, but from April 2024 to now it lost on both US oil and Brent. Unseen markets together: **78 %** on luck (bar 95 %).
+Constant learning did not beat the simple rules. Table: `exam/coach.txt`.

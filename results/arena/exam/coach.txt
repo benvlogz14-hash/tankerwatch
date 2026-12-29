@@ -1,0 +1,9 @@
+                                              tests wins hold  $10->   hold steady hold  fall hold  luck
+crude to 2024 (rules had studied most of it)    874  55%  56%  243.74  49.44   0.51 0.31   79%  98%  100%
+heating                                         504  52%  52%   39.64  31.66   0.40 0.34   66%  91%   97%
+gasoline                                        358  51%  52%   25.97  27.91   0.43 0.38   48%  85%   89%
+natgas                                          640  42%  44%    2.14   0.01  -0.13-0.30   90% 100%   89%
+US oil 2024-26                                   67  45%  46%    8.71   9.88  -0.13 0.21   22%  39%   37%
+Brent 2024-26                                    68  43%  46%    9.18  10.03  -0.01 0.24   28%  50%   57%
+rules in the pool 25 tests traded 2511 rule-tests learned from 62775 plus luck copies 753300
+unseen markets together: luck 78%
