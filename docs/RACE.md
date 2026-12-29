@@ -26,3 +26,5 @@ and then does the same as holding. Away from oil it does not hold up: untouched 
 They were learned from 1987 to 28 December 2026 and are frozen in `trading/week_rules.json`. Blind test 1997-2026 on four oil markets: $1,000 became $12,725, holding $3,907,
 stepping out under the 100-day average $6,564 (`results/arena/exam/calls/freeze.txt`). That version was picked after seeing that extra facts made it worse, so only live prices can prove it.
 The Today page shows the daily call. It never trades.
+
+In 64 to 70 % of three-month stretches the frozen rules never step out (Donald), so "same as holding" is not a fail, and three months may say nothing about this rule.
