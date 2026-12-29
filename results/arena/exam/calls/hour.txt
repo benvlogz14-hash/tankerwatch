@@ -1,0 +1,11 @@
+hour  ahead: UP calls right 48.5% of 4,376 (any moment 50.1%), DOWN right 45.5% of 2,824 (any moment 49.9%); extra per up call -0.007%; $1,000 -> 67, holding 1,172
+      best up rule now: HO=F wildness now under -1 AND ES=F 1-step move over 1.5 | best down rule: HO=F gap to 6-step average over 1 AND ^VIX 115-step move under -0.5
+day   ahead: UP calls right 55.0% of 4,638 (any moment 52.2%), DOWN right 51.9% of 3,229 (any moment 47.8%); extra per up call +0.047%; $1,000 -> 999, holding 1,172
+      best up rule now: place in 46-step range under -1 AND HG=F wildness now over 1 | best down rule: ES=F gap to 115-step average over 1 AND ^VIX 115-step move under -1.5
+week  ahead: UP calls right 50.6% of 1,572 (any moment 51.5%), DOWN right 48.5% of 4,530 (any moment 48.5%); extra per up call -0.112%; $1,000 -> 1,006, holding 1,172
+      best up rule now: RB=F wildness now over 0.5 AND ES=F 115-step move over -0.5 | best down rule: gap to 460-step average under -0.5 AND DX-Y.NYB 115-step move over 1.5
+1214 facts, 4,425,030 runs in 7 s
+hour beats this share of lucky worlds: {'up': '0% (typical 0.499)', 'down': '0% (typical 0.475)', 'edge': '40% (typical -0.000)', 'edown': '0% (typical -0.000)', 'money': '20% (typical 0.179)'}
+day beats this share of lucky worlds: {'up': '90% (typical 0.529)', 'down': '40% (typical 0.523)', 'edge': '50% (typical 0.001)', 'edown': '90% (typical 0.002)', 'money': '50% (typical 1.009)'}
+week beats this share of lucky worlds: {'up': '20% (typical 0.551)', 'down': '20% (typical 0.513)', 'edge': '10% (typical 0.004)', 'edown': '70% (typical 0.004)', 'money': '10% (typical 1.084)'}
+runs with 10 worlds: 48,675,330

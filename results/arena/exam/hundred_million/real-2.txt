@@ -1,0 +1,8 @@
+just holding                       $1,000 ->    2,792  years won  63%  worst year  -53%  steady  0.10  beats holding in   0% of years
+
+ROUND 2 learn from all markets: 47,923,200 runs, 427 s
+ best rule each year               $1,000 ->    3,530  years won  52%  worst year  -25%  steady  0.29  beats holding in  33% of years
+ average of best 1000              $1,000 ->    2,847  years won  63%  worst year  -20%  steady  0.29  beats holding in  37% of years
+  pick for 2024: curve 20-day under +2% up 12 months  under 1.5x stop 0.12 take 0.4 stay 120
+
+runs in total: 47,923,200

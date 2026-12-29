@@ -22,3 +22,13 @@ ROUND 4 + outside world, all markets: 14,556,672 runs, 96 s
   materials: link between 1987-2005 and 2006-2023 +0.19; best early: [('no filter', '+5.5% then +1.8%'), ('long minus short rate up', '+5.0% then +2.7%'), ('stock market 3 months up', '+3.9% then +1.1%'), ('dollar 1 year up', '+3.7% then -1.2%'), ('10-year rate 3 months up', '+2.9% then +0.7%')]
   2024-2026 without curve rules, best / best 1000: USO 1,268 / 1,081 (hold 2,033) | BNO 1,526 / 1,231 (hold 2,166) | UGA 1,277 / 1,276 (hold 1,885) | DBO 1,018 / 1,194 (hold 1,663) 
    pick: none up 12 months long minus short rate up under 1.5x stop 0.12 take 9.0 stay 60
+
+ROUND 5 + every pair of materials: 9,609,216 runs, 61 s
+ best rule each year               $1,000 ->    1,657  years won  48%  worst year  -24%  steady  0.16  beats holding in  44% of years
+ average of best 1000              $1,000 ->    1,571  years won  56%  worst year  -12%  steady  0.23  beats holding in  37% of years
+  pick for 2024: none above 50-day crude_stock:month low + tanker shares against oil shares 3 months down any stop 1.0 take 9.0 stay 9999
+  materials: link between 1987-2005 and 2006-2023 +0.09; best early: [('no filter + refining:level high', '+8.1% then +0.4%'), ('refining:level high + long minus short rate up', '+7.6% then +1.0%'), ('no filter + diesel_stock:level low', '+7.1% then -0.2%'), ('diesel_stock:level low + refining:level high', '+7.1% then -0.5%'), ('refining:surprise high + refining:level high', '+6.7% then -1.5%')]
+  2024-2026 without curve rules, best / best 1000: USO 629 / 1,111 (hold 2,033) | BNO 630 / 1,143 (hold 2,166) | UGA 700 / 1,081 (hold 1,885) | DBO 715 / 1,119 (hold 1,663) 
+   pick: none above 50-day crude_stock:month low + tanker shares against oil shares 3 months down any stop 1.0 take 9.0 stay 9999
+
+runs in total: 27,815,424

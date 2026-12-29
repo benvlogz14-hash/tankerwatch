@@ -1,0 +1,14 @@
+      hold but step out on a down call: $1,000 -> 212 (hold 1,172), worst fall 79% (hold 41%)
+hour  ahead: UP calls right 48.9% of 2,995 (any moment 50.1%), DOWN right 46.0% of 2,968 (any moment 49.9%); extra per up call +0.021%; $1,000 -> 188, holding 1,172
+      best up rule now: RB=F wildness now over 0 AND (ES=F gap to 115-step average under 0.5 + ES=F wildness now under 0) | best down rule: DX-Y.NYB 23-step move over 0.5 AND (HO=F 3-step move over 1.5 + ES=F 115-step move over 0.5)
+      hold but step out on a down call: $1,000 -> 1,127 (hold 1,172), worst fall 42% (hold 41%)
+day   ahead: UP calls right 56.6% of 4,016 (any moment 52.2%), DOWN right 34.0% of 162 (any moment 47.8%); extra per up call +0.157%; $1,000 -> 1,110, holding 1,172
+      best up rule now: (place in 460-step range under -0.5 + GC=F gap to 115-step average over 0) AND (ES=F wildness now under 0 + ^VIX wildness now over -1.5) | best down rule: (ES=F gap to 115-step average over 1 + GC=F gap to 115-step average over -0.5) AND (NG=F gap to 115-step average over -0.5 + ^VIX 115-step move under -1.5)
+      hold but step out on a down call: $1,000 -> 1,186 (hold 1,172), worst fall 40% (hold 41%)
+week  ahead: UP calls right 52.3% of 1,751 (any moment 51.5%), DOWN right 54.3% of 798 (any moment 48.5%); extra per up call -0.110%; $1,000 -> 1,011, holding 1,172
+      best up rule now: RB=F wildness now over 1 AND (place in 460-step range under -0.5 + ES=F wildness now under 0) | best down rule: gap to 460-step average under -0.5 AND DX-Y.NYB 115-step move over 1.5
+2014 facts, 16,599,660 runs in 29 s
+hour beats this share of lucky worlds: {'up': '0% (typical 0.508)', 'down': '50% (typical 0.465)', 'edge': '75% (typical 0.000)', 'edown': '100% (typical -0.000)', 'money': '50% (typical 0.219)', 'avoid': '25% (typical 0.393)', 'fall': '0% (typical 0.318)'}
+day beats this share of lucky worlds: {'up': '100% (typical 0.553)', 'down': '0% (typical 0.472)', 'edge': '50% (typical 0.002)', 'edown': '25% (typical -0.001)', 'money': '75% (typical 1.059)', 'avoid': '50% (typical 1.080)', 'fall': '25% (typical 0.596)'}
+week beats this share of lucky worlds: {'up': '75% (typical 0.480)', 'down': '100% (typical 0.448)', 'edge': '75% (typical -0.003)', 'edown': '100% (typical -0.003)', 'money': '75% (typical 0.984)', 'avoid': '100% (typical 1.098)', 'fall': '0% (typical 0.627)'}
+runs with 4 worlds: 82,998,300

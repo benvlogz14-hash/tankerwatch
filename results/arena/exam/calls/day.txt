@@ -1,0 +1,8 @@
+day   ahead: UP calls right 51.8% of 6,803 (any moment 51.2%), DOWN right 48.9% of 3,804 (any moment 48.8%); extra per up call +0.030%; $1,000 -> 931, holding 3,907
+      best up rule now: crude_stock:month low AND copper 3 months up | best down rule: oil shares 1 month down AND Thu
+week  ahead: UP calls right 54.1% of 7,874 (any moment 52.9%), DOWN right 50.0% of 4,024 (any moment 47.1%); extra per up call +0.122%; $1,000 -> 1,886, holding 3,907
+      best up rule now: wildness now under 0.5 AND curve under 0 | best down rule: cushing_stock:level low AND month 11
+409 facts, 670,760 runs in 1 s
+day beats this share of lucky worlds: {'up': '70% (typical 0.514)', 'down': '80% (typical 0.476)', 'edge': '80% (typical 0.000)', 'edown': '95% (typical -0.000)', 'money': '85% (typical 0.590)'}
+week beats this share of lucky worlds: {'up': '65% (typical 0.535)', 'down': '100% (typical 0.458)', 'edge': '70% (typical 0.000)', 'edown': '100% (typical -0.001)', 'money': '90% (typical 1.275)'}
+runs with 20 worlds: 14,085,960

@@ -1,0 +1,30 @@
+as tested                          $1,000 ->  7,134 (hold 3,907) fall 64% drop calls right 50.0% (any 47.1%) | US oil 2018-23 1.78x / 0.91x 2024-26 2.03x / 2.03x
+25 rules vote                      $1,000 ->  6,412 (hold 3,907) fall 75% drop calls right 50.4% (any 47.1%) | US oil 2018-23 1.31x / 0.91x 2024-26 2.02x / 2.03x
+50 rules vote                      $1,000 ->  7,720 (hold 3,907) fall 67% drop calls right 50.6% (any 47.1%) | US oil 2018-23 1.40x / 0.91x 2024-26 1.93x / 2.03x
+100 rules vote                     $1,000 ->  5,180 (hold 3,907) fall 68% drop calls right 48.7% (any 47.1%) | US oil 2018-23 1.46x / 0.91x 2024-26 1.99x / 2.03x
+400 rules vote                     $1,000 ->  7,631 (hold 3,907) fall 65% drop calls right 50.6% (any 47.1%) | US oil 2018-23 1.68x / 0.91x 2024-26 1.96x / 2.03x
+1000 rules vote                    $1,000 ->  7,849 (hold 3,907) fall 63% drop calls right 50.4% (any 47.1%) | US oil 2018-23 1.80x / 0.91x 2024-26 1.86x / 2.03x
+3000 rules vote                    $1,000 -> 11,582 (hold 3,907) fall 62% drop calls right 52.5% (any 47.1%) | US oil 2018-23 1.74x / 0.91x 2024-26 1.71x / 2.03x
+2 days ahead                       $1,000 ->  4,880 (hold 3,907) fall 82% drop calls right 48.1% (any 47.8%) | US oil 2018-23 2.07x / 0.91x 2024-26 1.93x / 2.03x
+3 days ahead                       $1,000 ->  4,685 (hold 3,907) fall 66% drop calls right 47.8% (any 47.2%) | US oil 2018-23 1.57x / 0.91x 2024-26 1.98x / 2.03x
+4 days ahead                       $1,000 ->  7,722 (hold 3,907) fall 61% drop calls right 49.8% (any 47.4%) | US oil 2018-23 1.61x / 0.91x 2024-26 1.97x / 2.03x
+7 days ahead                       $1,000 ->  8,415 (hold 3,907) fall 63% drop calls right 50.5% (any 46.7%) | US oil 2018-23 1.73x / 0.91x 2024-26 2.07x / 2.03x
+10 days ahead                      $1,000 ->  7,386 (hold 3,907) fall 58% drop calls right 47.5% (any 46.2%) | US oil 2018-23 1.55x / 0.91x 2024-26 2.11x / 2.03x
+15 days ahead                      $1,000 ->  4,347 (hold 3,907) fall 77% drop calls right 46.3% (any 46.0%) | US oil 2018-23 0.78x / 0.91x 2024-26 2.03x / 2.03x
+21 days ahead                      $1,000 ->  4,930 (hold 3,907) fall 78% drop calls right 46.1% (any 45.0%) | US oil 2018-23 0.72x / 0.91x 2024-26 1.98x / 2.03x
+most certain 10% of calls          $1,000 ->  8,296 (hold 3,907) fall 71% drop calls right 51.6% (any 47.1%) | US oil 2018-23 1.71x / 0.91x 2024-26 2.03x / 2.03x
+most certain 30% of calls          $1,000 ->  5,703 (hold 3,907) fall 63% drop calls right 49.0% (any 47.1%) | US oil 2018-23 1.78x / 0.91x 2024-26 2.03x / 2.03x
+most certain 40% of calls          $1,000 ->  5,381 (hold 3,907) fall 63% drop calls right 48.7% (any 47.1%) | US oil 2018-23 1.78x / 0.91x 2024-26 2.03x / 2.03x
+fee 0.00% a side                   $1,000 ->  8,754 (hold 3,907) fall 62% drop calls right 50.0% (any 47.1%) | US oil 2018-23 1.83x / 0.91x 2024-26 2.04x / 2.03x
+fee 0.30% a side                   $1,000 ->  5,814 (hold 3,907) fall 65% drop calls right 50.0% (any 47.1%) | US oil 2018-23 1.73x / 0.91x 2024-26 2.02x / 2.03x
+fee 0.50% a side                   $1,000 ->  4,426 (hold 3,907) fall 67% drop calls right 50.0% (any 47.1%) | US oil 2018-23 1.67x / 0.91x 2024-26 2.00x / 2.03x
+traded 1 more days late            $1,000 ->  6,547 (hold 3,907) fall 66% drop calls right 50.0% (any 47.1%) | US oil 2018-23 1.85x / 0.91x 2024-26 2.00x / 2.03x
+traded 2 more days late            $1,000 ->  6,441 (hold 3,907) fall 67% drop calls right 50.0% (any 47.1%) | US oil 2018-23 2.09x / 0.91x 2024-26 2.01x / 2.03x
+traded 5 more days late            $1,000 ->  7,838 (hold 3,907) fall 70% drop calls right 50.0% (any 47.1%) | US oil 2018-23 2.20x / 0.91x 2024-26 2.15x / 2.03x
+only its own prices                $1,000 ->  6,286 (hold 3,907) fall 68% drop calls right 50.7% (any 47.1%) | US oil 2018-23 1.58x / 0.91x 2024-26 1.89x / 2.03x
+only outside facts                 $1,000 ->  2,334 (hold 3,907) fall 75% drop calls right 45.9% (any 47.1%) | US oil 2018-23 0.97x / 0.91x 2024-26 2.06x / 2.03x
+without weekday and month          $1,000 ->  5,335 (hold 3,907) fall 64% drop calls right 49.2% (any 47.1%) | US oil 2018-23 1.65x / 0.91x 2024-26 1.93x / 2.03x
+only US oil                        $1,000 ->  3,611 (hold 1,691) fall 84% drop calls right 48.5% (any 46.7%) | US oil 2018-23 1.69x / 0.91x 2024-26 2.24x / 2.03x
+only gas oil                       $1,000 ->  8,691 (hold 3,228) fall 64% drop calls right 53.2% (any 48.0%) | US oil 2018-23 2.38x / 1.76x 2024-26 1.00x / 1.00x
+only heating oil                   $1,000 ->  3,074 (hold 2,381) fall 70% drop calls right 50.8% (any 48.3%) | US oil 2018-23 2.03x / 1.59x 2024-26 1.00x / 1.00x
+only gasoline                      $1,000 -> 38,566 (hold 17,932) fall 61% drop calls right 46.6% (any 45.7%) | US oil 2018-23 3.44x / 1.69x 2024-26 1.95x / 1.89x

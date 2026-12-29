@@ -1,0 +1,31 @@
+89,216 runs a world
+blind 2023-2026: best rule $1,000 -> 1,197, average of best 1000 -> 980, no ships, always follow its signal -> 979, holding -> 2,011
+ by year best 1000 [-0.08 -0.06 -0.07  0.23], holding [-0.04  0.11 -0.07  1.02]
+ last pick: none | Sunda Strait, ships, month against year: up
+ do good ship signals stay good? link 2020-2022 and 2023-2026: -0.00
+ beats this share of 60 moved copies: best rule 75%, best 1000 65%, link 40%   runs in total 5,442,176
+
+ next 20 trading days after the signal, 2020-2022 / 2023-2026, link with ship change:
+                                                      2020-22 2023-26
+Bab el-Mandeb Strait, ships, week against 3 months       0.14   -0.11
+Bab el-Mandeb Strait, ships, month against year         -0.01    0.02
+Bab el-Mandeb Strait, ships, month against last month    0.25   -0.06
+Bosporus Strait, ships, week against 3 months           -0.04   -0.09
+Bosporus Strait, ships, month against year              -0.02   -0.11
+Bosporus Strait, ships, month against last month        -0.09   -0.01
+Malacca Strait, ships, week against 3 months             0.13    0.02
+Malacca Strait, ships, month against year                0.12    0.18
+Malacca Strait, ships, month against last month          0.19   -0.05
+Strait of Hormuz, ships, week against 3 months           0.04   -0.05
+Strait of Hormuz, ships, month against year              0.03   -0.16
+Strait of Hormuz, ships, month against last month        0.08   -0.14
+Suez Canal, ships, week against 3 months                 0.14    0.01
+Suez Canal, ships, month against year                    0.03   -0.00
+Suez Canal, ships, month against last month              0.18   -0.04
+all together, ships, week against 3 months              -0.02    0.00
+all together, ships, month against year                 -0.06   -0.09
+all together, ships, month against last month           -0.04   -0.05
+Gulf and Red Sea, ships, week against 3 months           0.13   -0.07
+Gulf and Red Sea, ships, month against year              0.02   -0.11
+Gulf and Red Sea, ships, month against last month        0.19   -0.13
+ all signals, same sign in both: 43% of 174
