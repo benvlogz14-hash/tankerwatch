@@ -1,0 +1,81 @@
+average a year, always in: ['+19%', '+3%', '+32%']
+                                                1987-2005  2006-2023  2024-2026  share of days same way every time
+when                                                                                                              
+copper 3 months up                                   +36%       +26%       +62%           +37%              better
+dollar 3 months down                                 +21%       +24%       +54%           +49%              better
+crude_stock:month low                                +19%       +21%       +10%           +49%                    
+imports:level high                                   +24%       +19%       +48%           +39%              better
+dollar 1 year down                                   +23%       +18%       +44%           +48%              better
+curve pays you                                       +25%       +18%        NaN           +40%              better
+tanker shares against oil shares 3 months down       +30%       +17%       +12%           +30%                    
+oil itself 63 days up                                +25%       +17%       +15%           +57%                    
+diesel_stock:level high                              +10%       +15%        NaN           +44%                    
+10-year rate 3 months up                             +22%       +15%       +32%           +49%              better
+cushing_stock:month low                               NaN       +14%       +18%           +21%                    
+fear index against its year down                     +25%       +14%       +53%           +55%              better
+refining:month high                                  +22%       +13%       +50%           +48%              better
+cushing_stock:surprise low                            NaN       +13%       -47%           +21%                    
+oil shares 1 month up                                +21%       +12%       +17%           +60%                    
+oil itself 252 days up                               +30%       +11%       +24%           +59%                    
+stock market 3 months up                             +20%       +10%       +36%           +70%              better
+diesel_stock:surprise high                           +20%       +10%       +39%           +48%              better
+cushing_stock:level high                              NaN       +10%        NaN           +22%                    
+imports:month low                                    +21%        +9%       -14%           +39%                    
+imports:surprise high                                +27%        +9%       +69%           +38%              better
+refining:level low                                    -2%        +8%        NaN           +25%                    
+use:level high                                       +23%        +8%       +31%           +50%                    
+tanker shares 3 months down                          +12%        +8%       +39%           +27%                    
+gold 3 months up                                     +12%        +8%       +40%           +41%                    
+gasoline_stock:surprise low                          +37%        +8%       +36%           +39%              better
+gasoline_stock:level high                            +33%        +7%       +85%           +42%              better
+crude_stock:surprise low                             +31%        +7%        -6%           +48%                    
+gasoline_stock:month high                            +17%        +7%       +56%           +40%                    
+tanker shares 1 month down                           +17%        +6%       +16%           +29%                    
+long minus short rate up                             +18%        +6%       +51%           +91%                    
+crude_stock:level high                               +27%        +6%      +115%           +53%              better
+oil shares against stocks 3 months down              +25%        +6%       +29%           +49%                    
+use:month low                                         +2%        +5%       +39%           +37%                    
+refining:surprise low                                 +8%        +4%       +17%           +47%                    
+use:surprise high                                    +44%        +4%       +18%           +38%                    
+calm prices                                           +8%        +3%       +17%           +65%                    
+diesel_stock:month low                               +20%        +3%       +19%           +49%                    
+diesel_stock:month high                              +22%        +3%       +45%           +47%                    
+use:surprise low                                      -2%        +3%       +48%           +38%                    
+wild prices                                          +38%        +2%       +46%           +32%                    
+refining:surprise high                               +34%        +2%       +45%           +49%                    
+curve costs you                                      +19%        +1%        NaN           +47%               worse
+use:month high                                       +37%        +1%       +25%           +38%                    
+oil shares against stocks 3 months up                +14%        +0%       +36%           +51%                    
+tanker shares 1 month up                             +40%        +0%       +42%           +34%                    
+refining:level high                                  +25%        -0%       +32%           +71%                    
+gasoline_stock:month low                             +35%        -1%        +2%           +37%                    
+crude_stock:surprise high                            +13%        -1%       +70%           +48%                    
+tanker shares 3 months up                            +47%        -2%       +29%           +36%                    
+gasoline_stock:surprise high                         +10%        -2%       +28%           +38%               worse
+imports:surprise low                                 +21%        -2%        -5%           +39%                    
+imports:level low                                    +25%        -2%       +13%           +39%                    
+imports:month high                                   +30%        -2%       +83%           +39%                    
+use:level low                                         +2%        -3%       +33%           +25%                    
+diesel_stock:surprise low                            +23%        -3%       +25%           +48%                    
+cushing_stock:surprise high                           NaN        -4%      +108%           +21%                    
+gold 3 months down                                   +61%        -4%        +3%           +24%                    
+cushing_stock:level low                               NaN        -4%       +38%           +20%                    
+gasoline_stock:level low                             +18%        -4%       +14%           +35%               worse
+oil itself 252 days down                              -1%        -6%       +50%           +38%                    
+cushing_stock:month high                              NaN        -6%       +46%           +20%                    
+refining:month low                                   +20%        -7%       +11%           +48%                    
+crude_stock:level low                                +18%        -7%       +24%           +43%               worse
+oil shares 1 month down                              +16%        -8%       +54%           +40%                    
+10-year rate 3 months down                           +17%        -9%       +37%           +50%                    
+diesel_stock:level low                               +33%        -9%       +31%           +52%                    
+dollar 1 year up                                     +15%        -9%       +19%           +52%               worse
+tanker shares against oil shares 3 months up         +41%       -13%       +41%           +33%                    
+stock market 3 months down                           +18%       -13%       +14%           +30%               worse
+oil itself 63 days down                              +10%       -14%       +53%           +42%                    
+fear index against its year up                        +1%       -14%        +2%           +35%               worse
+long minus short rate down                           +40%       -15%        -9%            +9%                    
+crude_stock:month high                               +24%       -16%       +54%           +47%                    
+dollar 3 months up                                   +17%       -17%       +15%           +51%               worse
+copper 3 months down                                  +9%       -23%       -34%           +28%               worse
+
+same way in every stretch: 23 of 76 (by luck about 22 )
