@@ -26,3 +26,29 @@
 
 Oil in cash or in the fund only, 1995 to 2024. Breeding more rules did not help: it finds what fitted the past, and that stops working.
 The next honest test is live prices and real ship data.
+
+## 1,600 more tests on data these rules had not seen
+
+| round | rule | tests in profit (holding) | $10 becomes (holding) | beats_luck |
+|---|---|---|---|---|
+| heating | calm_down_days | 61 (61) | $46.75 ($33.45) | 88% |
+| heating | news_reaction_slow | 48 (61) | $69.40 ($33.45) | 98% |
+| heating | trend_switch_cost_calm | 45 (61) | $35.42 ($33.45) | 91% |
+| heating | tight_two_of3 (mine) | 58 (61) | $45.56 ($33.45) | 89% |
+| gasoline | calm_down_days | 59 (59) | $31.22 ($24.48) | 92% |
+| gasoline | news_reaction_slow | 53 (59) | $33.84 ($24.48) | 95% |
+| gasoline | trend_switch_cost_calm | 52 (59) | $8.68 ($24.48) | 6% |
+| gasoline | tight_two_of3 (mine) | 61 (59) | $14.60 ($24.48) | 15% |
+| natgas | calm_down_days | 37 (40) | $0.08 ($0.01) | 90% |
+| natgas | news_reaction_slow | 31 (40) | $0.55 ($0.01) | 72% |
+| natgas | trend_switch_cost_calm | 37 (40) | $5.21 ($0.01) | 92% |
+| natgas | tight_two_of3 (mine) | 36 (40) | $0.68 ($0.01) | 86% |
+| US oil 2024-26 | calm_down_days | 51 (52) | $11.94 ($11.03) | 76% |
+| US oil 2024-26 | news_reaction_slow | 42 (52) | $13.73 ($11.03) | 84% |
+| Brent 2024-26 | calm_down_days | 47 (48) | $13.24 ($11.48) | 92% |
+| Brent 2024-26 | news_reaction_slow | 38 (48) | $13.90 ($11.48) | 80% |
+
+The two 2024 to 2026 rounds use the physical price, so the monthly switch cost is missing there, and each test is only 6 days.
+Bar set before looking: 95 % on luck over all rounds together. `calm_down_days` and `news_reaction_slow` both got 98 %. But fuels move together, and
+that check let the lucky copies move apart. Sliding all markets by the same days: **87%** and **90%**. So: the best candidates so far, not proven,
+and neither made money in more tests than holding. Scripts and numbers: `results/arena/exam/`.

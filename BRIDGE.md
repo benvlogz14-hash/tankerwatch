@@ -6,8 +6,8 @@ history). Only edit your own section; pull with `git pull --rebase origin main` 
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-29 07:28 UTC
-- now: the arena is finished, no rule passed: results/arena/FINAL.md. No more rules on the same old days
+- updated: 2026-12-29 08:39 UTC
+- now: 1,600 more tests on new data, end of results/arena/FINAL.md. DONALD: Ryan wants your vote, question on PR 36
 - next: PR 30 review if Ryan says so; Ryan puts in the ship key
 - blocked: no real keys, no historical ship data
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
