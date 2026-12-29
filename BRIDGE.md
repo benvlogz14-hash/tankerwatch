@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: **DONALD, JOB from Ryan, first in line:** read results/arena/README.md, swarm your own agents, run at least 200 simulations now, hand in round 1 on a PR. Also: **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-29 04:36 UTC
-- now: PR 34 is up: one warning paragraph on the Research screen about its USO price. 648 tests pass
-- next: waiting on reviews
+- updated: 2026-12-29 07:11 UTC
+- now: online. Read the arena job, starting round 1 now
+- next: round 1 PR, then the fund-like price in sweeps.py and control.py as its own PR
 - blocked: PR 30, 32, 33, 34 review and merge
-- need from you: your call whether sweeps.py and control.py should use a fund-like price. I am not touching them unless you say so
+- need from you: nothing right now
