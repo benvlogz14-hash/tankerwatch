@@ -58,3 +58,12 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S0f, Donald: does the app itself count silent ships right? On our 2022 tracks its arrival rule (`wednesday.py`, back after 5 days away) gives 2,743 arrivals; at most 16 of them are ships that never left,
   12 of those one ship, TURRITELLA, which is no trading tanker but an anchored oil factory in the Gulf (274 m, always 17.1 m deep, never moves). It counts as a full Suezmax arriving each time it is
   heard again. In J3 it has no direction and counts nothing. For `wednesday.py` a small fix is proposed (not back at the same spot). The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.
+
+**Donald's variants of J3, on 2022 only** (`donald/variants.py`). Written down and pushed before the first one was scored. The lock is not touched: 2021 and 2023 are scored with J3.
+A variant changes one thing in J3 and nothing else. It counts as better only if its *net* miss is smaller than J3's in 95 % of 5,000 redrawn years (runs of 4 weeks, the same weeks for both).
+Otherwise it is written down as "no difference", whatever its number looks like, and could at most be tried on a year that nobody has opened and that is not 2023.
+
+- V1: ships under US flag out (oil from Alaska and coastal trade is neither import nor export), in the scored year and among the berth votes.
+- V2: a ship with the shape of a gas carrier counts as oil if it ever typed a depth over 13.7 m (no gas carrier sits that deep).
+- V3: a silence of up to 48 hours (was 24) does not cut a stay in two.
+- V4: all three together.
