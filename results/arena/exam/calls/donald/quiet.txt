@@ -1,0 +1,6 @@
+holding [2792, 3269, 854] | 100-day average [6391, 6285, 1017] | 50 to 200 days, middle [5117, 5459, 953]
+holding                  all years $  2,792 | without the crashes $ 25,979 | the same, 2011-2023 $ 3,236
+100-day average          all years $  6,391 | without the crashes $  5,865 | the same, 2011-2023 $ 1,022
+call, as in the app      all years $  9,357 | without the crashes $ 15,483 | the same, 2011-2023 $ 2,307
+44 small changes, middle all years $  9,352 | without the crashes $ 14,699 | the same, 2011-2023 $ 2,247
+share that beats holding: all years, without the crashes, the same 2011-2023: ['100%', '0%', '0%'] | lowest and highest without the crashes 10357.0 22449.0
