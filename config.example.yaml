@@ -16,7 +16,7 @@ keys:
   anthropic: ""            # optional AI analyst — https://console.anthropic.com
 connectors:
   prices:
-    symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK]
+    symbols: [CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, CMBT, INSW, TNK]
 trading:
   broker: paper            # paper | alpaca | ibkr
   instrument: USO          # cash oil fund the bot trades: USO (WTI) or BNO (Brent). Never a futures contract.

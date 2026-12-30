@@ -1,0 +1,11 @@
+1. HALF IN
+  oil (4 markets)    1997-2011  holding $ 4,092 fall  74% | 30% in: $ 1,785 fall  31% | 50% in: $ 2,438 fall  47% | 70% in: $ 3,135 fall  59%
+  oil (4 markets)    2012-end   holding $ 1,205 fall  85% | 30% in: $ 1,233 fall  38% | 50% in: $ 1,325 fall  56% | 70% in: $ 1,338 fall  70%
+  20 other markets   1997-2011  holding $ 1,615 fall  48% | 30% in: $ 1,183 fall  16% | 50% in: $ 1,312 fall  26% | 70% in: $ 1,440 fall  35%
+  20 other markets   2012-end   holding $ 1,009 fall  45% | 30% in: $   999 fall  16% | 50% in: $   998 fall  26% | 70% in: $   997 fall  34%
+  1: does not survive
+
+4. INSURE ONLY WHAT IS DEAR
+  1997-2011  holding $4,092 fall 74% | plain call $5,794 fall 58% | only when dear $5,321 fall 70%
+  2012-end   holding $1,205 fall 85% | plain call $2,782 fall 51% | only when dear $1,132 fall 84%
+  4: does not survive

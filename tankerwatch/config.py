@@ -31,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
         "flights": {"enabled": True, "poll_seconds": 60, "sources": ["opensky", "adsblol"]},
         "prices": {"enabled": True, "poll_seconds": 300, "symbols": [
             "CL=F", "BZ=F", "USO", "BNO", "XOM", "CVX", "SHEL", "BP", "TTE", "COP", "OXY", "VLO", "MPC", "PSX",
-            "FRO", "STNG", "DHT", "EURN", "INSW", "TNK"]},
+            "FRO", "STNG", "DHT", "CMBT", "INSW", "TNK"]},
         "weather": {"enabled": True, "poll_seconds": 1800},
         "news": {"enabled": True, "poll_seconds": 900},
         "simulator": {"enabled": True, "fleet_size": 420, "aircraft": 300, "speed_factor": 60.0, "seed": 7},
