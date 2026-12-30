@@ -65,5 +65,6 @@ Plan fixed on pull request 44 before the first run: own the best 5 of 20, chosen
 | Jeffrey's list and script | $3,991 ($1,686), beats 99 % | $744 ($830), beats 40 % |
 
 - **Two markets of twenty decide how good it looks** (PALLAD and OJ here, OAT and COFFEE there). That is luck of the list, not a find.
+- **The choice day matters as much:** moving it by nine weekdays takes *both* from $959 to $1,218 on Jeffrey's list. The gap between the two scripts comes from counting 252 weekdays or 252 trading days.
 - **The first run of this script was wrong** ($4,968 and $1,204): filling the price table all at once lost two days of gains wherever only one market had a holiday. It now stops if a day goes missing. Found because Jeffrey's separate count disagreed.
 - **`OAT` in the pysystemtrade files is the French government bond, not oats.** It is in the grains list of `curve_world/world.py` and in `bets_all.json`, so it is in older results too.
