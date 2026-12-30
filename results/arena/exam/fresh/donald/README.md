@@ -85,3 +85,18 @@ Plan fixed on pull request 44 before the first run: own the best 5 of 20, chosen
 - **Why they failed.** The positions only begin in 2006, and in the ten years after that oil crashed twice. So the pupils seem to have learned "there are position numbers, so oil falls". From 2016 on they said "out" on 21 to 46 % of the days and hardly ever "in", and sat in cash. The scrambled pupils did the same, so it is not about what the positions say.
 - **This also explains round 4's lead:** it came nearly all from being out in 2020. We drop it.
 - **For next time:** a fact that starts late must be judged against the average of its own days, not against zero. Not repeated here, because 2016-2026 is used up.
+
+## Round 5 outside oil, second count: 19 markets without the French bond (`round5_elsewhere.txt`)
+
+Jeffrey's test (`elsewhere.py`, marks unchanged) with four new schools. The bond was taken out before the start (`TW_WITHOUT=OAT`). **Not passed.** 9,611,873,729 runs, 36,149 lessons.
+
+| 2016-2023, $1,000 | Ends at | Steadiness |
+|---|---|---|
+| Holding all 19 | $1,267 | 0.29 |
+| The oil rule from round 4, moved over | $1,095, beats 77 of 100 wrong-day copies (mark: 95) | 0.18 |
+| Both real schools (same rule) | $981 | -0.10 |
+| Schools on scrambled positions | $988 and $978 | -0.06 and -0.27 |
+
+Jeffrey's schools with the bond in ended at $965 against $1,222. Same answer, so the bond changed nothing.
+
+**Round 5 in all: 18,954,918,881 runs on both sides (15,173,223,541 here), and nobody passed.** Practice picks what fitted the past; the years after decide. We stop training on prices until there are ships.
