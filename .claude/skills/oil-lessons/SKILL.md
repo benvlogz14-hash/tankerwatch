@@ -55,3 +55,4 @@ Add a line after every round: what was tried, the blind result against holding, 
 7. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
 8. Use `results/live/datasheet.csv` for new tests where you can: it holds what was known on each day, later corrections apart. It started on 30 December 2026; lines marked `backfill` were not seen on their day.
 9. Test the test. The 63-day live verdict passes our best rule as often as a worthless one (5 % and 6 %); after five years 32 % and 6 %. Time alone will not settle it soon. `fresh/verdict_recount.txt`
+10. Owning less oil when it is wild (calm size) cost most of the gain and did not reliably shrink the worst fall. Interest on idle cash helps a little (about 0.2 % a year) and only levels the field, because oil funds already earn it on their own cash. `fresh/ideas_a.txt`
