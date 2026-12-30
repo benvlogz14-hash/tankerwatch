@@ -18,6 +18,8 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. The four were a lucky pick (steadier than 99 % of baskets with oil), and choosing the best basket from the past does not work; expect the middle basket, 57 % of months up. Not tested blind, and outside today's founders' rules. `endless/spread.txt`, `endless/baskets.txt`; live in `results/live/`
   Checked by Donald on 1988-2005, which nobody had looked at: 61 % of months, worst fall 17 %. Stocks and bonds alone won as many months; the best trios of the past were average later. `endless/donald/`
 
+- **Who bets on oil (CFTC positions per group), a lead only:** same money as holding 2016-2026 with half the worst fall (33 % against 73 %), better than 99 of 100 wrong-day copies. Nearly all from 2020. Not passed. `fresh/bets_luck.txt`
+
 ## Does not work
 - **Calls an hour ahead:** worse than a coin, and fees took $1,000 down to $67. A day ahead: a coin flip. `calls/`
 - **Take-profits of 3 %, stops of 3 to 5 %, leaving within five days.** `ten_million/`
@@ -35,6 +37,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **More runs on the same years:** 26.7 billion, and round 3 ended on the very rule of round 2. Next lessons must come from new data: `results/live/` and our own ships.
 - **Telling good drop calls from bad ones beforehand:** 395 circumstances tried, the best of the first half were a coin flip later. Waiting for a call to last only makes a cheaper, weaker insurance. `fresh/`
 - **Tanker cargo in and out of 22 countries (IMF, from 2019):** $445 to $1,065 against $4,746 holding, blind from October 2020; no better than the wrong days. `fresh/ports.txt`
+- **World prices of 60 goods and JODI country oil reports:** 14.7 billion runs, no better than wrong days. `fresh/`
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)

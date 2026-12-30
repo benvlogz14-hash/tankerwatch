@@ -20,7 +20,22 @@ Blind 1997-2026, four oil markets, exactly the rule in the app. It stepped out o
 
 ## New data (`school.py`, `exam.py`, `facts.py`)
 
-2,076 new facts: 60 world prices (World Bank), country oil reports (JODI), positions per group (CFTC). Fake schools keep the real prices and slide only the new facts. Pass mark fixed before the first run. Running.
+2,076 new facts: 60 world prices (World Bank), country oil reports (JODI), positions per group (CFTC). Fake schools keep the real prices and slide only the new facts. Pass mark fixed before the first run.
+
+**14,746,281,564 runs. NOT passed (`exam.txt`).**
+
+| oil 2016-2026 | $1,000 | steadiness | worst fall |
+|---|---|---|---|
+| holding | $5,275 | 0.46 | 73 % |
+| real school 2, with CFTC positions | $5,251 | **0.75** | **33 %** |
+| its twin without them | $4,204 | 0.49 | 56 % |
+| real school 1, all new data | $2,882 | 0.57 | 45 % |
+| fake schools | $3,612 and $5,134 | 0.50 and 0.60 | 41 and 34 % |
+
+**One lead: who bets on oil (CFTC).** With only those facts put on wrong days, 100 times, the same rule was worse in 99 % of cases in 2016-2026, years it was not picked on (`bets_luck.txt`).
+But nearly all of it is 2020 (+107 % against holding); the other ten years together lost about half against holding, 2019, 2024 and 2026 most. Insurance again. It is one of two real pupils, on years opened before, and reports that came out late (government shutdowns) are not modelled.
+Prices of 60 goods and country oil reports did not help.
+
 Tanker cargo per country (IMF PortWatch) starts in 2019 and is tested apart (`ports.py`).
 
 **Tanker cargo per country (`ports.txt`): no.** 22 countries, 66 facts, blind from October 2020: $1,000 became $445 (5 days ahead) and $1,065 (21 days ahead), holding $4,746. Worse than most copies with the port facts on the wrong days.

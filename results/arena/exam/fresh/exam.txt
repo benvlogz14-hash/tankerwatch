@@ -1,0 +1,49 @@
+  100-day average       practice 97-15: $5,761 (hold 2,149) steady 0.47 (0.14) months 39% weeks 37% fall 41% | 2016-2020: $831 (hold 971) steady -0.25 (-0.02) months 35% weeks 35% fall 38% | 2021-2026: $1,939 (hold 5,431) steady 0.43 (0.88) months 44% weeks 41% fall 54% | 2016-2026: $1,612 (hold 5,275) steady 0.20 (0.46) months 40% weeks 38% fall 54%
+
+real2: 4,086 lessons, 3,425,690,616 runs, 2076 new facts. {'slowest': 21, 'fastest': 42, 'kinds': 'place wild', 'cuts': 'coarse', 'ahead': 3, 'voters': 200, 'certain': 0.45, 'judge': 'proof', 'memory': 1.0, 'use': 'switch on both', 'trend': 'none', 'size': 'smaller when wild', 'need': 200, 'packs': '+bets'}
+  with new data         practice 97-15: $11,513 (hold 2,149) steady 0.55 (0.14) months 50% weeks 46% fall 65% | 2016-2020: $1,463 (hold 971) steady 0.56 (-0.02) months 28% weeks 23% fall 27% | 2021-2026: $3,590 (hold 5,431) steady 0.88 (0.88) months 53% weeks 42% fall 33% | 2016-2026: $5,251 (hold 5,275) steady 0.75 (0.46) months 42% weeks 33% fall 33%
+  twin, prices only     practice 97-15: $3,277 (hold 2,149) steady 0.25 (0.14) months 51% weeks 52% fall 65% | 2016-2020: $964 (hold 971) steady -0.03 (-0.02) months 63% weeks 53% fall 56% | 2021-2026: $4,361 (hold 5,431) steady 0.86 (0.88) months 58% weeks 54% fall 32% | 2016-2026: $4,204 (hold 5,275) steady 0.49 (0.46) months 61% weeks 54% fall 56%
+  best prices only      practice 97-15: $5,979 (hold 2,149) steady 0.49 (0.14) months 39% weeks 38% fall 37% | 2016-2020: $813 (hold 971) steady -0.30 (-0.02) months 33% weeks 34% fall 38% | 2021-2026: $1,888 (hold 5,431) steady 0.43 (0.88) months 44% weeks 41% fall 55% | 2016-2026: $1,534 (hold 5,275) steady 0.19 (0.46) months 39% weeks 38% fall 55%
+    packs | +bets +0.63 (3169), none +0.61 (291), +countries +bets +0.43 (100), +countries +0.38 (108), +world +0.33 (89), +world +bets +0.33 (96), +world +countries +bets +0.29 (115), +world +countries +0.24 (118)
+    use | hold, out on drop +0.66 (3508), switch on both +0.33 (314), in only on rise -0.11 (264)
+    trend | above 100-day +0.64 (3043), none +0.43 (766), above 200-day +0.37 (277)
+    size | smaller when wild +0.59 (1633), full +0.58 (2453)
+    judge | size +0.59 (3199), proof +0.58 (605), hit rate +0.54 (282)
+    ahead | 15 +0.60 (838), 10 +0.59 (1486), 3 +0.59 (785), 5 +0.57 (350), 21 +0.57 (291), 7 +0.56 (237), 42 +0.49 (99)
+
+real1: 1,132 lessons, 3,662,001,260 runs, 2076 new facts. {'slowest': 252, 'fastest': 10, 'kinds': 'gap place', 'cuts': 'middle', 'ahead': 3, 'voters': 100, 'certain': 0.45, 'judge': 'proof', 'memory': 0.85, 'use': 'switch on both', 'trend': 'none', 'size': 'smaller when wild', 'need': 200, 'packs': '+world +countries +bets'}
+  with new data         practice 97-15: $14,714 (hold 2,149) steady 0.70 (0.14) months 41% weeks 34% fall 45% | 2016-2020: $1,210 (hold 971) steady 0.19 (-0.02) months 42% weeks 33% fall 45% | 2021-2026: $2,381 (hold 5,431) steady 1.01 (0.88) months 31% weeks 21% fall 18% | 2016-2026: $2,882 (hold 5,275) steady 0.57 (0.46) months 36% weeks 26% fall 45%
+  twin, prices only     practice 97-15: $3,253 (hold 2,149) steady 0.31 (0.14) months 44% weeks 43% fall 53% | 2016-2020: $1,531 (hold 971) steady 0.49 (-0.02) months 60% weeks 44% fall 27% | 2021-2026: $1,998 (hold 5,431) steady 0.50 (0.88) months 39% weeks 43% fall 49% | 2016-2026: $3,058 (hold 5,275) steady 0.49 (0.46) months 48% weeks 44% fall 49%
+  best prices only      practice 97-15: $6,302 (hold 2,149) steady 0.46 (0.14) months 44% weeks 43% fall 49% | 2016-2020: $1,189 (hold 971) steady 0.19 (-0.02) months 57% weeks 44% fall 30% | 2021-2026: $1,181 (hold 5,431) steady 0.12 (0.88) months 40% weeks 42% fall 48% | 2016-2026: $1,404 (hold 5,275) steady 0.15 (0.46) months 48% weeks 43% fall 48%
+    packs | +world +countries +bets +0.63 (139), +world +0.59 (369), +bets +0.58 (311), +countries +bets +0.53 (174), +world +countries +0.50 (43), none +0.45 (42), +world +bets +0.33 (27), +countries +0.30 (27)
+    use | in only on rise +0.57 (455), hold, out on drop +0.57 (500), switch on both +0.51 (177)
+    trend | above 100-day +0.59 (682), none +0.55 (339), above 200-day +0.39 (111)
+    size | smaller when wild +0.57 (773), full +0.54 (359)
+    judge | proof +0.61 (573), hit rate +0.56 (438), size +0.34 (121)
+    ahead | 3 +0.63 (797), 15 +0.54 (106), 10 +0.42 (81), 7 +0.41 (33), 5 +0.36 (47), 42 +0.26 (32), 21 +0.15 (36)
+
+fake2: 1,456 lessons, 3,690,424,760 runs, 2076 new facts. {'slowest': 252, 'fastest': 42, 'kinds': 'move gap', 'cuts': 'middle', 'ahead': 5, 'voters': 100, 'certain': 0.3, 'judge': 'hit rate', 'memory': 0.85, 'use': 'hold, out on drop', 'trend': 'none', 'size': 'full', 'need': 600, 'packs': '+bets'}
+  with new data         practice 97-15: $12,452 (hold 2,149) steady 0.56 (0.14) months 50% weeks 49% fall 37% | 2016-2020: $1,621 (hold 971) steady 0.46 (-0.02) months 60% weeks 49% fall 31% | 2021-2026: $2,228 (hold 5,431) steady 0.53 (0.88) months 51% weeks 49% fall 41% | 2016-2026: $3,612 (hold 5,275) steady 0.50 (0.46) months 55% weeks 49% fall 41%
+  twin, prices only     practice 97-15: $12,274 (hold 2,149) steady 0.56 (0.14) months 50% weeks 49% fall 37% | 2016-2020: $1,614 (hold 971) steady 0.46 (-0.02) months 60% weeks 49% fall 31% | 2021-2026: $2,959 (hold 5,431) steady 0.64 (0.88) months 57% weeks 53% fall 41% | 2016-2026: $4,776 (hold 5,275) steady 0.56 (0.46) months 58% weeks 51% fall 41%
+  best prices only      practice 97-15: $11,593 (hold 2,149) steady 0.55 (0.14) months 50% weeks 49% fall 41% | 2016-2020: $1,404 (hold 971) steady 0.33 (-0.02) months 60% weeks 49% fall 31% | 2021-2026: $4,097 (hold 5,431) steady 0.80 (0.88) months 58% weeks 53% fall 38% | 2016-2026: $5,752 (hold 5,275) steady 0.62 (0.46) months 59% weeks 52% fall 38%
+    packs | +bets +0.64 (394), none +0.62 (263), +countries +0.60 (299), +world +countries +0.59 (160), +world +countries +bets +0.58 (137), +world +0.56 (98), +world +bets +0.55 (49), +countries +bets +0.45 (56)
+    use | hold, out on drop +0.70 (1209), switch on both +0.18 (147), in only on rise +0.02 (100)
+    trend | above 100-day +0.65 (1076), none +0.51 (284), above 200-day +0.30 (96)
+    size | full +0.61 (1277), smaller when wild +0.56 (179)
+    judge | hit rate +0.61 (1012), proof +0.59 (264), size +0.56 (180)
+    ahead | 5 +0.64 (312), 7 +0.64 (597), 3 +0.57 (141), 10 +0.57 (85), 15 +0.56 (151), 21 +0.53 (124), 42 +0.30 (46)
+
+fake1: 1,171 lessons, 3,968,164,928 runs, 2076 new facts. {'slowest': 252, 'fastest': 42, 'kinds': 'move gap', 'cuts': 'middle', 'ahead': 3, 'voters': 200, 'certain': 0.45, 'judge': 'hit rate', 'memory': 1.0, 'use': 'hold, out on drop', 'trend': 'none', 'size': 'smaller when wild', 'need': 600, 'packs': '+bets'}
+  with new data         practice 97-15: $11,227 (hold 2,149) steady 0.57 (0.14) months 49% weeks 48% fall 41% | 2016-2020: $1,245 (hold 971) steady 0.22 (-0.02) months 57% weeks 49% fall 34% | 2021-2026: $4,123 (hold 5,431) steady 0.84 (0.88) months 58% weeks 54% fall 32% | 2016-2026: $5,134 (hold 5,275) steady 0.60 (0.46) months 58% weeks 52% fall 34%
+  twin, prices only     practice 97-15: $10,270 (hold 2,149) steady 0.56 (0.14) months 48% weeks 47% fall 38% | 2016-2020: $1,245 (hold 971) steady 0.22 (-0.02) months 57% weeks 49% fall 34% | 2021-2026: $4,123 (hold 5,431) steady 0.84 (0.88) months 58% weeks 54% fall 32% | 2016-2026: $5,134 (hold 5,275) steady 0.60 (0.46) months 58% weeks 52% fall 34%
+  best prices only      practice 97-15: $10,264 (hold 2,149) steady 0.55 (0.14) months 50% weeks 49% fall 38% | 2016-2020: $1,245 (hold 971) steady 0.22 (-0.02) months 57% weeks 49% fall 34% | 2021-2026: $4,123 (hold 5,431) steady 0.84 (0.88) months 58% weeks 54% fall 32% | 2016-2026: $5,134 (hold 5,275) steady 0.60 (0.46) months 58% weeks 52% fall 34%
+    packs | none +0.66 (161), +world +bets +0.64 (486), +bets +0.63 (268), +world +countries +0.61 (60), +countries +0.54 (61), +world +0.52 (51), +world +countries +bets +0.50 (54), +countries +bets +0.43 (30)
+    use | hold, out on drop +0.69 (1007), switch on both +0.25 (77), in only on rise +0.05 (87)
+    trend | above 100-day +0.67 (815), none +0.55 (267), above 200-day +0.31 (89)
+    size | smaller when wild +0.63 (341), full +0.61 (830)
+    judge | hit rate +0.64 (829), proof +0.60 (265), size +0.39 (77)
+    ahead | 3 +0.68 (851), 7 +0.56 (93), 10 +0.48 (53), 5 +0.45 (57), 42 +0.33 (40), 21 +0.31 (45), 15 +0.30 (32)
+
+runs: 14,746,281,564
+real2 not passed
+real1 not passed
