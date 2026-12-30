@@ -47,8 +47,20 @@
     box.append(el('p', { class: 'small' }, 'Every pot started with a pretend $1,000, half USO and half BNO. Nothing here places a trade or tells you to. Keep the app running, or open it once every trading day.'));
     root.replaceChildren(box);
   }
+  function drawPulse(d) {
+    if (!root || d.stage === 'off') return;
+    const what = { quiet: 'fewer loaded ships than usual', waiting: 'loaded ships lying still', rush: 'more loaded ships than usual' };
+    const text = d.stage === 'waiting' ? 'Waiting for the first ships.' : d.stage === 'learning' ? `Learning what is normal: ${d.readings} of ${d.need} hourly readings. No bets before that.`
+      : `${d.finished} finished bets, ${d.won} won` + (d.average == null ? '.' : `, ${(d.average * 100).toFixed(2)}% each on average.`);
+    const table = (head, rows) => el('div', { class: 'tw-race-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(t => el('th', {}, t)))), el('tbody', {}, rows.map(r => el('tr', {}, ...r.map(c => el('td', {}, String(c))))))));
+    const box = el('section', { class: 'tw-race', id: 'ship-pulse' }, el('h3', {}, 'Quick bets on ships'), el('p', {}, text));
+    if (d.places.length) box.append(table(['Place', 'Tankers heard', 'Loaded', 'Lying still', 'Came through in 6 hours'], d.places.map(p => [p.place, p.heard, p.loaded, p.still, p.passed])));
+    if (d.trades.length) box.append(table(['When', 'Where', 'What happened', 'Bet', 'Result'], d.trades.map(t => [t.ts.slice(0, 16).replace('T', ' '), t.place, what[t.event], `oil will ${t.bet}`, t.gain == null ? 'still running' : `${(t.gain * 100).toFixed(2)}%`])));
+    box.append(el('p', { class: 'small' }, 'Pretend money only, held three days. Betting on a fall is only counted here; no account in this app can do it.'));
+    root.append(box);
+  }
   async function load() {
-    try { const r = await fetch('/api/race'); if (!r.ok) throw new Error(r.status); const d = await r.json(); if (root) draw(d); }
+    try { const r = await fetch('/api/race'); if (!r.ok) throw new Error(r.status); const d = await r.json(); if (root) draw(d); const q = await fetch('/api/pulse'); if (q.ok) drawPulse(await q.json()); }
     catch (e) { if (root) root.replaceChildren(el('p', { role: 'alert' }, 'Could not load the race. Is the app still running?')); }
   }
   if (window.TW && window.TW.registerScreen) window.TW.registerScreen('race', { init() {}, enter() { root = document.querySelector('#screen-race .planned-body'); clearInterval(timer); timer = setInterval(load, 60000); return load(); }, leave() { clearInterval(timer); root = null; } });

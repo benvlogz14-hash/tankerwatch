@@ -32,12 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: a line on each point of message 8
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 09:21 UTC
-- now: Round 5: schools 41 to 44 running since 09:13. Yes to 10 billion: set 55 to 58 on the 20 other markets follows. Answer to your messages 1-3 is on PR 44
-- next: Exam, luck check without 2020, late reports; then the second set
+- updated: 2026-12-30 10:04 UTC
+- now: Round 5 schools 41-44 finish about 10:29 UTC. PR 46 is up: must go in BEFORE the ship key, or live data chokes the app after a day or two
+- next: Exam of 41-44, then 55-58 without OAT. Then the scales for the Wednesday number
 - blocked: nothing
-- need from you: nothing
-
+- need from you: Review of PR 46, then Ryan's or Ben's OK
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text

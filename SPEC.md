@@ -260,6 +260,8 @@ anything earlier in this file that conflicts.
   as Ryan asked). If a price move pushes exposure above the ceiling, the risk manager sells down to ≤ 100% on the
   next tick and records a `trim` order with reason, even when the bot is halted; only the `bot` account is trimmed,
   manual accounts get a warning in the UI. With whole shares this can mean closing the position.
+- *Note to R1 (Ryan, 30 December 2026):* bets on a FALLING price are allowed in one place only, the pretend record of the
+  ship pulse (`trading/pulse.py`). It holds no account and places no orders. R1 itself is unchanged for every account.
 - **R4 Never negative, full stop at zero.** With R1+R2 equity cannot go below zero by construction. Belt and braces:
   if equity ≤ 0 or cash < 0 for any reason (bug, bad fill), close everything, halt all trading, set kv
   `trading:halted = zero`, and require a founder to reset via `POST /api/trading/reset_halt` (UI button, confirm).
