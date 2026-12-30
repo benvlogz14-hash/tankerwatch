@@ -33,3 +33,21 @@ Jeffrey asked for this before seeing the numbers.
 - **All of its worth sits in stretches with a crash.** Without one it is ahead of holding in only about 1 stretch in 3 at best, and passes the verdict in 2 % or less.
 - So a quiet practice run cannot judge this rule. It is insurance: a year without a fire says nothing about the policy.
 - The three crash periods were picked afterwards, by us, because they were crashes. The rule was also chosen on these years, so real life may be less kind.
+
+## Do many markets give a verdict sooner? (`width.py`, `width.txt`, `width_risk.txt`)
+
+Plan and guesses on pull request 44 before the first run. 20 markets outside oil as one basket, equal money (the verdict) and equal risk (shown beside it).
+
+| Passes the money verdict after | 126 days | 1 year | 2 years | 5 years |
+|---|---|---|---|---|
+| One market, truly good (+5 % a year) | 15 % | 16 % | 19 % | 27 % |
+| Basket, truly good (+5 % a year) | 27 % | 36 % | 48 % | 67 % |
+| Same, equal risk | 30 % | 40 % | 51 % | 64 % |
+| Basket, worthless | 5 % | 5 % | 5 % | 5 % |
+| Basket, 100-day average | 3 % | 5 % | 9 % | 22 % |
+
+- **For a small steady gain the basket knows after half a year what one market knows after five years.** I had guessed half the time; it is about a tenth.
+- **A verdict on the worst fall comes later, not sooner.** I had guessed the opposite.
+- **This does not help an insurance.** The gain here comes evenly, every day, in every market. A rule that pays only in crashes gains much less, because crashes come together.
+- **The 100-day average is not real outside oil:** $1,350 against $1,804 for holding (equal risk: $1,524 against $2,145).
+- `width.txt` was made before the equal-risk option was added; the equal-money sums are the same.
