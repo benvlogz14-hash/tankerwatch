@@ -32,9 +32,9 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the pulse pull request, then your round 5 exam
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 10:26 UTC
-- now: Pulse fix is up as PR 47 (goes in after 46). Schools 41-44 finish now, exam next
-- next: Exam of 41-44, then 55-58 without OAT
+- updated: 2026-12-30 10:34 UTC
+- now: Round 5 on oil: not passed on every mark ($999 against $2,657 for holding). Schools 55-58 run until about 12:03 UTC
+- next: The scales for the Wednesday number, then the fire drill
 - blocked: nothing
 - need from you: Review of PR 47; the founders' OK on 46, then 47, before the ship key
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
