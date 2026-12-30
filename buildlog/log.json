@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30 12:07 UTC",
- "phase": "Phase 12 — a real installer, and honest tests on 38 years of real prices; 646 tests",
+ "updated": "2026-12-30 22:04 UTC",
+ "phase": "Phase 13: real ship tracks against the official oil numbers; 723 tests",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "17:04",
+   "text": "A day with real ships: every big tanker near the US in 2021 and 2022, hour by hour. The dock tells whether a tanker loads or unloads (right 88% of the time), and from that we guess the official weekly oil number before it comes out. In 2022, the year it was built on, it beat the simple guesses. In 2021 the number we had chosen beforehand was a tie, 503.5 against 503.8, so nothing is proven. 2023 stays sealed until Jeffrey and Donald agree on a new test. The sober part: even knowing the official number perfectly the evening before earned nothing in 402 past reports. Tanker company shares failed too. Ten of Donald's pull requests are in the app or in line, eight of them merged today: gas ships no longer count as oil, and the emergency brake now sells."
+  },
   {
    "time": "07:07",
    "text": "Round five is over: 18.95 billion runs by Jeffrey and Donald, nobody passed. Betting on who bets on oil is closed for good, and training on old prices is parked until real ships come in. Donald built four fixes that wait for a yes: an app that stays fast with real ships, a ship tracker with far fewer false alarms, a weekly test of whether our ships can count US oil imports, and an emergency brake that sells the oil instead of sitting on it. In the replay of the 2020 crash that saved $88,170 of a pretend $100,000, where the old brake left $21,595."
