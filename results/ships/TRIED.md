@@ -58,3 +58,10 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S0f, Donald: does the app itself count silent ships right? On our 2022 tracks its arrival rule (`wednesday.py`, back after 5 days away) gives 2,743 arrivals; at most 16 of them are ships that never left,
   12 of those one ship, TURRITELLA, which is no trading tanker but an anchored oil factory in the Gulf (274 m, always 17.1 m deep, never moves). It counts as a full Suezmax arriving each time it is
   heard again. In J3 it has no direction and counts nothing. For `wednesday.py` a small fix is proposed (not back at the same spot). The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.
+
+**What would it be worth? (no ship used, `money/`)**
+
+- M1, Jeffrey: knowing the official number perfectly the evening before, USO, 402 reports 2017 to 2024 (`money/ceiling.txt`). *Net*: nothing at any of four exits (-8 to -38 hundredths of a percent a trade
+  after cost, beats 9 to 45 % of dealt copies). *Stocks*: +2, +9, -1, +39, and without 2020 about 0. A guess right to 0.5 loses in most pretend sets for *net*.
+- M2, Jeffrey: the hour after 10:30, 70 Wednesdays 2024 to 2026 (`money/hour.txt`): nothing either.
+- Limits: "surprise" here means against the number's own 13-week average. What traders expected is not in our data, and only a surprise against *that* should move the price.
