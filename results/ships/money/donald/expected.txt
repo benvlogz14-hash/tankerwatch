@@ -1,0 +1,36 @@
+
+stocks, against 13-week average (M1): 402 weeks from 2017-04-07, this guess misses the number by 4.55
+  next open         both ways   +2, without 2020   -1 | only buying  +19 (every week   +7) | moves with the price +0.08, without 2020 +0.03 | beats 93.1%
+  report day close  both ways   +9, without 2020   +1 | only buying   +8 (every week  -11) | moves with the price +0.05, without 2020 +0.01 | beats 94.5%
+  1 day later       both ways   -1, without 2020   -8 | only buying   +4 (every week   -5) | moves with the price -0.00, without 2020 -0.04 | beats 71.5%
+  4 days later      both ways  +39, without 2020   +5 | only buying  +53 (every week   +4) | moves with the price +0.06, without 2020 -0.03 | beats 95.4%
+
+stocks, against A season: 402 weeks from 2017-04-07, this guess misses the number by 4.40
+  next open         both ways   +1, without 2020   +2 | only buying  +15 (every week   +7) | moves with the price +0.04, without 2020 +0.01 | beats 86.0%
+  report day close  both ways  +12, without 2020  +13 | only buying   +9 (every week  -11) | moves with the price +0.06, without 2020 +0.02 | beats 96.8%
+  1 day later       both ways  +16, without 2020  +18 | only buying  +17 (every week   -5) | moves with the price -0.02, without 2020 -0.03 | beats 93.2%
+  4 days later      both ways  +12, without 2020  +21 | only buying  +21 (every week   +4) | moves with the price +0.06, without 2020 +0.02 | beats 76.5%
+
+stocks, against B learned: 402 weeks from 2017-04-07, this guess misses the number by 4.10
+  next open         both ways   +2, without 2020   -2 | only buying  +18 (every week   +7) | moves with the price +0.08, without 2020 +0.05 | beats 92.6%
+  report day close  both ways  +10, without 2020   +5 | only buying   +8 (every week  -11) | moves with the price +0.04, without 2020 +0.03 | beats 95.9%
+  1 day later       both ways   +7, without 2020   -4 | only buying  +11 (every week   -5) | moves with the price -0.01, without 2020 -0.02 | beats 84.3%
+  4 days later      both ways  +14, without 2020   -5 | only buying  +27 (every week   +4) | moves with the price +0.04, without 2020 +0.00 | beats 79.4%
+
+net, against 13-week average (M1): 364 weeks from 2017-12-29, this guess misses the number by 644.01
+  next open         both ways  -11, without 2020   -9 | only buying   +5 (every week   +7) | moves with the price +0.01, without 2020 -0.00 | beats 36.4%
+  report day close  both ways  -20, without 2020  -11 | only buying  -18 (every week   -8) | moves with the price -0.01, without 2020 +0.02 | beats 20.5%
+  1 day later       both ways  -37, without 2020  -29 | only buying  -25 (every week   +0) | moves with the price -0.03, without 2020 -0.03 | beats 5.0%
+  4 days later      both ways  -48, without 2020  -14 | only buying  -31 (every week   +4) | moves with the price -0.06, without 2020 -0.00 | beats 10.2%
+
+net, against A season: 364 weeks from 2017-12-29, this guess misses the number by 1148.17
+  next open         both ways   -4, without 2020   -5 | only buying   +7 (every week   +7) | moves with the price +0.00, without 2020 -0.04 | beats 48.0%
+  report day close  both ways  -15, without 2020  -13 | only buying  -12 (every week   -8) | moves with the price +0.00, without 2020 +0.02 | beats 31.7%
+  1 day later       both ways  -27, without 2020  -29 | only buying  -15 (every week   +0) | moves with the price -0.02, without 2020 -0.04 | beats 10.6%
+  4 days later      both ways  -42, without 2020  -12 | only buying  -23 (every week   +4) | moves with the price -0.05, without 2020 -0.01 | beats 10.3%
+
+net, against B learned: 364 weeks from 2017-12-29, this guess misses the number by 666.26
+  next open         both ways  -15, without 2020  -18 | only buying   +3 (every week   +7) | moves with the price -0.00, without 2020 -0.02 | beats 33.3%
+  report day close  both ways  -21, without 2020  -16 | only buying  -20 (every week   -8) | moves with the price -0.00, without 2020 +0.02 | beats 19.2%
+  1 day later       both ways  -24, without 2020  -31 | only buying  -14 (every week   +0) | moves with the price -0.02, without 2020 -0.01 | beats 22.6%
+  4 days later      both ways  -57, without 2020  -50 | only buying  -46 (every week   +4) | moves with the price -0.04, without 2020 -0.02 | beats 6.6%
