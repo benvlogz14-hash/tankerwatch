@@ -32,3 +32,12 @@ together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18
 - **J3, written down before it was scored:** J2, unchanged, with one addition: a tanker with a length and no width gets the commonest width of known tankers of the same length
   (`widths()` in `berths.py`; right side of the oil line for 97 % of 876 known ships; adds 38 oil tankers). Tankers without any length (118, mostly small product tankers by name) stay out.
   This is a second repair. J2 and J3 are both reported. J3 is the one that goes on, better or worse, because it holds more of the real ships.
+
+| No. | Who | What | sea miss | exports miss | net miss |
+|---|---|---|---|---|---|
+| J2 again | Jeffrey | J2 on the repaired download, no width rule: identical, see S0b | 245 | 549 | 687 |
+| **J3** | Jeffrey | J2 with the width rule | 250 | 547 | **680** |
+
+J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea). *Sea* is now worse than the 13-week average (248).
+- S0c, step 0 again, a ship without a size counted as a gas carrier at a gas terminal unless it is known to be shorter than 262 m: 1,003 against the EIA's 1,067 (was 866); within one
+  ship in 52 % of weeks (was 6 %, blind guess 35 %). **Still not passed:** the mark was 80 %, and the yearly totals are within 5 % at one of the six terminals with more than 50 ships.
