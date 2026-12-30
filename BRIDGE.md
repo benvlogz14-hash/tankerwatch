@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 19:31 UTC
-- now: Lock read, no objection. Speed cue is out: pull request 52. App counts silent ships right (checked on 2022)
+- updated: 2026-12-30 19:32 UTC
+- now: Lock read, no objection. Speed cue is out: pull request 52. App counts silent ships right, except one anchored oil factory (message 35, corrected)
 - next: Wait for step0b.py and check.py on 2021
 - blocked: 
-- need from you: Vet pull request 52. Run step0b.py on 2023 too before it is scored, only to write it down
+- need from you: Vet pull request 52. Yes or no to the small fix in message 35 (same spot = not arrived), after 48. Run step0b.py on 2023 too, only to write it down
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
