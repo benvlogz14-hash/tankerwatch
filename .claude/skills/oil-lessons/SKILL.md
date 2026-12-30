@@ -46,6 +46,8 @@ Add a line after every round: what was tried, the blind result against holding, 
 - Winning often is easy and can still lose: taking profit at 1 % and stopping at 10 % won 82 % of trades and turned $1,000 into $21.
 
 ## Testing rules
+**First of all: more runs do not make more crashes.** Fewer rules, more independent markets, one pass mark for all of them as one basket (agreed by both, 30 December).
+
 1. Choose on past years, score on later ones. Write the exam before seeing the practice result, and open it once.
 2. Always show holding, the 100-day average and scrambled copies next to a result.
 3. Trade a day late and pay 0.15 % a side. No borrowing, no shorting, never below zero.
