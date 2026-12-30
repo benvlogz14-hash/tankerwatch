@@ -1,4 +1,4 @@
-"""Run from the repository root. False "waiting" events on harmless traffic: ships arrive at random and lie still for a while. The average never changes.
+"""Run from the repository root. False "waiting" events on harmless traffic: ships arrive at random and lie still for a while. The average never changes. Needs pull request 47 (PULSE version 2)."""
 import sys; sys.path.insert(0,'.')
 import numpy as np
 from collections import deque
