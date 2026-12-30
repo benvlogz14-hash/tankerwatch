@@ -1,0 +1,5 @@
+skill kept | A: 2021 at 95 %, then 2023 at 99 %       | B: 2021 only has to beat the 13-week average, then both years together at 99 %
+      100% | 2021 passed  78%, both passed  49.2%        | 2021 good enough to go on  98%, passed in the end  88.3%
+       70% | 2021 passed  54%, both passed  17.9%        | 2021 good enough to go on  93%, passed in the end  58.6%
+       50% | 2021 passed  36%, both passed   6.2%        | 2021 good enough to go on  85%, passed in the end  32.7%
+        0% | 2021 passed   5%, both passed   0.1%        | 2021 good enough to go on  43%, passed in the end   1.2%

@@ -48,3 +48,9 @@ together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18
 J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea). *Sea* is now worse than the 13-week average (248).
 - S0c, step 0 again, a ship without a size counted as a gas carrier at a gas terminal unless it is known to be shorter than 262 m: 1,003 against the EIA's 1,067 (was 866); within one
   ship in 52 % of weeks (was 6 %, blind guess 35 %). **Still not passed:** the mark was 80 %, and the yearly totals are within 5 % at one of the six terminals with more than 50 ships.
+- S0d, Donald: where the last 64 gas carriers were. (1) Many ships fall silent at the pier, and `step0.py` counted *hours heard*; measured by the clock instead (first to last sighting) most of them are back.
+  (2) At Freeport chemical and propane tankers from the next pier were counted. `donald/step0b.py`: 1,041 against 1,067 (-2.4 %), within 1 ship in 66 % of weeks, within 2 in 96 %. The agreed mark
+  (within 1 in 80 %, or every bigger terminal within 5 %) is **still not passed**: Cameron -7 %, Calcasieu +10 %, Freeport +5.4 %. 52 of the 1,041 have no size at all and are partly not gas carriers.
+  J3's own stop rule already goes by the clock: it finds 1,022. Changed after looking at 2022, so only 2021 can confirm it; mark written in the file: year within 5 %, within 2 ships in 80 % of weeks.
+- S0e, Donald: `check.py` run here gives the same 680, 547 and 250. J3 also beats all 46 copies that keep the order of the weeks and only slide them. How often a rule that works would pass
+  our tests: `donald/power.txt`. No new variant.

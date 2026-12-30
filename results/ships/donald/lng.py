@@ -3,11 +3,11 @@ python results/ships/donald/lng.py 2022   -> lng_2022.csv. If our count from the
 import csv, re, sys, urllib.error, urllib.request
 from datetime import date, timedelta
 from pathlib import Path
-N = dict(zip("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), range(1, 20)))
+N = dict(zip("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), range(1, 20)), none=0)
 TENS = {"twenty": 20, "thirty": 30}
 def word(w):
     if w.isdigit(): return int(w)
-    a, _, b = w.lower().partition("-")
+    a, _, b = w.lower().replace(" ", "-").partition("-")
     return TENS[a] + (N[b] if b else 0) if a in TENS else N[a]
 PLACES = ("Sabine Pass", "Cameron", "Corpus Christi", "Freeport", "Calcasieu Pass", "Cove Point", "Elba Island")
 y = int(sys.argv[1]); d = date(y, 1, 1) + timedelta(days=(3 - date(y, 1, 1).weekday()) % 7); out = []
@@ -15,7 +15,7 @@ while d.year == y:
     try:
         t = urllib.request.urlopen(f"https://www.eia.gov/naturalgas/weekly/archivenew_ngwu/{d:%Y/%m_%d}/", timeout=40).read().decode("utf-8", "replace")
         t = re.sub(r"\s+", " ", re.sub(r"<[^>]*>|&nbsp;", " ", t))
-        m = re.search(r"([A-Z][a-z]+(?:-[a-z]+)?) (?:LNG vessels|vessels) ?\((.*?)\)", t)
+        m = re.search(r"([A-Z][a-z]+(?:[- ][a-z]+)?) (?:LNG vessels|liquefied natural gas \(LNG\) vessels|vessels) ?\((.*?)\)", t)
         if not m: print(d, "no sentence found")
         else:
             r = dict(week_to=d - timedelta(days=1), all=word(m[1]), **dict.fromkeys(PLACES, 0)); left = m[2]
