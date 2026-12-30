@@ -27,3 +27,8 @@ J2 against 5,000 copies dealt to other weeks: beats 98.9 % (exports), 98.7 % (ne
 together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18 one week off.
 - S0a, Donald: step 0 failed on the first download (866 gas carriers against 1,067). Cause, found on three unfiltered days: ships whose width or length is empty were thrown out by
   `fetch.py`. All years are read again with version 2 of the filter. J1, J2, L1 and L2 stand on the first download and have to be counted again.
+- S0b, Jeffrey: the repaired download brought 274 more ships, but J2 came out the same to the last digit, because the repair did nothing for the count: NOAA leaves the size of these ships
+  empty on **every** day of every year looked at (2019 to 2022), so there was nothing to look up. Nearly all are ships with IMO numbers from 9.65 to 9.80 million (built about 2015 to 2018).
+- **J3, written down before it was scored:** J2, unchanged, with one addition: a tanker with a length and no width gets the commonest width of known tankers of the same length
+  (`widths()` in `berths.py`; right side of the oil line for 97 % of 876 known ships; adds 38 oil tankers). Tankers without any length (118, mostly small product tankers by name) stay out.
+  This is a second repair. J2 and J3 are both reported. J3 is the one that goes on, better or worse, because it holds more of the real ships.
