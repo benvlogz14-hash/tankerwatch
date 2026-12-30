@@ -11,10 +11,10 @@ COLS = ["MMSI", "IMO", "BaseDateTime", "LAT", "LON", "SOG", "COG", "VesselName",
 def big_tankers(z):
     """A size left empty does not throw a tanker out any more (version 1 did, and lost about one gas carrier in ten): such ships stay in with an empty size,
     and whoever reads the file looks it up on another day of the same ship. Long, wide ships with an empty or odd type (0, 90-99) stay in too."""
-    keep = []
+    keep = []; known = Path(__file__).parent / "known_ships.csv"; known = set(pd.read_csv(known).MMSI) if known.exists() else set()      # January to March 2021: a third of the ships come with nothing but their number
     for c in pd.read_csv(z.open(z.namelist()[0]), chunksize=1_000_000, usecols=COLS):
         L, W, T = c.Length.where(c.Length > 0), c.Width.where(c.Width > 0), c.VesselType.fillna(0)
-        c = c[(T.between(80, 89) & ~(L < 219) & ~(W < 40)) | (((T == 0) | (T >= 90)) & (L >= 219) & (W >= 40))]
+        c = c[(T.between(80, 89) & ~(L < 219) & ~(W < 40)) | (((T == 0) | (T >= 90)) & (L >= 219) & (W >= 40)) | c.MMSI.isin(known)]
         c = c.assign(hour=c.BaseDateTime.str[:13])
         keep.append(c.sort_values("BaseDateTime").drop_duplicates(["MMSI", "hour"]))
     return pd.concat(keep).sort_values("BaseDateTime").drop_duplicates(["MMSI", "hour"]).drop(columns="hour")

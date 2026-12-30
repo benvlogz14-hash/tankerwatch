@@ -77,3 +77,16 @@ Otherwise it is written down as "no difference", whatever its number looks like,
 | V4 all three | 251 | 549 | 686 | 6 % |
 
 **No difference, four times.** None is taken over. The guess that the US flag made *sea* weak was wrong. Good to know: J3 does not hang on these details, all five lie within 6 of each other.
+
+**What would it be worth? (no ship used, `money/`)**
+
+- M1, Jeffrey: knowing the official number perfectly the evening before, USO, 402 reports 2017 to 2024 (`money/ceiling.txt`). *Net*: nothing at any of four exits (-8 to -38 hundredths of a percent a trade
+  after cost, beats 9 to 45 % of dealt copies). *Stocks*: +2, +9, -1, +39, and without 2020 about 0. A guess right to 0.5 loses in most pretend sets for *net*.
+- M2, Jeffrey: the hour after 10:30, 70 Wednesdays 2024 to 2026 (`money/hour.txt`): nothing either.
+- Limits: "surprise" here means against the number's own 13-week average. What traders expected is not in our data, and only a surprise against *that* should move the price.
+
+**2021, step 1 of the lock (gas carriers only, no oil number looked at)**
+
+- S1a: **NOT SOUND**, 778 against 917, within 2 ships in 53 % of weeks (`step0b_2021_first.txt`). The oil part stayed closed.
+  The hole: January to March -53 %, April to December -4 %. On two unfiltered days a third of the big ships of that time come with **every field blank but the ship number**.
+  Repair of the data, not of the rule: 1,798 ship numbers seen from April 2021 to December 2022 are kept whatever the other fields say (`known_ships.csv`). January to March is read again.

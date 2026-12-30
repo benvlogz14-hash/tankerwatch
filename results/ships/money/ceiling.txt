@@ -1,0 +1,33 @@
+402 reports, 2017-04-12 to 2024-12-18
+
+KNOWING NET IMPORTS PERFECTLY (gains in hundredths of a percent, after cost)
+  next open         right side 51% | both ways   -8 a trade (yearly score -0.38) | only buying   +6 against   +7 for buying every week | the third with the biggest surprise   +8 | beats 45.2% of dealt copies
+     without 2020   right side 51% | both ways   -6 a trade (yearly score -0.30) | only buying  +10 against   +9 for buying every week | the third with the biggest surprise   +8
+  report day close  right side 49% | both ways  -20 a trade (yearly score -0.61) | only buying  -20 against  -11 for buying every week | the third with the biggest surprise   -1 | beats 20.3% of dealt copies
+     without 2020   right side 49% | both ways  -12 a trade (yearly score -0.40) | only buying   -8 against   -6 for buying every week | the third with the biggest surprise  +18
+  1 day later       right side 48% | both ways  -31 a trade (yearly score -0.69) | only buying  -25 against   -5 for buying every week | the third with the biggest surprise   -0 | beats 9.1% of dealt copies
+     without 2020   right side 48% | both ways  -23 a trade (yearly score -0.56) | only buying  -17 against   -4 for buying every week | the third with the biggest surprise   +4
+  4 days later      right side 51% | both ways  -38 a trade (yearly score -0.47) | only buying  -22 against   +4 for buying every week | the third with the biggest surprise  -50 | beats 15.2% of dealt copies
+     without 2020   right side 52% | both ways   -6 a trade (yearly score -0.09) | only buying  +30 against  +31 for buying every week | the third with the biggest surprise   +8
+  A guess right to 0.5 / 0.3, both ways, after cost, 2,000 sets:
+    next open         middle   -9, better than nothing in 11% / middle  -10, better than nothing in 10%
+    report day close  middle  -10, better than nothing in 17% / middle  -10, better than nothing in 19%
+    1 day later       middle  -13, better than nothing in 22% / middle  -12, better than nothing in 23%
+    4 days later      middle  -21, better than nothing in 21% / middle  -16, better than nothing in 29%
+  By year, report day close, both ways: 2017 -16, 2018 +3, 2019 +27, 2020 -76, 2021 -50, 2022 +69, 2023 -67, 2024 -49
+
+KNOWING STOCKS PERFECTLY (gains in hundredths of a percent, after cost)
+  next open         right side 54% | both ways   +2 a trade (yearly score +0.11) | only buying  +19 against   +7 for buying every week | the third with the biggest surprise   +2 | beats 94.3% of dealt copies
+     without 2020   right side 54% | both ways   -1 a trade (yearly score -0.07) | only buying  +17 against   +9 for buying every week | the third with the biggest surprise  -10
+  report day close  right side 56% | both ways   +9 a trade (yearly score +0.28) | only buying   +8 against  -11 for buying every week | the third with the biggest surprise   +3 | beats 94.3% of dealt copies
+     without 2020   right side 56% | both ways   +1 a trade (yearly score +0.04) | only buying   +5 against   -6 for buying every week | the third with the biggest surprise  -15
+  1 day later       right side 53% | both ways   -1 a trade (yearly score -0.01) | only buying   +4 against   -5 for buying every week | the third with the biggest surprise  -15 | beats 70.5% of dealt copies
+     without 2020   right side 51% | both ways   -8 a trade (yearly score -0.20) | only buying   -3 against   -4 for buying every week | the third with the biggest surprise  -39
+  4 days later      right side 56% | both ways  +39 a trade (yearly score +0.49) | only buying  +53 against   +4 for buying every week | the third with the biggest surprise  +39 | beats 95.9% of dealt copies
+     without 2020   right side 56% | both ways   +5 a trade (yearly score +0.08) | only buying  +45 against  +31 for buying every week | the third with the biggest surprise  -41
+  A guess right to 0.5 / 0.3, both ways, after cost, 2,000 sets:
+    next open         middle   -5, better than nothing in 26% / middle   -7, better than nothing in 18%
+    report day close  middle   -4, better than nothing in 36% / middle   -6, better than nothing in 28%
+    1 day later       middle   -9, better than nothing in 27% / middle  -10, better than nothing in 28%
+    4 days later      middle   +6, better than nothing in 58% / middle   -1, better than nothing in 49%
+  By year, report day close, both ways: 2017 -30, 2018 +34, 2019 +58, 2020 +61, 2021 +0, 2022 -26, 2023 -64, 2024 +29
