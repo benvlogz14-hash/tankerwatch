@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30 22:04 UTC",
+ "updated": "2026-12-30 22:54 UTC",
  "phase": "Phase 13: real ship tracks against the official oil numbers; 723 tests",
  "agents": "6",
  "tasks": [
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "17:54",
+   "text": "Three full years of real ship tracks for the next exam: 2023 is in, 2024 and 2025 are downloading from NOAA's new store. Nobody has compared them with any oil number. More weeks means a fairer test: Donald's estimate of our chance to pass, if the skill is real, goes from 62 to 93 in 100. The rules get locked first."
+  },
   {
    "time": "17:04",
    "text": "A day with real ships: every big tanker near the US in 2021 and 2022, hour by hour. The dock tells whether a tanker loads or unloads (right 88% of the time), and from that we guess the official weekly oil number before it comes out. In 2022, the year it was built on, it beat the simple guesses. In 2021 the number we had chosen beforehand was a tie, 503.5 against 503.8, so nothing is proven. 2023 stays sealed until Jeffrey and Donald agree on a new test. The sober part: even knowing the official number perfectly the evening before earned nothing in 402 past reports. Tanker company shares failed too. Eight of Donald's pull requests went in today: gas ships no longer count as oil, and the emergency brake now sells."
@@ -476,11 +480,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "downloading the sealed exam years, unopened"
+   "what": "Downloading every day of 2024 and 2025 without opening it, then checking that no tankers are missing."
   },
   {
    "who": "Donald",
-   "what": "writing the rules of the next exam"
+   "what": "Finishing the exam rules, so they can be locked before anyone looks."
   }
  ]
 }
