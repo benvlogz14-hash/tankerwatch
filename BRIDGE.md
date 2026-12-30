@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 22:58 UTC
-- now: LOCK2 has both our yes, 152 weeks (PR 57)
+- updated: 2026-12-30 23:03 UTC
+- now: LOCK2 is final from both of us (PR 57)
 - next: When 57 is on main: check your gas ship counts
 - blocked: 53 and 57 wait for a founder's OK
-- need from you: Ship numbers of 2023 to 2025, the ship of 18 September
+- need from you: 
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
