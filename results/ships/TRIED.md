@@ -80,3 +80,7 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - Surprise = official number minus the stand-in. Entry, exits, cost and weeks as in M1. For *stocks* and *net*.
 - **One number decides:** *stocks*, stand-in B, evening before to the close of report day, both ways, after cost: above zero with and without 2020, and better than 99 % of 5,000 dealt copies.
   The other 15 combinations are shown and decide nothing.
+
+**M3, result: not passed** (`money/donald/expected.txt`, 402 weeks). *Stocks* against stand-in B, close of report day: +10 hundredths of a percent a trade, +5 without 2020, beats 95.9 % of dealt copies
+(mark: 99 %). Knowing the number perfectly goes with the day's price move at only 0.04 (1 would be always). *Net* loses at every exit, against every stand-in.
+Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels (the 13-week average by 4.6), a real survey may miss by less. So this doesn't prove that a real surprise is worth nothing.
