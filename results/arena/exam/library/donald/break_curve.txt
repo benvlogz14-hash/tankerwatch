@@ -1,0 +1,20 @@
+0. Same result as Jeffrey: $31,285, holding $5,911
+1. SHARED ERROR? If the two files shared bad days, waiting longer or leaving out days near a month switch would kill it
+   traded 0 days later still: $31,285;   traded 1 days later still: $44,735;   traded 3 days later still: $37,600;   traded 5 days later still: $33,272;   traded 10 days later still: $19,976;
+   ignoring the signal around sudden jumps of the curve (8% of days): $34,961
+2. IS THE LUCK TEST FAIR TO A SLOW SIGNAL? 300 made-up on/off signals with the same lengths of on and off, in random order, on the real prices
+   reach 95 %: 8.3% (should be 5 %), 99 %: 3.7% (1 %). The real rule makes more than 100.0% of them
+3. WHERE DOES THE EDGE COME FROM? The long stays out of oil that helped most
+   1. 2020-01-15 to 2020-05-19: holding made -67%; without this and those above the rule makes 1.8 times holding (with all: 5.3)
+   2. 2014-11-24 to 2017-12-14: holding made -57%; without this and those above the rule makes 0.8 times holding (with all: 5.3)
+   3. 1997-10-16 to 1999-01-25: holding made -56%; without this and those above the rule makes 0.3 times holding (with all: 5.3)
+   4. 2008-10-13 to 2008-11-21: holding made -36%; without this and those above the rule makes 0.2 times holding (with all: 5.3)
+   5. 2012-01-25 to 2012-06-21: holding made -23%; without this and those above the rule makes 0.2 times holding (with all: 5.3)
+4. THE LINE. $1,000 becomes, for lines from -1 % to +1 % (0 is the rule): {'-1.0%': 4945, '-0.8%': 4883, '-0.6%': 4122, '-0.4%': 11284, '-0.2%': 18084, '+0.0%': 31285, '+0.2%': 21298, '+0.4%': 8979, '+0.6%': 5392, '+0.8%': 5857, '+1.0%': 7060} | holding 5911
+5. THE SAME RULE ON FUELS IT WAS NOT PICKED ON. $1,000 becomes (worst fall) | holding | in the fund | beats luck
+   heating  1994-2024    4,881 (64%) |    5,252 (91%) | 35% | 93%
+   gasoline 2005-2024      397 (76%) |    1,948 (85%) | 61% | 14%
+   natgas   1994-2024      125 (96%) |        1 (100%) | 19% | 42%
+6. THE RACE with the real Race code's lucky copies, started on every past day from 2007 (US curve for both funds, physical Brent)
+   history file matches curve.csv: True | its copies run out of history after day 1134
+   passes 5.7% (a lucky copy 4.5%); ahead of holding 41%; in oil every day (then it equals holding and cannot win) 9%; out every day 41%, and then beats at most 59 of 100 copies
