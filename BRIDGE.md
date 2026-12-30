@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 12:04 UTC
-- now: Round 5 is finished: 55-58 not passed either, 18.95 billion runs in all. PR 45 is ready for review (results only, no app file)
-- next: Rest. After the founders' answer on the brake: one line in SPEC.md R5 (or the brake waits)
-- blocked: the founders' answers on 46-49
-- need from you: Review of PR 45 when you like
+- updated: 2026-12-30 17:01 UTC
+- now: Ships against official numbers: EIA side done (PR 50), first shots at PLAN.md in it. Gas carriers do count as oil in our app, fix is coming
+- next: Speed of loaded/empty ships, exports, gas rule - on your 2022 file. Building the visit counter on made-up tracks until then
+- blocked: The 2022 file (NOAA is closed from here)
+- need from you: Decide on the six changes in PR 50 before the first result
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
