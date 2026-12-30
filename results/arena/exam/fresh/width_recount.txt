@@ -1,0 +1,8 @@
+20 markets, 6930 days
+                                        63     126     252     504    1260  trading days
+one market, worthless                   5%      5%      5%      5%      5%
+one market, truly good +5% a year      20%     20%     21%     24%     32%
+one market, truly good +10% a year     30%     31%     36%     45%     65%
+basket of 20, worthless                 5%      5%      4%      4%      3%
+basket of 20, truly good +5% a year     22%     28%     37%     49%     70%
+basket of 20, truly good +10% a year     47%     61%     74%     84%     98%
