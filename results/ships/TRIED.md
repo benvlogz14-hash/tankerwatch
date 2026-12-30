@@ -41,3 +41,4 @@ together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18
 J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea). *Sea* is now worse than the 13-week average (248).
 - S0c, step 0 again, a ship without a size counted as a gas carrier at a gas terminal unless it is known to be shorter than 262 m: 1,003 against the EIA's 1,067 (was 866); within one
   ship in 52 % of weeks (was 6 %, blind guess 35 %). **Still not passed:** the mark was 80 %, and the yearly totals are within 5 % at one of the six terminals with more than 50 ships.
+- Lock: `LOCK.md`, written before 2021 was opened. J3 goes to 2021 and 2023 as it is. The self-test of `check.py` gives J3's numbers of 2022 again (680, 547, 250).
