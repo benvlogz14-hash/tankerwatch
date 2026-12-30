@@ -1,0 +1,8 @@
+fake42 with positions  1997-2005: invested 63%, says out 0%, in 0% | 2006-2015: invested 20%, says out 28%, in 1% | 2016-2020: invested 0%, says out 46%, in 4% | 2021-2026: invested 3%, says out 42%, in 1%
+fake42 prices only     1997-2005: invested 63%, says out 0%, in 57% | 2006-2015: invested 52%, says out 4%, in 31% | 2016-2020: invested 55%, says out 3%, in 37% | 2021-2026: invested 69%, says out 0%, in 36%
+fake44 with positions  1997-2005: invested 63%, says out 0%, in 26% | 2006-2015: invested 31%, says out 26%, in 11% | 2016-2020: invested 0%, says out 42%, in 1% | 2021-2026: invested 0%, says out 29%, in 0%
+fake44 prices only     1997-2005: invested 63%, says out 0%, in 22% | 2006-2015: invested 53%, says out 0%, in 30% | 2016-2020: invested 52%, says out 6%, in 29% | 2021-2026: invested 69%, says out 0%, in 22%
+real41 with positions  1997-2005: invested 100%, says out 0%, in 0% | 2006-2015: invested 48%, says out 27%, in 20% | 2016-2020: invested 0%, says out 21%, in 0% | 2021-2026: invested 9%, says out 12%, in 0%
+real41 prices only     1997-2005: invested 98%, says out 0%, in 13% | 2006-2015: invested 86%, says out 3%, in 9% | 2016-2020: invested 38%, says out 5%, in 11% | 2021-2026: invested 82%, says out 0%, in 5%
+real43 with positions  1997-2005: invested 100%, says out 0%, in 0% | 2006-2015: invested 48%, says out 27%, in 20% | 2016-2020: invested 0%, says out 21%, in 0% | 2021-2026: invested 9%, says out 12%, in 0%
+real43 prices only     1997-2005: invested 98%, says out 0%, in 13% | 2006-2015: invested 86%, says out 3%, in 9% | 2016-2020: invested 38%, says out 5%, in 11% | 2021-2026: invested 82%, says out 0%, in 5%

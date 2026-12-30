@@ -1,0 +1,31 @@
+20 markets: GAS_US GOLD SILVER COPPER PLAT PALLAD CORN WHEAT REDWHEAT SOYBEAN SOYMEAL SOYOIL RICE COCOA SUGAR11 COTTON2 OJ LIVECOW FEEDCOW LEANHOG
+
+passes the money verdict                    63     126     252     504     756    1260   trading days
+  one market 100-day average                0%      2%      3%      4%      5%      6%
+  one market worthless                      6%      6%      6%      6%      6%      5%
+  one market truly good, +3 % a year       13%     11%     11%     12%     14%     16%
+  one market truly good, +5 % a year       16%     15%     16%     19%     22%     27%
+  one market truly good, +10 % a year      25%     26%     31%     40%     49%     61%
+               average, 95 % range       0%-0%   1%-2%   2%-3%   2%-5%   3%-6%   4%-8%
+  basket     100-day average                4%      3%      5%      9%     13%     22%
+  basket     worthless                      5%      5%      5%      5%      4%      5%
+  basket     truly good, +3 % a year       12%     15%     20%     25%     30%     42%
+  basket     truly good, +5 % a year       19%     27%     36%     48%     55%     67%
+  basket     truly good, +10 % a year      44%     60%     74%     84%     90%     99%
+               average, 95 % range       2%-6%   1%-7%  1%-10%  1%-18%  1%-25%  7%-37%
+
+passes the fall verdict                    63     126     252     504     756    1260   trading days
+  one market 100-day average                0%      4%      4%      5%      5%      7%
+  one market worthless                      0%      4%      6%      6%      6%      6%
+  one market truly good, +3 % a year        0%      5%      7%      9%     10%     12%
+  one market truly good, +5 % a year        0%      5%      8%     11%     13%     16%
+  one market truly good, +10 % a year       0%      5%      9%     16%     20%     28%
+               average, 95 % range       0%-1%   3%-6%   2%-6%   3%-7%   3%-6%   5%-8%
+  basket     100-day average                5%      4%      4%      4%      7%      5%
+  basket     worthless                      6%      6%      6%      7%      7%      7%
+  basket     truly good, +3 % a year        9%     11%     14%     21%     25%     35%
+  basket     truly good, +5 % a year       12%     15%     21%     33%     38%     47%
+  basket     truly good, +10 % a year      18%     25%     38%     52%     58%     63%
+               average, 95 % range       1%-9%   1%-9%   0%-8%   1%-9%  1%-14%  0%-14%
+
+$1,000 in the basket 1997-2023: holding $1,804, 100-day average $1,350, middle copy $870

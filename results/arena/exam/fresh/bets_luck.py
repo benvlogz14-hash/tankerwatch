@@ -2,9 +2,9 @@
 python bets_luck.py PST outside.json FRESH real2.json"""
 import school as s,endless as e,sys,json,numpy as np,pandas as pd
 sc=s.make(sys.argv[1],sys.argv[2],sys.argv[3],0); g=json.load(open(sys.argv[4]))['best'][0][1]; n0=len(sc.meta)-sc.new; own=[i for i,m in enumerate(sc.meta) if m[0]=='+bets']; print(g)
-real={k:v.copy() for k,v in sc.f.items() if k in sc.M}; P=(('1997-2015',1997,2015),('2016-2026',2016,2026)); rng=np.random.default_rng(7)
+real={k:v.copy() for k,v in sc.f.items() if k in sc.M}; P=(('1997-2015',1997,2015),('2016-2026',2016,2026),('2016-2026, 2020 set equal to holding',2016,2026)); rng=np.random.default_rng(7)
 def run():
-    o=sc.lesson(g,2026)[0]; d=pd.concat([v[0].me-v[0].hold for v in o.values()],axis=1).mean(axis=1)['2016':]; y=d.groupby(d.index.year).sum(); return [e.marks(o,a,b) for _,a,b in P],y
+    o=sc.lesson(g,2026)[0]; d=pd.concat([v[0].me-v[0].hold for v in o.values()],axis=1).mean(axis=1)['2016':]; y=d.groupby(d.index.year).sum(); n={k:(v[0].assign(me=v[0].me.where(v[0].index.year!=2020,v[0].hold)),v[1]) for k,v in o.items()}; return [e.marks(n if '2020 set' in t else o,a,b) for t,a,b in P],y
 m,y=run(); R=[]
 def lucky(i):
     for k in real:

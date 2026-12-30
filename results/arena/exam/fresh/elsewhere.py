@@ -5,7 +5,7 @@ Two questions, both fixed before the first run:
 python elsewhere.py school PST OUT ID real|fake MINUTES   |   python elsewhere.py exam PST OUT"""
 import os; os.environ['TW_PACKS']=',+bets'
 import sys,json,glob,time,tempfile; from multiprocessing import get_context; import school as s,endless as e,numpy as np,pandas as pd; from facts import facts; from world import load
-B=json.load(open(s.H+'/data/bets_all.json')); GEN=dict(s.GENES)
+B={k:v for k,v in json.load(open(s.H+"/data/bets_all.json")).items() if k!=os.environ.get("TW_WITHOUT")}; GEN=dict(s.GENES)
 def make(pst,slide=None):
     sc=e.School(pst,'-',0); sc.M={};sc.f={};sc.X={};sc.yr={};sc.r={};sc.tr={};sc.cap={}; n0=len(sc.meta)
     for k,rows in B.items():

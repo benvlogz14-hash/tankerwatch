@@ -1,0 +1,35 @@
+19 markets, equal parts, exam 2016-2023
+  100-day average                    $    914 (hold 1,267) steady -0.18 (0.29) months 43% weeks 45% fall 24%
+
+A. TRANSPLANT of the oil rule
+  with own positions                 $  1,095 (hold 1,267) steady  0.18 (0.29) months 50% weeks 52% fall 17%
+  twin, prices only                  $  1,169 (hold 1,267) steady  0.24 (0.29) months 51% weeks 51% fall 26%
+   beats wrong days: 77% in steadiness, 78% in money (middle $1,012, 0.03)
+  A: not real
+
+B. SCHOOLS
+real57: 9,557 lessons, 2,319,167,379 runs {'slowest': 252, 'fastest': 3, 'kinds': 'gap wild', 'cuts': 'coarse', 'ahead': 42, 'voters': 100, 'certain': 0.45, 'judge': 'proof', 'memory': 0.85, 'use': 'in only on rise', 'trend': 'above 100-day', 'size': 'full', 'need': 600, 'packs': '+bets'}
+  practice 2009-2015                 $  1,356 (hold 1,157) steady  0.97 (0.18) months 50% weeks 49% fall 7%
+  exam with positions                $    981 (hold 1,267) steady -0.10 (0.29) months 39% weeks 40% fall 10%
+  twin, prices only                  $    975 (hold 1,267) steady -0.14 (0.29) months 33% weeks 39% fall 9%
+    packs {'none': (3919, 0.31), '+bets': (5638, 0.3)}
+   beats wrong days: 69% in steadiness, 63% in money (middle $972, -0.16)
+real55: 9,802 lessons, 2,352,146,249 runs {'slowest': 252, 'fastest': 3, 'kinds': 'gap wild', 'cuts': 'coarse', 'ahead': 42, 'voters': 100, 'certain': 0.45, 'judge': 'proof', 'memory': 0.85, 'use': 'in only on rise', 'trend': 'above 100-day', 'size': 'full', 'need': 600, 'packs': '+bets'}
+  practice 2009-2015                 $  1,356 (hold 1,157) steady  0.97 (0.18) months 50% weeks 49% fall 7%
+  exam with positions                $    981 (hold 1,267) steady -0.10 (0.29) months 39% weeks 40% fall 10%
+  twin, prices only                  $    975 (hold 1,267) steady -0.14 (0.29) months 33% weeks 39% fall 9%
+    packs {'none': (4290, 0.31), '+bets': (5512, 0.3)}
+   beats wrong days: 69% in steadiness, 63% in money (middle $972, -0.16)
+fake58: 9,504 lessons, 2,141,588,135 runs {'slowest': 252, 'fastest': 42, 'kinds': 'gap wild', 'cuts': 'coarse', 'ahead': 42, 'voters': 200, 'certain': 0.45, 'judge': 'proof', 'memory': 0.85, 'use': 'in only on rise', 'trend': 'above 100-day', 'size': 'full', 'need': 600, 'packs': '+bets'}
+  practice 2009-2015                 $  1,355 (hold 1,157) steady  1.01 (0.18) months 48% weeks 48% fall 7%
+  exam with positions                $    988 (hold 1,267) steady -0.06 (0.29) months 40% weeks 42% fall 10%
+  twin, prices only                  $    979 (hold 1,267) steady -0.12 (0.29) months 36% weeks 36% fall 9%
+    packs {'none': (4990, 0.3), '+bets': (4514, 0.29)}
+fake56: 7,286 lessons, 2,798,971,966 runs {'slowest': 252, 'fastest': 3, 'kinds': 'move gap place wild', 'cuts': 'coarse', 'ahead': 21, 'voters': 100, 'certain': 0.3, 'judge': 'size', 'memory': 0.85, 'use': 'in only on rise', 'trend': 'none', 'size': 'full', 'need': 60, 'packs': '+bets'}
+  practice 2009-2015                 $  1,436 (hold 1,157) steady  0.96 (0.18) months 58% weeks 52% fall 10%
+  exam with positions                $    978 (hold 1,267) steady -0.27 (0.29) months 32% weeks 26% fall 3%
+  twin, prices only                  $    975 (hold 1,267) steady -0.33 (0.29) months 26% weeks 26% fall 3%
+    packs {'none': (790, 0.26), '+bets': (6496, 0.31)}
+
+runs: 9,611,873,729
+B: not passed {'money over holding': False, 'steadier than holding': False, 'steadier than 100-day': True, 'beats twin': True, 'real above fake': False}

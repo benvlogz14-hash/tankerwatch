@@ -7,9 +7,16 @@ from facts import facts
 PACKS=['','+world','+countries','+bets','+world +countries','+world +bets','+countries +bets','+world +countries +bets']          # ports start in 2019, after the practice years: tested apart in ports.py
 PACKS=os.environ['TW_PACKS'].split(',') if 'TW_PACKS' in os.environ else PACKS        # e.g. TW_PACKS=,+bets : only prices and CFTC positions
 GENES={**e.GENES,'packs':PACKS,'cuts':['coarse','middle'],'fastest':[3,10,42],'voters':[100,200,500,1500,5000]}
+def slide(a,meta,shift):
+    """Slide the new facts to other days, each pack only inside the days that have it. Sliding everything also moves the empty early years into the exam years, and a fake pupil without data is no rival. TW_OLD_SLIDE=1: as in round 4."""
+    if os.environ.get('TW_OLD_SLIDE'): return np.roll(a,int(shift*len(a)),0)
+    a=a.copy()
+    for k in dict.fromkeys(m[0] for m in meta):
+        own=[i for i,m in enumerate(meta) if m[0]==k]; on=np.flatnonzero(a[:,own].any(1)); a[np.ix_(on,own)]=np.roll(a[np.ix_(on,own)],int(shift*len(on)),0)
+    return a
 def make(pst,outp,fresh,shift):
     sc=e.School(pst,outp,0); n0=len(sc.meta)
-    for k,p in sc.M.items(): a,m=facts(fresh,p.index); a=np.roll(a,int(shift*len(a)),0) if shift else a; sc.f[k]=np.hstack([sc.f[k],a])
+    for k,p in sc.M.items(): a,m=facts(fresh,p.index); a=slide(a,m,shift) if shift else a; sc.f[k]=np.hstack([sc.f[k],a])
     sc.meta=list(sc.meta)+m; sc.X={}; sc.shift=shift; sc.new=len(m); return sc
 def grade(m,years): return m['steady']-m['hold_steady']+10*np.log(m['money']/m['hold'])/years
 if __name__=='__main__':

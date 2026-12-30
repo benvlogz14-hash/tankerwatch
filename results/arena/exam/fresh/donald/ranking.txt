@@ -1,0 +1,6 @@
+20 markets
+            1997-2010                              2011-2023                              worst fall
+all 20      $1,839                                 $947                                   46%
+strength    $2,690 beats  89% (middle $1,520)      $795   beats  48% (middle $823)        66%   not passed
+slope       $4,757 beats  96% (middle $1,587)      $1,194 beats  86% (middle $852)        51%   not passed
+both        $5,253 beats  97% (middle $1,831)      $1,442 beats  90% (middle $887)        47%   not passed

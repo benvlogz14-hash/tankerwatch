@@ -1,0 +1,19 @@
+20 markets: GAS_US GOLD SILVER COPPER PLAT PALLAD CORN WHEAT REDWHEAT SOYBEAN SOYMEAL SOYOIL RICE COCOA SUGAR11 COTTON2 OJ LIVECOW FEEDCOW LEANHOG
+
+passes the money verdict                    63     126     252     504     756    1260   trading days
+  basket     100-day average                3%      4%      8%     11%     12%     19%
+  basket     worthless                      5%      5%      4%      5%      4%      3%
+  basket     truly good, +3 % a year       13%     16%     21%     27%     34%     40%
+  basket     truly good, +5 % a year       22%     30%     40%     51%     56%     64%
+  basket     truly good, +10 % a year      49%     64%     77%     83%     90%     98%
+               average, 95 % range       1%-6%   0%-8%  2%-13%  3%-21%  1%-25%  6%-33%
+
+passes the fall verdict                    63     126     252     504     756    1260   trading days
+  basket     100-day average                5%      5%      7%      8%      8%      2%
+  basket     worthless                      6%      6%      6%      8%      8%      8%
+  basket     truly good, +3 % a year        9%     12%     15%     24%     28%     39%
+  basket     truly good, +5 % a year       12%     16%     23%     36%     41%     50%
+  basket     truly good, +10 % a year      20%     27%     40%     54%     59%     66%
+               average, 95 % range       2%-9%  1%-10%  2%-14%  1%-16%  0%-16%   0%-5%
+
+$1,000 in the basket 1997-2023: holding $2,145, 100-day average $1,524, middle copy $910

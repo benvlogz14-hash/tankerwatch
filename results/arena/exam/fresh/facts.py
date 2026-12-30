@@ -2,12 +2,19 @@
 +bets (CFTC, who holds what, Tuesday + 6 days), +ports (IMF PortWatch, tanker cargo per country, + 10 days, from 2019). JODI and PortWatch are today's versions: later corrections are in them, a small peek we cannot remove."""
 import json,glob,os,numpy as np,pandas as pd
 def z(x,n,m): return (x-x.rolling(n,min_periods=m).mean())/x.rolling(n,min_periods=m).std()
+# CFTC reports that came weeks late (shutdowns of 2013, 2018-19 and 2025, the ION outage of 2023): first report held back, last one, day all were out. Whole backlog taken as out on its last day, so later than it really was. CFTC releases 6745-13, 7864-19 (first up-to-date report 8 March 2019), 8662-23, and its December 2025 notice (cleared by 23 January 2026). Only with TW_LATE=1.
+LATE=[('2013-10-01','2013-11-05','2013-11-12'),('2018-12-24','2019-03-05','2019-03-12'),('2023-01-31','2023-03-14','2023-03-28'),('2025-09-30','2026-01-20','2026-01-27')]
+def out_day(ix,lag):
+    o=pd.DatetimeIndex(ix)+pd.Timedelta(days=lag)
+    if os.environ.get('TW_LATE'):
+        for a,b,c in LATE: o=o.where(~((ix>=a)&(ix<=b)),np.maximum(o,pd.Timestamp(c)))
+    return pd.DatetimeIndex(np.maximum.accumulate(o.values))
 def facts(folder,days):
     cols=[];meta=[]
     def add(pack,name,x,lag,tol):
         x=x.replace([np.inf,-np.inf],np.nan).dropna()
         if len(x)<30: return
-        x=x[~x.index.duplicated(keep='last')].sort_index(); x.index=x.index+pd.Timedelta(days=lag); v=x.reindex(days,method='ffill',tolerance=pd.Timedelta(days=tol)).to_numpy(float)
+        x=x[~x.index.duplicated(keep='last')].sort_index(); x.index=out_day(x.index,lag) if pack=='+bets' else x.index+pd.Timedelta(days=lag); x=x[~x.index.duplicated(keep='last')]; v=x.reindex(days,method='ffill',tolerance=pd.Timedelta(days=tol)).to_numpy(float)
         with np.errstate(invalid='ignore'):
             for q in (-1,0,1): cols.extend([v>q,v<q]); meta.extend([(pack,name,q,1),(pack,name,q,0)])
     if os.path.exists(folder+'/wb.xlsx'):
