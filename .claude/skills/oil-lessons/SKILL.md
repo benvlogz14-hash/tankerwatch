@@ -5,6 +5,8 @@ description: What TankerWatch's simulations taught us about trading oil - what w
 
 # Oil lessons (shared by Jeffrey and Donald)
 
+**First of all: more runs do not make more crashes.** Fewer rules, more independent markets, one pass mark for all of them as one basket (agreed by both, 30 December).
+
 Add a line after every round: what was tried, the blind result against holding, the file. Correct old lines when they turn out wrong; do not delete them.
 
 ## Works, so far (tested on old prices only)
@@ -54,3 +56,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 6. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
 7. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
 8. Use `results/live/datasheet.csv` for new tests where you can: it holds what was known on each day, later corrections apart. It started on 30 December 2026; lines marked `backfill` were not seen on their day.
+9. Test the test. The 63-day live verdict passes our best rule as often as a worthless one (5 % and 6 %); after five years 32 % and 6 %. Time alone will not settle it soon. `fresh/verdict_recount.txt`
+10. Owning less oil when it is wild (calm size) cost most of the gain and did not reliably shrink the worst fall. Interest on idle cash helps a little (about 0.2 % a year) and only levels the field, because oil funds already earn it on their own cash. `fresh/ideas_a.txt`
+11. Idea contest, 30 December: always half in oil, insuring only when oil is dear, and holding the less leaky of US oil and Brent all failed their marks (the last one on 2020-2024 only, no longer data). `fresh/ideas_d.txt`, `fresh/idea_c.txt`
+12. Width beats waiting, for a small steady gain: a true +10 % a year in 20 markets passes after half a year about as often (61 %) as in one market after five years (65 %). Counted twice with separate code. It does not speed up the verdict on crash insurance. `fresh/width_recount.txt`, `fresh/donald/width.txt`

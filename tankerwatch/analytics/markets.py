@@ -65,7 +65,7 @@ INSTRUMENTS: dict[str, tuple[str, str, float, float, float]] = {
     "FRO": ("Frontline", "Tanker owners", 19.8, 0.15, 0.024),
     "STNG": ("Scorpio Tankers", "Tanker owners", 52.1, 0.12, 0.023),
     "DHT": ("DHT Holdings", "Tanker owners", 11.4, 0.14, 0.021),
-    "EURN": ("Euronav", "Tanker owners", 16.5, 0.12, 0.020),
+    "CMBT": ("CMB.TECH (was Euronav)", "Tanker owners", 16.5, 0.12, 0.020),
     "INSW": ("International Seaways", "Tanker owners", 43.0, 0.14, 0.022),
     "TNK": ("Teekay Tankers", "Tanker owners", 45.0, 0.14, 0.023),
 }

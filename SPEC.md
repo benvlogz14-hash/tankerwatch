@@ -192,7 +192,7 @@ WS /ws  -> JSON {topic, data}
 - READABILITY: base UI font 13.5px (never below 12px), line-height 1.45, tiles/table rows with 8–10px padding, max 6 tiles per row,
   high contrast (black on #F0F0F0/#FFF), muted text #4A4A4A not lighter. Settings has a "Large text" toggle (+15%) stored in localStorage.
 - NEW SCREEN #markets ("TANKER.WATCH / MARKETS"): watchlist of oil-exposed equities + oil instruments with LIVE INTERACTIVE charts in the
-  retro style. Default watchlist: CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, EURN, INSW, TNK.
+  retro style. Default watchlist: CL=F, BZ=F, USO, BNO, XOM, CVX, SHEL, BP, TTE, COP, OXY, VLO, MPC, PSX, FRO, STNG, DHT, CMBT, INSW, TNK.
   Left: ticker table (symbol, last, change %, sparkline). Right: main chart for the selected symbol with crosshair + hover readout
   (time, O/H/L/C, volume), mouse-wheel zoom + drag pan, range buttons 1D 1W 1M 3M 1Y, candle/line toggle, overlay of the TankerWatch signal
   (shaded long/short bands). Live updates over /ws topic 'price'. Prices connector must fetch the whole watchlist (config

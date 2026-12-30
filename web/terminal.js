@@ -9,7 +9,7 @@
     settings: ['settings', 'options', 'preferences'], markets: ['markets', 'market', 'prices', 'charts', 'chart'], compare: ['compare', 'comparison'], tracker: ['tracker'], news: ['news', 'headlines'], simulation: ['simulation', 'simulations', 'simulator', 'research', 'run simulation']};
   const SYMBOLS = {'CL=F': ['wti', 'crude', 'crude oil', 'oil', 'oil price', 'us oil'], 'BZ=F': ['brent'], USO: ['uso', 'oil fund'], BNO: ['bno', 'brent fund'], XOM: ['xom', 'exxon', 'exxonmobil'], CVX: ['cvx', 'chevron'],
     SHEL: ['shel', 'shell'], BP: ['bp'], TTE: ['tte', 'total', 'totalenergies'], COP: ['cop', 'conoco', 'conocophillips'], OXY: ['oxy', 'occidental'], VLO: ['vlo', 'valero'], MPC: ['mpc', 'marathon'], PSX: ['psx', 'phillips 66'],
-    FRO: ['fro', 'frontline'], STNG: ['stng', 'scorpio'], DHT: ['dht'], EURN: ['eurn', 'euronav'], INSW: ['insw', 'international seaways'], TNK: ['tnk', 'teekay']};
+    FRO: ['fro', 'frontline'], STNG: ['stng', 'scorpio'], DHT: ['dht'], CMBT: ['cmbt', 'cmb tech', 'euronav', 'eurn'], INSW: ['insw', 'international seaways'], TNK: ['tnk', 'teekay']};
   const RANGES = [['1d', /\b(1d|1 day|one day|today|day)\b/], ['1w', /\b(1w|1 week|one week|week)\b/], ['3m', /\b(3m|3 months?|three months?|quarter)\b/], ['1m', /\b(1m|1 month|one month|month)\b/], ['1y', /\b(1y|1 year|one year|year)\b/]];
   const TOPICS = {opec: ['opec', 'saudi'], conflict: ['conflict', 'war', 'attacks', 'attack'], sanctions: ['sanctions', 'sanction'], stocks: ['inventories', 'inventory', 'stockpiles', 'oil stocks'], outage: ['outages', 'outage', 'pipelines'],
     shipping: ['shipping', 'freight'], demand: ['demand', 'china']};

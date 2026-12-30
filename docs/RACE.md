@@ -7,6 +7,10 @@
 - **Days 1 to 10** only check the machinery: prices arrive, no day is missed, no wild jumps.
 - **Day 63** gives the verdict, once: more money than holding, and better than at least 95 of 100 lucky copies. Fixed before the start.
 
+**A pass on day 63 is no reason for real money, and a fail is no reason to drop a rule** (Donald's question, `results/arena/exam/fresh/verdict_recount.txt`, counted twice with separate code).
+On old prices our best rule, the week-ahead call, passes this verdict in 5 % of 63-day stretches, and a worthless copy in 6 %. After a year it is 10 % against 6 %, after five years 32 % against 6 %.
+In stretches without an oil crash it almost never passes (2 % or less). The 63 days test the machinery, not the rule.
+
 **What to expect** (3.4 million rehearsed races, started on every day from 2007 to April 2024, `results/arena/exam/rehearsal.txt`; they overlap, so they are not
 independent): after two weeks a rule is ahead of holding only about 3 times in 10, because it owns less oil and oil often rises. Its strength is losing
 less in crashes. About 1 race in 10 passes on day 63, against 1 in 20 for a lucky copy.

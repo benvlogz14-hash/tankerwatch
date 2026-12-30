@@ -1,0 +1,26 @@
+
+PASSES the verdict
+                        63     126     252     504     756    1260  trading days
+week-ahead call       4.9%    6.5%    9.9%   15.2%   22.3%   31.9%
+100-day average       0.3%    1.7%    5.1%   11.5%   12.1%   10.9%
+worthless             5.8%    6.1%    6.2%    6.3%    6.3%    6.3%
+
+ahead of holding
+                        63     126     252     504     756    1260  trading days
+week-ahead call      17.7%   24.5%   34.9%   46.3%   52.6%   73.6%
+100-day average      28.8%   32.2%   36.2%   43.2%   48.1%   56.8%
+worthless            20.2%   27.3%   34.4%   36.4%   36.4%   36.6%
+
+exactly like holding
+                        63     126     252     504     756    1260  trading days
+week-ahead call      52.0%   33.8%   14.2%    3.0%    0.3%    0.0%
+100-day average      17.7%    6.5%    0.3%    0.0%    0.0%    0.0%
+worthless            52.0%   34.5%   15.7%    3.8%    0.2%    0.0%
+
+week-ahead call passes, stretch with a crash in it / without
+     63 days:  19.6% /   2.0%
+    126 days:  26.1% /   1.9%
+    252 days:  34.3% /   1.8%
+    504 days:  40.7% /   0.1%
+    756 days:  43.9% /   0.3%
+   1260 days:  45.8% /   0.1%
