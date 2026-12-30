@@ -1,22 +1,22 @@
 {
  "days": {
-  "2026-12-28": {
-   "saved": "2026-12-29T22:16:33+00:00",
-   "late": true,
+  "2026-12-29": {
+   "saved": "2026-12-30T00:02:49+00:00",
+   "late": false,
    "USO": {
-    "price": 135.5,
+    "price": 133.13,
     "hold": 1.0,
-    "calm_down": 0.5264,
-    "calm_market": 0.7094,
+    "calm_down": 0.5247,
+    "calm_market": 0.6688,
     "new_high": 0.0,
     "week": 1.0,
     "curve": 1.0
    },
    "BNO": {
-    "price": 59.16,
+    "price": 58.32,
     "hold": 1.0,
-    "calm_down": 0.4907,
-    "calm_market": 0.5882,
+    "calm_down": 0.4887,
+    "calm_market": 0.5596,
     "new_high": 0.0,
     "week": 1.0,
     "curve": 1.0
@@ -27,17 +27,17 @@
    }
   }
  },
- "start": "2026-12-28",
+ "start": "2026-12-29",
  "mix": {
-  "2026-12-28": {
-   "saved": "2026-12-29T22:38:54+00:00",
-   "late": true,
+  "2026-12-29": {
+   "saved": "2026-12-30T00:02:49+00:00",
+   "late": false,
    "oil_wish": false,
    "prices": {
-    "oil": 135.5,
-    "stocks": 738.58,
-    "bonds": 79.67,
-    "gold": 329.02
+    "oil": 133.13,
+    "stocks": 736.27,
+    "bonds": 79.45,
+    "gold": 324.24
    }
   }
  }
