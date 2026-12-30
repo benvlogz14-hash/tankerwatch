@@ -1,0 +1,12 @@
+2022: 396 days in the file, thinnest day 47% of a normal one
+our count: all terminals together: exact 30%, within 1 66%, within 2 96% | one terminal, one week: exact 76%, within 1 99% | year 1041 against 1067
+of these with a known length: 989
+                ours  EIA   off
+Sabine Pass      385  401   -4%
+Cameron          170  183   -7%
+Corpus Christi   200  206   -3%
+Freeport          98   93   +5%
+Calcasieu Pass    87   79  +10%
+Cove Point        68   70   -3%
+Elba Island       33   35   -6%
+whole year -2.4%, within 2 in 96% of 50 weeks  ->  sound

@@ -1,0 +1,38 @@
+1. AVERAGE MISS OF THE SIMPLE GUESSES, thousand barrels a day (2018-2021 | 2022)
+imports  last:  481 |  489   year:  824 |  493   avg4:  381 |  383   avg13:  430 |  338  
+sea      last:  397 |  358   year:  800 |  429   avg4:  329 |  272   avg13:  364 |  249  
+exports  last:  499 |  801   year:  812 |  966   avg4:  411 |  565   avg13:  397 |  556  
+net      last:  700 | 1009   year: 1324 | 1071   avg4:  557 |  772   avg13:  570 |  723  
+net_sea  last:  654 |  932   year: 1361 | 1082   avg4:  531 |  710   avg13:  537 |  657  
+
+2. A BLEND OF THE SAME PAST NUMBERS, weights fitted on 2018-2021, tried on 2022
+imports   367  against  383 for the best of the plan's three
+sea       267  against  272 for the best of the plan's three
+exports   565  against  565 for the best of the plan's three
+net       733  against  772 for the best of the plan's three
+net_sea   689  against  710 for the best of the plan's three
+
+3. HOW FAR SHIPS CAN GET. The swing around the 4-week average (standard deviation), 2018-2022
+    imports 487 sea 417 exports 557 net 758 net_sea 721 canada 263
+    Ships that count the sea perfectly, Canada guessed: 0.84 right on imports, 0.94 on net
+
+4. DOES IT REACH THE STOCKS NUMBER? Weekly change of commercial stocks and of net imports, 2018-2022
+    moves with the stocks number: net +0.57 imports +0.35 exports -0.47 adjustment +0.15
+
+5. HOW OFTEN DOES THE PLAN'S MARK LET THROUGH? 52 weeks, made-up ships, guess = 4-week average + share * ships
+imports  right to 0: beats the three   5%, passes   1% | with the 13-week average as a fourth: beats   3%, passes   2%
+imports  right to 0.3: beats the three  56%, passes  38% | with the 13-week average as a fourth: beats  48%, passes  36%
+imports  right to 0.5: beats the three  94%, passes  86% | with the 13-week average as a fourth: beats  90%, passes  85%
+imports  right to 0.7: beats the three 100%, passes 100% | with the 13-week average as a fourth: beats 100%, passes 100%
+exports  right to 0: beats the three   5%, passes   1% | with the 13-week average as a fourth: beats   2%, passes   1%
+exports  right to 0.3: beats the three  64%, passes  39% | with the 13-week average as a fourth: beats  45%, passes  34%
+exports  right to 0.5: beats the three  95%, passes  86% | with the 13-week average as a fourth: beats  89%, passes  87%
+exports  right to 0.7: beats the three 100%, passes 100% | with the 13-week average as a fourth: beats 100%, passes 100%
+net      right to 0: beats the three   5%, passes   1% | with the 13-week average as a fourth: beats   2%, passes   1%
+net      right to 0.3: beats the three  51%, passes  31% | with the 13-week average as a fourth: beats  44%, passes  32%
+net      right to 0.5: beats the three  94%, passes  88% | with the 13-week average as a fourth: beats  88%, passes  84%
+net      right to 0.7: beats the three 100%, passes 100% | with the 13-week average as a fourth: beats 100%, passes 100%
+
+6. FIRST PUBLISHED AGAINST TODAY'S PAGE (needs www.eia.gov)
+imports  314 weeks, 0 differ by more than 1, largest 0: 
+exports  314 weeks, 0 differ by more than 1, largest 0: 

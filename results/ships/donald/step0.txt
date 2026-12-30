@@ -1,0 +1,25 @@
+blind (average of the 4 weeks before): all terminals together: exact 17%, within 1 35%, within 2 57% | one terminal, one week: exact 47%, within 1 94% | year 981.0 against 973
+perfect counting, their clock and ours 6 hours apart: within 1 86%, within 2 97%
+perfect counting, their clock and ours 12 hours apart: within 1 70%, within 2 90%
+perfect counting, their clock and ours 24 hours apart: within 1 53%, within 2 76%
+
+ships at the terminals and the share with the shape of a gas carrier
+                calls  ships  gas_shape
+place                                  
+Calcasieu Pass     83     49       1.00
+Cameron           169     62       1.00
+Corpus Christi    189     84       1.00
+Cove Point         63     40       1.00
+Elba Island        31     21       1.00
+Freeport          201    127       0.46
+Sabine Pass       350    143       1.00
+
+our count: all terminals together: exact 0%, within 1 6%, within 2 26% | one terminal, one week: exact 57%, within 1 86% | year 866 against 1067
+                ours  EIA
+Sabine Pass      306  401
+Cameron          149  183
+Corpus Christi   172  206
+Freeport          76   93
+Calcasieu Pass    80   79
+Cove Point        55   70
+Elba Island       28   35
