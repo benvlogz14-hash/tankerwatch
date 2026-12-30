@@ -273,6 +273,8 @@ anything earlier in this file that conflicts.
   key input is missing or stale (live: positions > 30 min, prices > 15 min in market hours, signal > 24 h) → no trade,
   no suggestion, a `briefing_failed` event with the reasons. The briefing is stored with the order
   (`orders.briefing_json`) and shown in the UI as the "why" of each trade.
+  Exception, and only this one: the emergency brake (max drawdown, and R4 at zero) sells without a briefing. It never buys, and after it the bot stays off
+  until a founder switches it on again (Ryan, 30 December 2026).
 - **R6 Practice protocol.** Weeks 1–2: health check (runs cleanly, every rule followed, each decision explained);
   P&L too early to judge. Then ≥ 3 months on REAL data (live AIS + live prices), longer if inconclusive. Benchmark:
   buy-and-hold USO. Metrics: total return, max drawdown, Sharpe, hit rate, vs benchmark. The clock starts when real
