@@ -1,0 +1,20 @@
+dir         -1   0      1
+W                        
+Aframax  238.0 NaN  335.0
+Suezmax  360.0 NaN  333.0
+VLCC     509.0 NaN  378.0
+
+3027 cargoes, 38% with a typed change. A week on average: loaded 1,054, unloaded 1,355 thousand barrels a day; EIA: exports 3,532, imports by sea 2,816
+
+How well do the ships move with the official number (swing around the 4-week average; 1 = perfectly, 0 = not at all; chance alone reaches 0.28 in 1 of 20)
+  exports, barrels          ships a week early -0.16 | same week +0.47 | a week late +0.18 | plain level +0.57
+  exports, ships            ships a week early -0.16 | same week +0.48 | a week late +0.13 | plain level +0.53
+  imports by sea, barrels   ships a week early -0.02 | same week +0.27 | a week late -0.34 | plain level +0.28
+  imports by sea, ships     ships a week early +0.03 | same week +0.29 | a week late -0.35 | plain level +0.27
+  net, barrels              ships a week early -0.16 | same week +0.50 | a week late -0.06 | plain level +0.50
+  net, ships                ships a week early -0.20 | same week +0.54 | a week late -0.11 | plain level +0.48
+
+Average miss, thousand barrels a day (weeks 2022-02-04 to 2022-12-23)
+  exports  4-week  587 | 13-week  578 | ships: 4-week + half  563 | 13-week + half  549
+  sea      4-week  271 | 13-week  248 | ships: 4-week + half  260 | 13-week + half  245
+  net      4-week  780 | 13-week  729 | ships: 4-week + half  732 | 13-week + half  687

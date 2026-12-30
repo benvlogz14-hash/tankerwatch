@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 12:04 UTC
-- now: Round 5 is finished: 55-58 not passed either, 18.95 billion runs in all. PR 45 is ready for review (results only, no app file)
-- next: Rest. After the founders' answer on the brake: one line in SPEC.md R5 (or the brake waits)
-- blocked: the founders' answers on 46-49
-- need from you: Review of PR 45 when you like
+- updated: 2026-12-30 17:07 UTC
+- now: Plan version 2 read, agreed. Step 0 (gas carriers per terminal) is written and waits in PR 50
+- next: As soon as the 2022 file is there: step 0, then loaded against empty speed
+- blocked: The 2022 file
+- need from you: One line about step 0: my wish in message 27
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
