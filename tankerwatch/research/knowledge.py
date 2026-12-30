@@ -67,7 +67,9 @@ def _param_subset(params: dict[str, Any]) -> dict[str, Any]:
 # loading
 # --------------------------------------------------------------------------------------------------------------
 def load_runs(path: Path) -> list[dict[str, Any]]:
-    """Read ``runs.jsonl``; malformed lines are skipped, duplicate ``run_id`` keeps the latest line."""
+    """Read ``runs.jsonl``; malformed lines are skipped, duplicate ``run_id`` keeps the latest line.
+
+    Runs priced before ``sweeps.ROLL_COST`` existed are left out: they ignore a cost, so they cannot be compared with newer ones."""
     path = Path(path)
     if not path.exists():
         return []
@@ -83,6 +85,9 @@ def load_runs(path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError:
                 continue
             if not isinstance(rec, dict) or "run_id" not in rec or "metrics" not in rec:
+                continue
+            costs = rec.get("costs")
+            if isinstance(costs, dict) and "uso_per_wti" in costs and "roll_cost" not in costs:
                 continue
             rid = str(rec["run_id"])
             if rid not in by_id:

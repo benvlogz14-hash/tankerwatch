@@ -75,7 +75,9 @@ before `t` with `analytics.signals.signal_from_frame` (the same walk-forward con
 break R1/R2). The account then follows:
 
 * **R1/R2** cash instrument, long-only, whole shares: traded instrument is a USO proxy = `WTI close × 1.1`
-  (`sweeps.USO_PER_WTI`, fixed ratio, as in the simulator). `value > entry_threshold` and feed fresh -> buy up to `max_gross_pct` of equity (`sizing`
+  (`sweeps.USO_PER_WTI`) less 8.8 % a year (`sweeps.ROLL_COST`), the average cost of the fund's monthly contract
+  switch from April 2006 to April 2024. Real years varied widely, and holding pays this cost while cash does not, so part of any lead over holding is built in.
+  Runs saved without `costs.roll_cost` used the old price and are left out of the findings. `value > entry_threshold` and feed fresh -> buy up to `max_gross_pct` of equity (`sizing`
   `binary` = full cap, `scaled` = cap x min(1, value)); `value < exit_threshold` -> sell everything to cash
   (after `hold_min_days`). A buy never spends more cash than there is.
 * **R3** whole-account ceiling: grid values of `max_gross_pct` are <= 1.0 and hard-clamped; if a price move

@@ -391,7 +391,8 @@
       h('h3', {style: 'margin:0'}, 'The runs'), h('div', {class: 'bar'}, h('label', {}, 'Show ', s.limit), s.shown), s.runs);
     root.replaceChildren(h('div', {class: 'tw-rs'},
       h('div', {class: 'warn', role: 'note'}, h('p', {}, h('b', {}, 'These are simulations on past or made-up prices. They do not predict profit.')),
-        h('p', {}, 'When thousands of runs are tried, the best one is partly luck. Trust settings that do well across many runs, not the single top result.')),
+        h('p', {}, 'When thousands of runs are tried, the best one is partly luck. Trust settings that do well across many runs, not the single top result.'),
+        h('p', {}, h('b', {}, 'USO here is not the real fund\'s price. '), 'It is worked out from the oil price, less 8.8% a year for the cost of swapping oil contracts every month. That is an average from 2006 to 2024: some years cost far more, and some paid the fund instead. Sitting in cash avoids that cost, so part of any lead over holding USO is built in. Older runs saved before this was added leave the cost out.')),
       s.err, s.empty, s.full));
     s.timer = setInterval(load, 30000);
     return load();

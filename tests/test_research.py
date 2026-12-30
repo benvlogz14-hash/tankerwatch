@@ -229,6 +229,22 @@ def test_trim_that_closes_the_position_counts_as_a_round_trip_win():
     assert m["final_equity"] > 3.0 * price0
 
 
+def test_holding_pays_the_monthly_switch_cost_and_cash_does_not():
+    frame = _synthetic_frame().copy()
+    frame["close"] = 70.0 + 0.01 * (np.arange(len(frame)) % 2)           # oil goes nowhere (and is never a stale feed)
+    p = {"weights_profile": "default", "lookback_days": 20, "entry_threshold": 9.0, "exit_threshold": 0.0,
+         "hold_min_days": 0, "max_gross_pct": 1.0, "sizing": "binary"}     # never buys
+    m = sweeps.research_backtest(frame, p, days=40)["metrics"]
+    years = 39 / 365.25
+    assert m["total_return"] == 0 and m["benchmark_return"] == pytest.approx(np.exp(-sweeps.ROLL_COST * years) - 1 - sweeps.BUY_COST, abs=5e-4)
+
+
+def test_runs_saved_with_the_old_price_are_left_out(tmp_path: Path):
+    p = tmp_path / "runs.jsonl"
+    p.write_text("".join(json.dumps({"run_id": i, "metrics": {}, "costs": {"uso_per_wti": 1.1, **c}}) + "\n" for i, c in (("old", {}), ("new", {"roll_cost": 0.088}))))
+    assert [r["run_id"] for r in knowledge.load_runs(p)] == ["new"]
+
+
 def test_backtest_r5_blocks_entries_on_a_stale_feed():
     frame = _synthetic_frame()
     frozen = scenarios.apply_stress(frame, "flat_feed", seed=1, eval_days=40)

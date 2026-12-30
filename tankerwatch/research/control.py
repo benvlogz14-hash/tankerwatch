@@ -91,7 +91,7 @@ def benchmark_curve(frame: pd.DataFrame, days: int, starting_cash: float = sweep
             known = math.isfinite(w) and w > 0
         except (TypeError, ValueError):
             known = False
-        price = w * sweeps.USO_PER_WTI if known else last_price
+        price = sweeps.fund_price(w, t, eval_idx[0]) if known else last_price
         if price is None:
             curve.append([t.isoformat(), round(cash, 2)])
             continue

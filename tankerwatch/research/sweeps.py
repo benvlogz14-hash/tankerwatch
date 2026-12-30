@@ -6,7 +6,7 @@ day from data strictly before that day, exactly as :func:`tankerwatch.analytics.
 but replaces its ``clamp(value, -1, 1)`` position rule with the Addendum 3 trading rules:
 
 * **R1/R2** cash instrument only, long-only: the traded instrument is a USO proxy priced at
-  ``WTI close x USO_PER_WTI`` (fixed ratio); a bearish/neutral signal means *sell to cash and wait*. Whole shares,
+  ``WTI close x USO_PER_WTI``, less :data:`ROLL_COST` a year (see :func:`fund_price`); a bearish/neutral signal means *sell to cash and wait*. Whole shares,
   no margin: a buy never spends more cash than there is.
 * **R3** whole-account ceiling: gross exposure <= ``max_gross_pct`` x equity (grid values <= 1.0, hard-clamped);
   a price move above the ceiling is sold down ("trim") on the next day before anything else.
@@ -53,6 +53,8 @@ log = logging.getLogger(__name__)
 # ---- Addendum 3 constants ------------------------------------------------------------------------------------
 INSTRUMENT = "USO"
 USO_PER_WTI = 1.1              # fixed proxy ratio: USO ~ 1.1 x WTI (post-2020 reverse split; WTI 70 -> USO ~77), as in the simulator
+ROLL_COST = 0.088              # a year: how far a WTI futures fund fell behind the WTI price, Apr 2006 - Apr 2024 (results/blind). An average:
+#                                single years ran from about -50 % to +17 %, and before 2006 the fund was often ahead
 FEE_PCT = 0.001                # 0.1 % of notional per fill (R6)
 SPREAD_PCT = 0.0005            # half-spread paid on every fill (buy above / sell below the close)
 STALE_DAYS = 3                 # R5: close unchanged for this many consecutive days => stale feed
@@ -174,6 +176,11 @@ def stale_mask(close: pd.Series, stale_days: int = STALE_DAYS) -> pd.Series:
     return pd.Series(out, index=close.index)
 
 
+def fund_price(wti: float, day: pd.Timestamp, start: pd.Timestamp) -> float:
+    """USO proxy on ``day``: the WTI close less the cost of the monthly contract switch, spread evenly since ``start``."""
+    return float(wti) * USO_PER_WTI * math.exp(-ROLL_COST * (day - start).total_seconds() / (365.25 * 86400))
+
+
 def research_backtest(frame: pd.DataFrame, params: Mapping[str, Any], days: int,
                       starting_cash: float = STARTING_CASH) -> dict[str, Any]:
     """Addendum-3-constrained walk-forward backtest of one parameter point on one scenario frame (pure).
@@ -226,7 +233,7 @@ def research_backtest(frame: pd.DataFrame, params: Mapping[str, Any], days: int,
     for t in eval_idx:
         wti = closes.loc[t]
         price_known = isinstance(wti, (int, float, np.floating)) and math.isfinite(float(wti)) and float(wti) > 0
-        price = float(wti) * USO_PER_WTI if price_known else last_price
+        price = fund_price(wti, t, eval_idx[0]) if price_known else last_price
         is_stale = bool(stale.loc[t]) or price is None
         if price is None:
             equity_curve.append([t.isoformat(), prev_equity])
@@ -360,7 +367,8 @@ def research_backtest(frame: pd.DataFrame, params: Mapping[str, Any], days: int,
               "history_days": int(len(idx))}
     return {"metrics": metrics, "rule_violations": len(violations), "violations": violations[:20],
             "equity_curve": equity_curve, "window": window, "orders": orders,
-            "costs": {"fee_pct": FEE_PCT, "spread_pct": SPREAD_PCT, "instrument": INSTRUMENT, "uso_per_wti": USO_PER_WTI}}
+            "costs": {"fee_pct": FEE_PCT, "spread_pct": SPREAD_PCT, "instrument": INSTRUMENT, "uso_per_wti": USO_PER_WTI,
+                      "roll_cost": ROLL_COST}}
 
 
 def _empty_result(starting_cash: float, why: str) -> dict[str, Any]:
@@ -370,7 +378,8 @@ def _empty_result(starting_cash: float, why: str) -> dict[str, Any]:
                     "min_equity": starting_cash, "n_days": 0, "stale_days": 0})
     return {"metrics": metrics, "rule_violations": 0, "violations": [], "equity_curve": [], "orders": 0,
             "window": {"start": None, "end": None, "days": 0, "history_days": 0, "note": why},
-            "costs": {"fee_pct": FEE_PCT, "spread_pct": SPREAD_PCT, "instrument": INSTRUMENT, "uso_per_wti": USO_PER_WTI}}
+            "costs": {"fee_pct": FEE_PCT, "spread_pct": SPREAD_PCT, "instrument": INSTRUMENT, "uso_per_wti": USO_PER_WTI,
+                      "roll_cost": ROLL_COST}}
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -635,7 +644,7 @@ def run_default(data_dir: Optional[str | Path] = None, progress: Optional[TextIO
     return run_sweep(grid="default", runs=runs, data_dir=data_dir, progress=progress)
 
 
-__all__ = ["INSTRUMENT", "USO_PER_WTI", "FEE_PCT", "SPREAD_PCT", "STALE_DAYS", "STARTING_CASH", "MAX_GROSS_HARD_CAP",
+__all__ = ["INSTRUMENT", "USO_PER_WTI", "ROLL_COST", "fund_price", "FEE_PCT", "SPREAD_PCT", "STALE_DAYS", "STARTING_CASH", "MAX_GROSS_HARD_CAP",
            "WEIGHT_PROFILES", "GRIDS", "DEFAULT_RUNS", "PARAM_KEYS", "valid_params", "enumerate_grid", "sample_params",
            "canonical_params", "weights_for", "stale_mask", "research_backtest", "git_sha", "run_id_for", "run_one",
            "plan_runs", "run_sweep", "run_default"]
