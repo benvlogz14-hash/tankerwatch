@@ -93,6 +93,9 @@ _LB_BANDS: tuple[tuple[VesselClass, float, float], ...] = (
 # Smallest hull we will accept as an oil tanker when inferring from dimensions (metres).
 MIN_TANKER_LENGTH_M = 60.0
 
+# The deepest an LNG carrier sails (metres), with some room: 12.9 was the deepest real one in the US tracks of 2022.
+GAS_MAX_DRAUGHT_M = 13.7
+
 CargoHint = Literal["crude", "product", "unknown"]
 
 
@@ -110,6 +113,20 @@ def is_tanker(ship_type: Optional[int]) -> bool:
     except (TypeError, ValueError):
         return False
     return 80 <= t <= 89
+
+
+def oil_type(ship_type: Optional[int], length_m: Optional[float], beam_m: Optional[float], draught_m: Optional[float]) -> Optional[int]:
+    """The AIS type, but 0 ("not a tanker for us") for a liquefied gas (LNG) carrier.
+
+    Gas carriers send the same type code as oil tankers and are as long as a VLCC, so they used to count as half-full Suezmaxes
+    (about 480,000 barrels each). They are told apart by shape: long and slim, and never deep in the water. In the US tracks of 2022 every
+    LNG carrier at six LNG terminals had this shape. A few oil tankers have it too, but loaded they sit deeper than any gas carrier, so
+    a deep ship always counts as oil. Such a tanker is missing only while it is empty.
+    """
+    length, beam = _pos(length_m), _pos(beam_m)
+    if not is_tanker(ship_type) or length is None or beam is None or (_pos(draught_m) or 0.0) > GAS_MAX_DRAUGHT_M:
+        return ship_type
+    return 0 if (length >= 280 and beam <= 55) or (length >= 262 and beam < 44) else ship_type
 
 
 def tanker_cargo_hint(ship_type: Optional[int], vessel_class: VesselClass = VesselClass.UNKNOWN,
@@ -270,6 +287,6 @@ def enrich(static: VesselStatic) -> VesselStatic:
 
 
 __all__ = [
-    "CLASS_TABLE", "MIN_TANKER_LENGTH_M", "CargoHint", "infer_class", "enrich", "is_tanker",
+    "CLASS_TABLE", "MIN_TANKER_LENGTH_M", "CargoHint", "infer_class", "enrich", "is_tanker", "oil_type",
     "tanker_cargo_hint", "class_specs", "ballast_draught",
 ]

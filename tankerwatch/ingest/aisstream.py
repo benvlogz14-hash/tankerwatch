@@ -46,6 +46,7 @@ from ..trading.pulse import PLACES
 from .base import Connector
 from .heard import HeardCount
 from .vessel_specs import enrich, is_tanker
+from .vessel_specs import oil_type
 
 log = logging.getLogger("tankerwatch.ingest.aisstream")
 
@@ -193,7 +194,7 @@ def parse_ship_static(msg: dict[str, Any]) -> tuple[Optional[VesselStatic], Opti
         draught = None
     name = _clean_text(body.get("Name")) or _clean_text(meta.get("ShipName"))
     dest = _clean_text(body.get("Destination")) or None
-    static = VesselStatic(mmsi=mmsi, imo=imo, name=name, ship_type=_int(body.get("Type")),
+    static = VesselStatic(mmsi=mmsi, imo=imo, name=name, ship_type=oil_type(_int(body.get("Type")), length, beam, draught),
                           length_m=length, beam_m=beam, dwt_t=None, destination=dest,
                           eta=parse_eta(body.get("Eta")), updated_at=parse_aisstream_time(meta.get("time_utc")))
     return static, draught
