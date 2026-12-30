@@ -1,0 +1,9 @@
+1100 stays, 893 with 5+ hours of steaming before and after
+                   n  speed_in  speed_out  faster_out
+ch                                                   
+got lighter      125      11.7      12.50        0.68
+no change typed  615      11.9      12.60        0.70
+got deeper       150      11.7      12.78        0.83
+speed change alone names the direction right: 0.5 (cut 2.9 ) always saying the commoner one: 0.54
+no-change stays: typed depth in {'count': 614.0, 'mean': 15.3, 'std': 2.8, 'min': 7.9, '25%': 14.7, '50%': 15.0, '75%': 17.0, 'max': 22.7}
+{40.0: 4, 41.0: 1, 42.0: 190, 43.0: 54, 44.0: 116, 45.0: 1, 46.0: 56, 47.0: 1, 48.0: 126, 49.0: 1, 50.0: 11, 56.0: 1, 57.0: 2, 58.0: 6, 60.0: 44}

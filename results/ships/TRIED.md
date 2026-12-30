@@ -8,3 +8,8 @@
 | R4 | rival | average of 13 weeks | 2022 | 249 | 556 | 723 |
 
 Average miss in thousand barrels a day.
+
+**Looks at the practice data (no score, but written down all the same)**
+
+- L1, Jeffrey, December 2021 to mid-July 2022: in 617 of 894 stays the typed depth does not change by 2 m or more. Speed before against speed after the stay
+  names the direction right in 50 % of the 277 stays where the depth did change, so by itself it says nothing. Loaded or not, ships come in slowly and leave faster.
