@@ -33,6 +33,9 @@ gives $4,180 instead of $3,996, and then nothing before 2010 moves when later pr
 - **Leaving out any one market:** the rest still beat holding.
 - **Soft spot: the first years it learns from.** Starting in 1985 to 1991 gives $6,006 to $11,695, sometimes no better than the average.
 - **The app does what was tested:** `week.score` and the test agree on every day in all four markets.
+- **Correction, 30 December: the 44 changes are sturdy in the same three crashes, not in quiet years** (`quiet.py`, `quiet.txt`). Jeffrey's diary is right.
+  With 2008-09, 2014-16 and 2020 taken out, holding makes $25,979, this version $15,483, and all 44 changed versions make less than holding ($10,357 to $22,449). The 100-day average makes $5,865.
+  Taking the crashes out is a hard test for any insurance, because those are the years it is for. But it means the whole lead hangs on three events.
 - This does not make it proven. We chose "prices only" after seeing these same years, and `shake.py` cannot remove that. Only live prices can.
 - **Three months will often say nothing.** In 64 to 70 % of the 63-day stretches since 1997 the frozen rules never step out on a market. Then the pot is the same as holding and cannot win or lose.
 

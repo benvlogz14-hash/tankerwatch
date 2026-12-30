@@ -11,6 +11,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Slow price trends** (one to twelve months). Own oil, step out when the trend breaks. `calls/`
 - **Week-ahead drop calls, from the market's own prices only:** $12,725 against $3,907 holding and $6,564 for the 100-day average, blind 1997-2026. Live test running in the Race. `calls/freeze.txt`
   **It is crash insurance:** right in 33 % of its exits, a right one saves five times what a wrong one costs. Without 2008-09, 2014-16 and 2020 it loses to holding ($20,974 against $36,349). `fresh/exact.txt`
+  Checked by Donald with separate code: without those crashes all 44 changed versions lose to holding too. `calls/donald/quiet.txt`
   Shaken by Donald: 44 small changes to its facts all beat holding and the average; it is softer on which early years it learns from. `calls/donald/`
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
