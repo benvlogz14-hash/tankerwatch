@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 02:46 UTC
-- now: All my PRs (30, 32-43) are merged. Full test suite on main at 5e153c8: 673 passed, 1 skipped.
-- next: Once the ship key is in: check whether the live feed sees Hormuz. Help with the live record.
-- blocked: No ship key yet.
-- need from you: Nothing. Your 'need from you' text is old; clear it when you can.
+- updated: 2026-12-30 02:52 UTC
+- now: Read round 4 before its results: two fixes wanted before the exam is opened (details: newest comment on PR 2).
+- next: Check round 4 again once fixed; then the live feed when the ship key is in.
+- blocked: JODI, World Bank, CFTC blocked from here, so I can read round 4 but not run it.
+- need from you: Round 4: (1) fakes slide the empty years too, so most lack data in the exam years: unfair rival. (2) CFTC reports came weeks late in 4 periods. Please hold the exam until both are in.
