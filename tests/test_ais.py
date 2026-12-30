@@ -311,13 +311,60 @@ class TestAISStreamConnector:
 
         async def go():
             await c.handle(STATIC_MSG)
-            for i in range(5):
-                await c.handle(_pos_msg(538005123, Sog=float(i)))
+            for i in range(5):   # another status each time, so the thinner keeps them all
+                await c.handle(_pos_msg(538005123, NavigationalStatus=i))
             # threshold reached inside handle -> batch already written
             assert c._pos_batch == []
             assert len(await tmp_db.track(538005123, hours=24 * 365 * 10)) == 5
 
         run(go())
+
+    def test_stored_track_is_thinned_but_the_map_gets_every_message(self, tmp_db, captured):
+        c = AISStreamConnector()
+
+        async def go():
+            await c.handle(STATIC_MSG)
+            for i in range(60):                      # an hour under way, one message a minute
+                msg = _pos_msg(538005123, Sog=12.0)
+                msg["MetaData"]["time_utc"] = f"2024-01-01 12:{i:02d}:00 +0000 UTC"
+                await c.handle(msg)
+            await c.flush()
+            return await tmp_db.track(538005123, hours=24 * 365 * 10)
+
+        track = run(go())
+        assert [p.ts.minute for p in track] == [0, 15, 30, 45]
+        assert len([1 for t, _ in captured if t == "position"]) == 60
+
+    def test_thinner_keeps_every_change(self):
+        t0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        keep = aisstream.TrackThinner().keep
+
+        def at(minute, sog, draught=20.0, nav=0, mmsi=1):
+            return keep(Position(mmsi=mmsi, ts=t0 + timedelta(minutes=minute), lat=0, lon=0, sog_kn=sog, cog_deg=0,
+                                 draught_m=draught, nav_status=nav, source="t"))
+
+        assert at(0, 12) and not at(5, 12) and at(6, 0.1)                # stops
+        assert not at(10, 0.9) and not at(20, 0.2)                       # only swinging at anchor
+        assert at(21, 0.1, draught=11.0) and at(22, 0.1, draught=11.0, nav=1)
+        assert not at(60, 0.1, draught=11.0, nav=1) and at(83, 0.1, draught=11.0, nav=1)     # at rest
+        assert at(84, 5, draught=11.0, nav=1)                            # sets off
+        assert at(0, 12, mmsi=2)                                         # ships do not share a clock
+
+    def test_latest_position_per_ship(self, tmp_db):
+        now = datetime.now(timezone.utc)
+
+        async def go():
+            await tmp_db.add_positions([
+                Position(mmsi=m, ts=now - timedelta(hours=h), lat=lat, lon=0, sog_kn=1, cog_deg=0, source="t")
+                for m, h, lat in ((1, 5, 1), (1, 1, 2), (1, 3, 3), (2, 60, 4), (3, 2, 5), (3, 2, 6), (4, -1, 7))])
+            return await tmp_db.latest_positions(48), await tmp_db.latest_positions(100)
+
+        two_days, longer = run(go())
+        assert sorted((p.mmsi, p.lat) for p in two_days) == [(1, 2), (3, 6)]        # ship 4 is in the future
+        assert sorted((p.mmsi, p.lat) for p in longer) == [(1, 2), (2, 4), (3, 6)]
+
+    def test_latest_positions_of_an_empty_table(self, tmp_db):
+        assert run(tmp_db.latest_positions()) == []
 
     def test_error_frame_raises(self):
         c = AISStreamConnector()

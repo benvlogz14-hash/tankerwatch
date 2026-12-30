@@ -22,6 +22,10 @@ ship usually arrives before its static report, positions for MMSIs of unknown ty
 buffered (last position per MMSI, up to 10 minutes) and released once the type is known.
 
 DB writes are batched (every 2 s or 200 rows).  Bus topics: ``position``, ``static``.
+
+Every position goes on the bus, so the map moves with each message, but only a thinned track is
+stored (`TrackThinner`): the world feed averages about 300 messages a second, and storing them all
+would grow the database by hundreds of MB a day and slow every map request.
 """
 from __future__ import annotations
 
@@ -292,6 +296,32 @@ class TankerGate:
         return pos
 
 
+class TrackThinner:
+    """Decides which positions are worth storing: one per ship every `moving` seconds under way and every
+    `resting` seconds at rest (50 minutes, so no clock hour stays empty), and always at once when the ship stops, sets off, or changes its draught
+    (loading or discharging) or its navigational status. Measured in the ship's own time stamps.
+    A ship at anchor swings at up to about a knot, so it only counts as setting off from `START_KN`."""
+
+    STOP_KN = 0.5
+    START_KN = 1.5
+
+    def __init__(self, moving: float = 900.0, resting: float = 3000.0) -> None:
+        self.moving = moving
+        self.resting = resting
+        self._last: dict[int, tuple[datetime, tuple[bool, Optional[float], Optional[int]]]] = {}
+
+    def keep(self, pos: Position) -> bool:
+        last = self._last.get(pos.mmsi)
+        was_moving = last is not None and last[1][0]
+        state = (pos.sog_kn >= (self.STOP_KN if was_moving else self.START_KN), pos.draught_m, pos.nav_status)
+        if last is not None and last[1] == state:
+            gap = (pos.ts - last[0]).total_seconds()
+            if 0 <= gap < (self.moving if state[0] else self.resting):
+                return False
+        self._last[pos.mmsi] = (pos.ts, state)
+        return True
+
+
 # --------------------------------------------------------------------------------------
 # Connector
 # --------------------------------------------------------------------------------------
@@ -313,6 +343,7 @@ class AISStreamConnector(Connector):
     def __init__(self) -> None:
         super().__init__()
         self.gate = TankerGate(ttl_seconds=self.pending_ttl)
+        self.thinner = TrackThinner()
         self._pos_batch: list[Position] = []
         self._static_batch: dict[int, VesselStatic] = {}
         self._last_flush = time.monotonic()
@@ -367,7 +398,7 @@ class AISStreamConnector(Connector):
         for topic, data in events:
             if topic == "position":
                 self.stats["tanker_positions"] += 1
-                if persist:
+                if persist and self.thinner.keep(data):
                     self._pos_batch.append(data)
             elif topic == "static" and persist:
                 self._static_batch[data.mmsi] = data
@@ -502,5 +533,5 @@ class AISStreamConnector(Connector):
 
 CONNECTOR_CLASS = AISStreamConnector
 
-__all__ = ["AISStreamConnector", "CONNECTOR_CLASS", "TankerGate", "parse_aisstream_time", "parse_position_report",
+__all__ = ["AISStreamConnector", "CONNECTOR_CLASS", "TankerGate", "TrackThinner", "parse_aisstream_time", "parse_position_report",
            "parse_ship_static", "parse_eta", "bounding_boxes_from_config", "AISSTREAM_URL", "WORLD_BOX"]

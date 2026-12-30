@@ -254,6 +254,19 @@ def _cap() -> str:
     return _iso(read_cap())
 
 
+def _newest_per_ship(table: str, where: str) -> str:
+    """SQL for the newest row of every ship in ``table`` that satisfies ``where``.
+
+    It hops from ship to ship in the ``(mmsi, ts)`` index and reads one row each, so it stays quick however long
+    the tracks get. ``GROUP BY mmsi`` reads every row: 2.5 s after two days of the live world feed."""
+    return f"""WITH RECURSIVE ships(mmsi) AS (
+                 SELECT MIN(mmsi) FROM {table}
+                 UNION ALL SELECT (SELECT MIN(mmsi) FROM {table} WHERE mmsi>ships.mmsi) FROM ships WHERE ships.mmsi IS NOT NULL)
+               SELECT t.* FROM ships JOIN {table} t ON t.id=(
+                 SELECT id FROM {table} WHERE mmsi=ships.mmsi AND {where} ORDER BY ts DESC, id DESC LIMIT 1)
+               WHERE ships.mmsi IS NOT NULL"""
+
+
 class Database:
     """Async repository over one SQLite file.
 
@@ -517,8 +530,7 @@ class Database:
         cap = _cap()
         since = _iso(read_cap() - timedelta(hours=max_age_hours))
         cur = await self.conn.execute(
-            """SELECT p.* FROM positions p JOIN (SELECT mmsi, MAX(id) AS id FROM positions WHERE ts>=? AND ts<=? GROUP BY mmsi) m ON p.id=m.id""",
-            (since, cap))
+            _newest_per_ship("positions", "ts>=? AND ts<=?"), (since, cap))
         return [self._row_pos(r) for r in await cur.fetchall()]
 
     async def track(self, mmsi: int, hours: float = 24 * 14, limit: int = 5000, newest: bool = False) -> list[Position]:
@@ -576,8 +588,7 @@ class Database:
         """Newest cargo estimate per vessel at or before :func:`read_cap`, in the visible replay partition."""
         frag, params = self.replay_filter(table="cargo")
         cur = await self.conn.execute(
-            f"SELECT c.* FROM cargo c JOIN (SELECT mmsi, MAX(id) AS id FROM cargo WHERE ts<=? AND {frag} GROUP BY mmsi) m "
-            "ON c.id=m.id", (_cap(), *params))
+            _newest_per_ship("cargo", f"ts<=? AND {frag}"), (_cap(), *params))
         out: dict[int, CargoEstimate] = {}
         for r in await cur.fetchall():
             c = self._row_cargo(r)

@@ -175,6 +175,18 @@ class TestEngine:
                 unsub()
         run(go())
 
+    def test_engine_stores_hourly_and_every_draught_change(self, tmpdb):
+        async def go():
+            engine = cargo.CargoEngine(db=tmpdb)
+            await engine.on_static("static", vlcc(1))
+            for minute, draught in ((0, 21.5), (30, 21.5), (31, 20.8), (60, 20.8), (91, 20.8)):
+                await engine.on_position("position", pos(1, 26, 52, sog=0, draught=draught, ts=NOW + timedelta(minutes=minute)))
+            await engine.flush()
+            return [(int((c.ts - NOW).total_seconds() // 60), c.draught_m) for c in await tmpdb.cargo_history(1)]
+
+        rows = run(go())
+        assert rows == [(0, 21.5), (31, 20.8), (91, 20.8)]
+
     def test_replayed_positions_are_published_but_never_stored(self, tmpdb, monkeypatch):
         """Donald (PR #20 thread, 06:47 UTC): a replay re-publishes stored positions and the engine estimated and
         stored ~4,940 cargo rows per run, changing the history the next run read. A position marked by the replay
