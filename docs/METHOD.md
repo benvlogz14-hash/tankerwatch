@@ -72,21 +72,22 @@ Default 7.33 is the industry round number for a medium crude. The simulator and 
 aggregates use it; per-region overrides are a planned refinement (export region → typical
 grade).
 
-### 1.4 Speed as a secondary cue
+### 1.4 Speed is not used
 
-Laden crude tankers cruise slower (≈ 11.5–12.5 kn) than the same ship in ballast
-(≈ 12.5–14 kn). When the draught is missing or stale, speed gives a weak prior via a logistic
-curve centered between the two cruising bands (`laden_probability_from_speed`):
+Textbooks say a laden crude tanker cruises slower (≈ 11.5–12.5 kn) than the same ship in ballast (≈ 12.5–14 kn), and the
+app used that as a weak hint until December 2026. Real tracks do not show it. In US waters in 2022 (NOAA, 807 crossings of
+453 tankers whose typed draught really changes):
 
-```
-P(laden | SOG) = 1 / (1 + exp((SOG − 12.75) / 0.6))      = 0.5 when SOG < 3 kn (anchored / maneuvering: speed says nothing)
-```
+| | empty | full |
+|---|---|---|
+| Aframax, sailing away | 12.1 kn | 12.9 kn |
+| Suezmax, sailing away | 12.1 kn | 13.3 kn |
+| VLCC, sailing away | 11.9 kn (only 4 crossings) | 12.7 kn |
+| arriving, all | no usable difference | |
 
-It only separates the classes by ~1 kn against noise of similar size, so a speed-only
-estimate is capped at confidence **0.35** (`SPEED_MAX_CONFIDENCE`), scaled by how far P is
-from 0.5. When both draught and speed are available, agreement between them nudges the
-draught confidence up and disagreement nudges it down. Weather matters too: a laden VLCC in
-a 4 m sea slows to 9 kn, which is why the weather connector exists.
+The old hint would have called most full ships that sail away empty. So a tanker without a draught is now `unknown` and
+adds no barrels, instead of being guessed full because it is slow. This is one year in US waters; if another sea shows a
+steady difference it can come back with numbers from there. How it was measured: `results/ships/donald/speed.py`.
 
 ### 1.5 Confidence model
 
@@ -97,7 +98,7 @@ age_factor:   1.0 fresh → 0.6 at stale_draught_hours (72 h, config cargo.stale
               0.85 when the age is unknown
 dims_quality: 1.0 measured L×B×DWT | 0.85 class inferred from L×B | 0.7 class only | 0.5 nothing known
 implausible:  draught > 1.15 × design or < 0.25 × design (typo, wrong units, wrong class) ⇒ × 0.5
-speed-only:   ≤ 0.35 (see 1.4);  no draught and no speed ⇒ 0.0, state `unknown`
+no draught    ⇒ 0.0, state `unknown` (speed is not a stand-in, see 1.4)
 ```
 
 Any estimate below 0.2 is reported as `unknown` regardless of its laden fraction. Confidence
