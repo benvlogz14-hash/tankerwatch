@@ -6,9 +6,16 @@ skill kept | PASSED | and 2023 alone better than the average | and the rest alon
        50% |  17.4% |                                 17.3% | 15.2%
         0% |   1.1% |                                  1.1% | 1.0%
 
-with 2025 as well, 119 weeks
+2023, July 2024 to December 2025, 121 weeks
 skill kept | PASSED | and 2023 alone better than the average | and the rest alone too
-      100% |  86.4% |                                 80.6% | 78.4%
-       70% |  57.9% |                                 53.0% | 51.0%
-       50% |  29.8% |                                 26.7% | 25.6%
-        0% |   1.5% |                                  1.4% | 1.4%
+      100% |  86.0% |                                 81.2% | 79.8%
+       70% |  57.9% |                                 53.0% | 50.9%
+       50% |  31.5% |                                 28.3% | 27.3%
+        0% |   1.3% |                                  1.0% | 0.9%
+
+February 2023 to December 2025 without a gap, 152 weeks
+skill kept | PASSED | and 2023 alone better than the average | and the rest alone too
+      100% |  92.7% |                                 85.4% | 84.5%
+       70% |  67.7% |                                 59.2% | 57.7%
+       50% |  39.3% |                                 32.3% | 31.3%
+        0% |   1.1% |                                  0.9% | 0.8%

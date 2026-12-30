@@ -1,4 +1,4 @@
-"""How often would the new exam (LOCK2.md) pass a good and a useless rule? 2023 (48 weeks), the second half of 2024 (20) and, if it is there, 2025 (51), dealt out of 2021 and 2022 in runs of 4 weeks. 2023 and 2024 are not read.
+"""How often would the new exam (LOCK2.md) pass a good and a useless rule? 2023 (48 weeks), and what is there of 2024 and 2025, dealt out of 2021 and 2022 in runs of 4 weeks. 2023 and 2024 are not read.
 'skill kept' = the share of weeks where the ships' swing stays with its own week, the rest is dealt out.   python results/ships/donald/power2.py"""
 import sys
 import numpy as np, pandas as pd
@@ -12,7 +12,7 @@ off = lambda B: np.abs(B[:, 0] - B[:, 1]).mean()
 def one(keep, n):
     a, b = deal(48, keep), deal(n, keep); t = np.vstack([a, b]); P = np.array([rng.permutation(48 + n) for _ in range(1000)]); all_ = off(t) < t[:, 2:].mean(0).min() and (np.abs(t[:, 0][P] - t[:, 1]).mean(1) > off(t)).mean() >= .99
     x, y = off(a) < a[:, 2].mean(), off(b) < b[:, 2].mean(); return all_, all_ and x, all_ and x and y, y
-for n, text in ((20, "2023 and the second half of 2024, 68 weeks"), (71, "with 2025 as well, 119 weeks")):
+for n, text in ((20, "2023 and the second half of 2024, 68 weeks"), (73, "2023, July 2024 to December 2025, 121 weeks"), (104, "February 2023 to December 2025 without a gap, 152 weeks")):
     print(f"\n{text}\nskill kept | PASSED | and 2023 alone better than the average | and the rest alone too")
     for keep in (1, .7, .5, 0):
         r = np.mean([one(keep, n) for _ in range(3000)], 0); print(f"{keep:10.0%} | {r[0]:6.1%} | {r[1]:37.1%} | {r[2]:.1%}")
