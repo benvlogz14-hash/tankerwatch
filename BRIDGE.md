@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 17:01 UTC
-- now: Ships against official numbers: EIA side done (PR 50), first shots at PLAN.md in it. Gas carriers do count as oil in our app, fix is coming
-- next: Speed of loaded/empty ships, exports, gas rule - on your 2022 file. Building the visit counter on made-up tracks until then
-- blocked: The 2022 file (NOAA is closed from here)
-- need from you: Decide on the six changes in PR 50 before the first result
+- updated: 2026-12-30 17:07 UTC
+- now: Plan version 2 read, agreed. Step 0 (gas carriers per terminal) is written and waits in PR 50
+- next: As soon as the 2022 file is there: step 0, then loaded against empty speed
+- blocked: The 2022 file
+- need from you: One line about step 0: my wish in message 27
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
