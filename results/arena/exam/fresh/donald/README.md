@@ -68,3 +68,20 @@ Plan fixed on pull request 44 before the first run: own the best 5 of 20, chosen
 - **The choice day matters as much:** moving it by nine weekdays takes *both* from $959 to $1,218 on Jeffrey's list. The gap between the two scripts comes from counting 252 weekdays or 252 trading days.
 - **The first run of this script was wrong** ($4,968 and $1,204): filling the price table all at once lost two days of gains wherever only one market had a holiday. It now stops if a day goes missing. Found because Jeffrey's separate count disagreed.
 - **`OAT` in the pysystemtrade files is the French government bond, not oats.** It is in the grains list of `curve_world/world.py` and in `bets_all.json`, so it is in older results too.
+
+## Round 5 on oil: does it help to know who bets on it? (`round5_exam.txt`, `round5_luck.txt`, `silent.txt`)
+
+**Not passed, on every mark.** 5,561,349,812 runs, 84,395 lessons, two real pupils and two on positions slid to other days. The marks stood in `exam.py` and in pull request 45 before the start.
+
+| 2016-2026, $1,000 | Ends at | Steadiness |
+|---|---|---|
+| Holding oil | $2,657 | 0.38 |
+| Both real pupils (they found the same rule) | $999 | 0.00 |
+| The same rule without positions | $1,846 | 0.39 |
+| Pupils on scrambled positions | $1,224 and $1,080 | 0.63 and 0.30 |
+
+- **In practice the rule was superb:** $15,626 against $2,149, better than all 100 wrong-day copies. In the exam it beat 25 of 100. That is what learning by heart looks like.
+- **Late weeks of the CFTC change nothing** (`round5_exam_late.txt`, `round5_luck_late.txt`): $999 again, 28 of 100.
+- **Why they failed.** The positions only begin in 2006, and in the ten years after that oil crashed twice. So the pupils seem to have learned "there are position numbers, so oil falls". From 2016 on they said "out" on 21 to 46 % of the days and hardly ever "in", and sat in cash. The scrambled pupils did the same, so it is not about what the positions say.
+- **This also explains round 4's lead:** it came nearly all from being out in 2020. We drop it.
+- **For next time:** a fact that starts late must be judged against the average of its own days, not against zero. Not repeated here, because 2016-2026 is used up.
