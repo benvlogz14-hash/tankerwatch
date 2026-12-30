@@ -88,3 +88,5 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 | imports by sea | 284 | 332 | 99.8 % |
 
 *Net* passes the first gate by less than one thousand barrels a day, that is a tie and no proof of anything. The strict line for one year is not reached. In 2022 it was the other way round: *net* good, *sea* nothing.
+- `LOCK2.md`: the new exam, 2023 and from July 2024 on, `net_sea` decides, J3 unchanged. `check.py` prints `net_sea` and takes two or more spans; the numbers of 2021 and 2022 stay the same (net 501 and 680,
+  net_sea 508 and 616). `eia.csv` now goes to December 2025, the older lines are unchanged. In the gas carrier list of 2025 the new terminal Plaquemines is taken out, because we don't count it.
