@@ -366,6 +366,25 @@ class TestAISStreamConnector:
     def test_latest_positions_of_an_empty_table(self, tmp_db):
         assert run(tmp_db.latest_positions()) == []
 
+    def test_every_kind_of_ship_is_counted_per_place_and_hour(self, tmp_db):
+        def fix(mmsi, lat, lon):
+            m = _pos_msg(mmsi)
+            m["MetaData"].update(latitude=lat, longitude=lon, time_utc="2024-01-01 12:10:00 +0000 UTC")
+            return m
+
+        async def go():
+            for ships in ((1, 2, 2, 3), (4,)):           # the second connector stands for a restart in the same hour
+                c = AISStreamConnector()
+                for s in ships:
+                    await c.handle(fix(s, 26.0, 56.0))
+                await c.handle(fix(9, 50.0, 0.0))        # nowhere near a watched place
+                await c.flush()
+            cur = await tmp_db.conn.execute("SELECT hour, place, ships FROM ships_heard")
+            return [tuple(r) for r in await cur.fetchall()], await tmp_db.latest_positions(24 * 3650)
+
+        heard, stored = run(go())
+        assert heard == [("2024-01-01T12:00:00+00:00", "Hormuz", 3)] and stored == []
+
     def test_error_frame_raises(self):
         c = AISStreamConnector()
         with pytest.raises(RuntimeError, match="Api Key"):

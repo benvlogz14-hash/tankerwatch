@@ -50,11 +50,11 @@
   function drawPulse(d) {
     if (!root || d.stage === 'off') return;
     const what = { quiet: 'fewer loaded ships than usual', waiting: 'loaded ships lying still', rush: 'more loaded ships than usual' };
-    const text = d.stage === 'waiting' ? 'Waiting for the first ships.' : d.stage === 'learning' ? `Learning what is normal: ${d.readings} of ${d.need} hourly readings. No bets before that.`
+    const text = d.stage === 'waiting' ? 'Waiting for the first ships.' : d.stage === 'learning' ? `Learning what is normal: ${d.readings} of ${d.need} hourly readings. No bets before that. Keep the computer on: a reading only counts after 24 hours without a gap.`
       : `${d.finished} finished bets, ${d.won} won` + (d.average == null ? '.' : `, ${(d.average * 100).toFixed(2)}% each on average.`);
     const table = (head, rows) => el('div', { class: 'tw-race-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(t => el('th', {}, t)))), el('tbody', {}, rows.map(r => el('tr', {}, ...r.map(c => el('td', {}, String(c))))))));
     const box = el('section', { class: 'tw-race', id: 'ship-pulse' }, el('h3', {}, 'Quick bets on ships'), el('p', {}, text));
-    if (d.places.length) box.append(table(['Place', 'Tankers heard', 'Loaded', 'Lying still', 'Came through in 6 hours'], d.places.map(p => [p.place, p.heard, p.loaded, p.still, p.passed])));
+    if (d.places.length) box.append(table(['Place', 'Tankers heard', 'Loaded', 'Lying still', 'Came through in 24 hours'], d.places.map(p => [p.place, p.heard, p.loaded, p.still, p.passed])));
     if (d.trades.length) box.append(table(['When', 'Where', 'What happened', 'Bet', 'Result'], d.trades.map(t => [t.ts.slice(0, 16).replace('T', ' '), t.place, what[t.event], `oil will ${t.bet}`, t.gain == null ? 'still running' : `${(t.gain * 100).toFixed(2)}%`])));
     box.append(el('p', { class: 'small' }, 'Pretend money only, held three days. Betting on a fall is only counted here; no account in this app can do it.'));
     root.append(box);

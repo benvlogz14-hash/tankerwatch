@@ -41,7 +41,9 @@ from ..bus import bus
 from ..config import settings
 from ..db import get_db
 from ..models import Position, VesselStatic, utcnow
+from ..trading.pulse import PLACES
 from .base import Connector
+from .heard import HeardCount
 from .vessel_specs import enrich, is_tanker
 
 log = logging.getLogger("tankerwatch.ingest.aisstream")
@@ -344,6 +346,7 @@ class AISStreamConnector(Connector):
         super().__init__()
         self.gate = TankerGate(ttl_seconds=self.pending_ttl)
         self.thinner = TrackThinner()
+        self.heard = HeardCount({name: p.box for name, p in PLACES.items()})
         self._pos_batch: list[Position] = []
         self._static_batch: dict[int, VesselStatic] = {}
         self._last_flush = time.monotonic()
@@ -378,6 +381,8 @@ class AISStreamConnector(Connector):
                 self.stats["parse_errors"] += 1
                 return events
             self.stats["positions"] += 1
+            if persist:
+                self.heard.add(pos.mmsi, pos.lat, pos.lon, pos.ts)       # every kind of ship, before the tanker gate
             out = self.gate.on_position(pos, now)
             if out is not None:
                 events.append(("position", out))
@@ -424,13 +429,12 @@ class AISStreamConnector(Connector):
             positions, self._pos_batch = self._pos_batch, []
             statics, self._static_batch = self._static_batch, {}
             self._last_flush = time.monotonic()
-            if not positions and not statics:
-                return 0
             db = await get_db()
             for s in statics.values():
                 await db.upsert_vessel(s)
             if positions:
                 await db.add_positions(positions)
+            await self.heard.store(db)
             return len(positions) + len(statics)
 
     async def _flusher(self) -> None:
