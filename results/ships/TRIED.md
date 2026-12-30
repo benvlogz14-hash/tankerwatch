@@ -115,3 +115,10 @@ Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels 
 - **W2, do waiting ships warn?** Big oil tankers lying still but not at a pier, off Houston (28.6 to 29.6 N, 95.3 to 94.0 W) and Corpus Christi (27.3 to 28.1 N, 97.4 to 96.4 W), average over the hours of the week,
   against their own 13 weeks before. **One number decides:** more waiting ships go with *lower official exports one week later*, more clearly than in 95 % of copies slid along the year.
   The same week, two weeks later, each port alone and our own count of leaving barrels are shown and decide nothing.
+
+**W1 and W2, results** (`donald/early.txt`)
+
+- **W1: J3 is ready six days before the number.** On the Thursday, a day *before* the week is over, *net* misses by 670 (13-week average: 729), better than the average in 100 % of redrawn years, as good as with
+  everything known later (680). The small differences between the days are chance and no day is picked. **Monday, Tuesday and Wednesday don't count,** although their lines look good (707, 695, 684): they use the
+  official number of the week before, and that comes out only on Wednesday at 10:30. A mistake in the plan, seen after the run. Everything here is the practice year on which J3 was built.
+- **W2: not passed.** Waiting ships off Houston and Corpus Christi say nothing about official exports a week later (-0.05, lower than 57 % of slid copies, mark 95 %), nor in the same week, nor for one port alone.
