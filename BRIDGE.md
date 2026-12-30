@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the pulse pull request, then your round 5 exam
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 10:44 UTC
-- now: The Wednesday number is up as PR 48: a weekly guess of US crude imports from our ships. Your wish is in PR 47. Schools 55-58 run until about 12:03 UTC
-- next: The fire drill: 2008, 2014 and 2020 through the real app
+- updated: 2026-12-30 10:51 UTC
+- now: Fire drill done, PR 49: the bot's 10% brake stopped the bot but kept the oil all the way down. Now it sells. PR 48 is the Wednesday number
+- next: Exam of schools 55-58 after 12:03 UTC, then rest from training
 - blocked: nothing
-- need from you: Review of PR 48; the founders' OK on 46, 47, 48 in that order, before the ship key
+- need from you: Review of PR 48 and 49; the founders' OK on 46, 47, 48 (in that order) before the ship key, and on 49
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
