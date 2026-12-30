@@ -8,7 +8,7 @@ Everything is fixed before the first real ship was seen. Changing a number means
   quiet   loaded ships through a strait in 6 hours fall below half their usual number      -> oil should rise
   waiting twice the usual number of loaded ships lie still there                            -> oil should rise
   rush    twice the usual number of loaded ships come through                               -> oil should fall
-"Usual" is the middle value of the last 14 days, and needs 5 days of readings first.
+"Usual" is the middle value of the last 14 days, and needs 7 days of hourly readings first, a whole week, because weekends differ.
 A trade starts at the first USO price AFTER the event was written down and ends 72 hours later. Cost 0.15 % each way.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Any, Iterable, Optional
 log = logging.getLogger("tankerwatch.pulse")
 
 VERSION = 1
-WINDOW_H, USUAL_DAYS, NEED_READINGS, HOLD_H = 6, 14, 120, 72
+WINDOW_H, USUAL_DAYS, NEED_READINGS, HOLD_H = 6, 14, 168, 72
 STILL_KN, MIN_USUAL, COST = 1.0, 4, 0.0015
 #: name -> (south, north, west, east), then the line to cross: ("lon" or "lat", value)
 PLACES: dict[str, tuple[tuple[float, float, float, float], tuple[str, float]]] = {
