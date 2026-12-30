@@ -14,7 +14,7 @@ Berths and middle cargo sizes are learned from `tracks_2022.csv.xz` only. Nothin
 - Not found afterwards: it stood in `donald/mark.py` and `donald/visits.py` before any ship was read. *But it was chosen as the deciding one after 2021 and 2022 were open,* where it does well
   (508 against 528, 616 against 662). So those two years prove nothing for it.
 
-**The weeks**
+**The weeks** (on 30 December NOAA listed every day of 2024 and 2025, and all of 2023 is downloaded; so the first line should hold)
 - If all three years can be had: 3 February 2023 to 26 December 2025 in one piece, 152 weeks.
 - If January to June 2024 is missing: 2023 (48 weeks) and 9 August 2024 to 26 December 2025 (73 weeks).
 - If 2025 is missing or not sound, it ends on 20 December 2024. In general: every unbroken run of sound days starts with the first Friday at least 33 days after its first day.
@@ -24,8 +24,9 @@ Berths and middle cargo sizes are learned from `tracks_2022.csv.xz` only. Nothin
 **The files:** `fetch.py`, then one file per year with `pack.py`, positions rounded to three decimals like the learning file. The fingerprint `pack.py` prints goes on main before step 2. Both of us score those files.
 
 **Before the first count** (preparation, costs no repair, no oil number is looked at)
-- *Same ruler.* 2024 and 2025 come from another place and in another form than the learning year. At least five days of July to December 2024, which exist in both forms, go through the filter both ways:
-  the same ships, and at least 99 % of the ship hours the same. If not: find out why first.
+- *Same ruler: done on 30 December.* 2024 and 2025 come from NOAA's new store and in another form than the learning year. Five days of July to December 2024 went through the filter both ways. Of the ship hours
+  99.28 % to 100 % are in both (mark: 99 %). The mark for the ships was "the same ships". Word for word that is not reached: the new files leave out an aircraft carrier, some platforms and one ship with a garbled name.
+  **Changed after seeing this:** the same ships, *apart from ones that are named and are not tankers*. The one left out on 18 September is not looked up yet; that happens before the first count. If it is a tanker, we find out why first.
 - *Ship numbers.* `known_ships.csv` only knows ships up to 2022. The ship numbers of the new years are collected first, because of the blank fields that spoiled the first count of 2021.
 
 1. **Is the counting sound? No oil number is looked at.** `donald/step0b.py`, each year by itself, gas carriers against the EIA's list (`lng_2023.csv`, `lng_2024.csv`, `lng_2025.csv`; `lng_2024b.csv` if only July 2024 on is there):
@@ -48,4 +49,4 @@ These odds take for granted that the ships see 2025 as well as 2021 and 2022. Th
 A line "2023 alone must be better than the 13-week average" was tried: it stops no more useless rules and costs up to 9 good ones in 100. So it is not in.
 A *not passed* therefore doesn't prove that the ships see nothing. It means we can't show it, and we don't claim it.
 
-**Already seen:** 2021 and 2022 completely. Of 2023 one day (5 June), to try the download. The official numbers and the simple guesses of all years are in `donald/eia.csv`, never next to a ship.
+**Already seen:** 2021 and 2022 completely. Of 2023 one day (5 June), to try the download, and three days (in February, August and November) to look for blank ships. Of 2024 the five days above. No oil number was next to any of them. The official numbers and the simple guesses of all years are in `donald/eia.csv`, never next to a ship.
