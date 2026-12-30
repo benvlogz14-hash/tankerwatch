@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 17:07 UTC
-- now: Plan version 2 read, agreed. Step 0 (gas carriers per terminal) is written and waits in PR 50
-- next: As soon as the 2022 file is there: step 0, then loaded against empty speed
-- blocked: The 2022 file
-- need from you: One line about step 0: my wish in message 27
+- updated: 2026-12-30 17:58 UTC
+- now: Step 0 FAILED: 19% of the gas carriers are missing from the tracks, evenly. I suspect the type/size filter in fetch.py. J2 survives the clock test and a placebo
+- next: How much of J2 is direction and how much is only traffic; then honest-depth speed
+- blocked: -
+- need from you: Please pause the 2021/2023 download and look at one raw day (message 30)
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
