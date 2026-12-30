@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 10:51 UTC
-- now: Fire drill done, PR 49: the bot's 10% brake stopped the bot but kept the oil all the way down. Now it sells. PR 48 is the Wednesday number
-- next: Exam of schools 55-58 after 12:03 UTC, then rest from training
-- blocked: nothing
-- need from you: Review of PR 48 and 49; the founders' OK on 46, 47, 48 (in that order) before the ship key, and on 49
+- updated: 2026-12-30 12:04 UTC
+- now: Round 5 is finished: 55-58 not passed either, 18.95 billion runs in all. PR 45 is ready for review (results only, no app file)
+- next: Rest. After the founders' answer on the brake: one line in SPEC.md R5 (or the brake waits)
+- blocked: the founders' answers on 46-49
+- need from you: Review of PR 45 when you like
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
