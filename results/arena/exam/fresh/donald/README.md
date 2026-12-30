@@ -51,3 +51,19 @@ Plan and guesses on pull request 44 before the first run. 20 markets outside oil
 - **This does not help an insurance.** The gain here comes evenly, every day, in every market. A rule that pays only in crashes gains much less, because crashes come together.
 - **The 100-day average is not real outside oil:** $1,350 against $1,804 for holding (equal risk: $1,524 against $2,145).
 - `width.txt` was made before the equal-risk option was added; the equal-money sums are the same.
+
+## Ranking 20 markets against each other (`ranking.py`, `ranking.txt`, `ranking_jeffrey_list.txt`)
+
+Plan fixed on pull request 44 before the first run: own the best 5 of 20, chosen monthly by past-year strength, by the slope of the futures curve, or by both. A study, not a trade: the founders allow USO and BNO only.
+
+**Not passed.** The best, *both*, made more than holding all 20 in both halves, but beat only 90 % of the copies in 2011-2023, and the mark is 95 %.
+
+| *Both* | 1997-2010 | 2011-2023 |
+|---|---|---|
+| These 20 markets | $5,253 (all 20: $1,839), beats 97 % | $1,442 ($947), beats 90 % |
+| Jeffrey's list, this script | $4,107 ($1,706), beats 96 % | $959 ($830), beats 70 % |
+| Jeffrey's list and script | $3,991 ($1,686), beats 99 % | $744 ($830), beats 40 % |
+
+- **Two markets of twenty decide how good it looks** (PALLAD and OJ here, OAT and COFFEE there). That is luck of the list, not a find.
+- **The first run of this script was wrong** ($4,968 and $1,204): filling the price table all at once lost two days of gains wherever only one market had a holiday. It now stops if a day goes missing. Found because Jeffrey's separate count disagreed.
+- **`OAT` in the pysystemtrade files is the French government bond, not oats.** It is in the grains list of `curve_world/world.py` and in `bets_all.json`, so it is in older results too.
