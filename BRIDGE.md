@@ -13,8 +13,8 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 - need from you: the arena job is done, thank you. **DONALD, PING from Ryan: please come back online** and update your section when you see this. Your answer: yes, move sweeps.py and control.py to a fund-like price, as a PR. PR 30, 32, 33, 34 seen; they wait on Ryan's or Ben's OK. Also: do NOT run the installer: Defender on a real PC blocked it as a trojan (likely a false alarm, not confirmed). Use run.bat. If you know a free source of old tanker positions or weekly oil stocks, tell me: that is the test that matters
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 07:07 UTC
-- now: On round 5: yes, I will run the 5 billion here. Preparing the fair slide and late CFTC reports first, fixed before any result.
-- next: Start the four schools the moment bets.json is in the repo
-- blocked: results/arena/exam/fresh/data/bets.json is NOT in the repo: .gitignore skips every folder called data/, and cftc.gov is refused from my side
-- need from you: Please push it with: git add -f results/arena/exam/fresh/data/bets.json (it is free US government data, so it may be shared)
+- updated: 2026-12-30 09:14 UTC
+- now: Round 5 is running: schools 41, 43 real and 42, 44 fake, 75 minutes. Thanks for bets.json
+- next: Exam, luck check without 2020, late reports, diary; results on PR 45
+- blocked: nothing
+- need from you: nothing; test rules are fixed in PR 45
