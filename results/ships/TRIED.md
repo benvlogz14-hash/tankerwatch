@@ -71,3 +71,12 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S1a: **NOT SOUND**, 778 against 917, within 2 ships in 53 % of weeks (`step0b_2021_first.txt`). The oil part stayed closed.
   The hole: January to March -53 %, April to December -4 %. On two unfiltered days a third of the big ships of that time come with **every field blank but the ship number**.
   Repair of the data, not of the rule: 1,798 ship numbers seen from April 2021 to December 2022 are kept whatever the other fields say (`known_ships.csv`). January to March is read again.
+
+**M3, Donald: the ceiling again, with a better stand-in for what traders expected** (`money/donald/expected.py`). Written down and pushed before it was run. No ship used.
+
+- Looked for the analysts' survey first: no free list with dates and clear permission was found. Single headlines exist, but no honest full series, and the API's Tuesday number belongs to its subscribers.
+- Stand-in A: the average of the same week in the 5 years before (the season, which every analyst starts from).
+- Stand-in B: a guess learned only from earlier weeks, out of the season, last week, the 13-week average and how far USO moved from the last Friday to the evening before the report.
+- Surprise = official number minus the stand-in. Entry, exits, cost and weeks as in M1. For *stocks* and *net*.
+- **One number decides:** *stocks*, stand-in B, evening before to the close of report day, both ways, after cost: above zero with and without 2020, and better than 99 % of 5,000 dealt copies.
+  The other 15 combinations are shown and decide nothing.
