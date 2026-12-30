@@ -1,0 +1,45 @@
+money, blind 1997-2026, the crash years taken out of every column
+  as it is             call $  12,725 | holding $   3,907 | 100-day average $   6,564
+  without 2008-09      call $  17,685 | holding $   9,593 | 100-day average $   5,992
+  without 2014-16      call $  15,689 | holding $   8,715 | 100-day average $   6,245
+  without 2020         call $  12,240 | holding $   6,637 | 100-day average $   6,938
+  without all three    call $  20,974 | holding $  36,349 | 100-day average $   6,025
+gain on holding, per year: 1997:+5% 1998:+10% 1999:-20% 2000:+1% 2001:+13% 2002:-7% 2003:-7% 2004:-1% 2005:+0% 2006:+2% 2007:-3% 2008:+80% 2009:-2% 2010:-8% 2011:-3% 2012:+4% 2013:-1% 2014:+57% 2015:+5% 2016:-2% 2017:-10% 2018:+26% 2019:-17% 2020:+77% 2021:-8% 2022:-4% 2023:-3% 2024:-2% 2025:-1% 2026:+0%
+ahead in 37% of years, behind in 57%; best three years +398%, all others together -35%
+luck of the years: lead anywhere from 0.52 to 29.78 times holding; behind holding in 12% of the draws
+
+every time it stepped out: 229 times out, right 33%, average +32.1 per $1,000 (right +162, wrong -33)
+  out for 0-5 days: 34 times out, right 35%, average -3.5 per $1,000 (right +6, wrong -9), together -119
+  out for 6-10 days: 71 times out, right 17%, average -18.7 per $1,000 (right +14, wrong -25), together -1,326
+  out for 11-30 days: 79 times out, right 20%, average -30.3 per $1,000 (right +23, wrong -44), together -2,392
+  out for 31-999 days: 45 times out, right 80%, average +248.5 per $1,000 (right +326, wrong -61), together +11,183
+
+what separates right from wrong? split at 2008, 395 circumstances
+                   when  n1  right1  extra1  n2  right2  extra2
+fell over the last year  60    0.40    5.90  75    0.35   24.42
+                   calm  27    0.33  -17.30  56    0.20 -125.55
+            winter half  61    0.38  -15.24  47    0.38  157.24
+
+best 20 of the first half
+                                        when  n1  right1  extra1  n2  right2  extra2
+world: Coal, Australian 1 months below usual  43    0.51   55.15  79    0.42   28.33
+world: Coal, Australian 1 months above usual  64    0.23  -55.15  43    0.14  -28.33
+       world: Fish meal 1 months above usual  45    0.53   52.00  47    0.26   51.91
+       world: Fish meal 1 months below usual  62    0.21  -52.00  75    0.36  -51.91
+       world: Fish meal 3 months above usual  52    0.50   49.56  57    0.30  -15.98
+       world: Fish meal 3 months below usual  55    0.20  -49.56  65    0.34   15.98
+    world: Sugar, world 1 months above usual  38    0.26  -47.71  62    0.31  -21.22
+    world: Sugar, world 1 months below usual  69    0.39   47.71  60    0.33   21.22
+      world: Fish meal 12 months above usual  71    0.44   47.47  37    0.32  -90.55
+      world: Fish meal 12 months below usual  36    0.17  -47.47  85    0.32   90.55
+             world: TSP 1 months above usual  48    0.42   42.96  41    0.20  -92.33
+             world: TSP 1 months below usual  59    0.29  -42.96  81    0.38   92.33
+    world: Coconut oil 12 months above usual  63    0.30  -42.12  67    0.22   95.32
+    world: Coconut oil 12 months below usual  44    0.41   42.12  55    0.44  -95.32
+    world: Soybean oil 12 months above usual  68    0.38   39.72  59    0.19   44.66
+    world: Soybean oil 12 months below usual  39    0.28  -39.72  63    0.44  -44.66
+          world: Cocoa 12 months below usual  31    0.26  -39.37  50    0.34 -124.79
+          world: Cocoa 12 months above usual  76    0.38   39.37  72    0.31  124.79
+    world: Sugar, world 3 months above usual  30    0.17  -39.19  69    0.28   53.70
+    world: Sugar, world 3 months below usual  77    0.42   39.19  53    0.38  -53.70
+same sign later: 50% of the 20, 51% of all; link +0.01

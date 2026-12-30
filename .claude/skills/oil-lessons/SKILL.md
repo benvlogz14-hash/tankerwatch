@@ -10,6 +10,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 ## Works, so far (tested on old prices only)
 - **Slow price trends** (one to twelve months). Own oil, step out when the trend breaks. `calls/`
 - **Week-ahead drop calls, from the market's own prices only:** $12,725 against $3,907 holding and $6,564 for the 100-day average, blind 1997-2026. Live test running in the Race. `calls/freeze.txt`
+  **It is crash insurance:** right in 33 % of its exits, a right one saves five times what a wrong one costs. Without 2008-09, 2014-16 and 2020 it loses to holding ($20,974 against $36,349). `fresh/exact.txt`
   Shaken by Donald: 44 small changes to its facts all beat holding and the average; it is softer on which early years it learns from. `calls/donald/`
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
@@ -32,6 +33,7 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Learning from 26 markets, or aiming at winning weeks:** no better on oil than learning from oil (5.5 billion runs). `endless/` round 2
   Donald's schools 21 and 22 (6.4 billion) say the same; the steadiest pupil on oil came from a fake school. `endless/donald/`
 - **More runs on the same years:** 26.7 billion, and round 3 ended on the very rule of round 2. Next lessons must come from new data: `results/live/` and our own ships.
+- **Telling good drop calls from bad ones beforehand:** 395 circumstances tried, the best of the first half were a coin flip later. Waiting for a call to last only makes a cheaper, weaker insurance. `fresh/`
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)
@@ -43,5 +45,6 @@ Add a line after every round: what was tried, the blind result against holding, 
 2. Always show holding, the 100-day average and scrambled copies next to a result.
 3. Trade a day late and pay 0.15 % a side. No borrowing, no shorting, never below zero.
 4. "Run until it passes" finds luck. The number of tries goes in the report.
-5. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
-6. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
+5. Always show the result without its best three years or without the crashes.
+6. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
+7. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).

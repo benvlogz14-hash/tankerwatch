@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/user/tankerwatch/results/arena/exam/fresh/ports.py", line 6, in <module>
+    g=pd.DataFrame(rows); g.index=pd.to_datetime(g.date); g=g[['x','m','n']].astype(float).asfreq('D')
+  File "/usr/local/lib/python3.13/site-packages/pandas/core/frame.py", line 869, in __init__
+    raise ValueError("DataFrame constructor not properly called!")
+ValueError: DataFrame constructor not properly called!
