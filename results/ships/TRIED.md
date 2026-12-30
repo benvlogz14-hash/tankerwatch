@@ -67,3 +67,13 @@ Otherwise it is written down as "no difference", whatever its number looks like,
 - V2: a ship with the shape of a gas carrier counts as oil if it ever typed a depth over 13.7 m (no gas carrier sits that deep).
 - V3: a silence of up to 48 hours (was 24) does not cut a stay in two.
 - V4: all three together.
+
+| 2022, 47 weeks | sea miss | exports miss | net miss | *net* better than J3 in |
+|---|---|---|---|---|
+| J3 | 250 | 547 | 680 | |
+| V1 US flag out | 253 | 547 | 683 | 20 % of redrawn years |
+| V2 deep gas shapes are oil | 252 | 547 | 681 | 26 % |
+| V3 silence up to 48 h | 250 | 549 | 683 | 4 % |
+| V4 all three | 251 | 549 | 686 | 6 % |
+
+**No difference, four times.** None is taken over. The guess that the US flag made *sea* weak was wrong. Good to know: J3 does not hang on these details, all five lie within 6 of each other.
