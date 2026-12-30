@@ -56,4 +56,5 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
   our tests: `donald/power.txt`. No new variant.
 - Lock: `LOCK.md`, written before 2021 was opened. J3 goes to 2021 and 2023 as it is. The self-test of `check.py` gives J3's numbers of 2022 again (680, 547, 250).
 - S0f, Donald: does the app itself count silent ships right? On our 2022 tracks its arrival rule (`wednesday.py`, back after 5 days away) gives 2,743 arrivals; at most 16 of them are ships that never left,
-  12 of those one laid-up VLCC. Small enough to leave the rule alone. The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.
+  12 of those one ship, TURRITELLA, which is no trading tanker but an anchored oil factory in the Gulf (274 m, always 17.1 m deep, never moves). It counts as a full Suezmax arriving each time it is
+  heard again. In J3 it has no direction and counts nothing. For `wednesday.py` a small fix is proposed (not back at the same spot). The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.
