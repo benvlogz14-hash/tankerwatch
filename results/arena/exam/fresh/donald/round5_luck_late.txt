@@ -1,0 +1,6 @@
+{'slowest': 21, 'fastest': 42, 'kinds': 'move wild', 'cuts': 'coarse', 'ahead': 21, 'voters': 200, 'certain': 0.1, 'judge': 'size', 'memory': 1.0, 'use': 'switch on both', 'trend': 'none', 'size': 'full', 'need': 200, 'packs': '+bets'}
+1997-2015: $15,626 (hold 2,149), steady 0.59 (hold 0.14), fall 67% | wrong days: middle $3,808, steady 0.29 | real beats 100% in money, 100% in steadiness
+2016-2026: $999 (hold 2,657), steady -0.00 (hold 0.38), fall 8% | wrong days: middle $1,242, steady 0.32 | real beats 28% in money, 28% in steadiness
+2016-2026, 2020 set equal to holding: $653 (hold 2,657), steady -0.26 (hold 0.38), fall 69% | wrong days: middle $862, steady -0.08 | real beats 24% in money, 27% in steadiness
+gain on holding per year: 2016:-18% 2017:-9% 2018:+26% 2019:-23% 2020:+69% 2021:-37% 2022:-36% 2023:-3%
+holding, worst fall 2016-2026: 73%
