@@ -17,3 +17,19 @@ Asked and guessed on pull request 44 before the first run: "after 63 days the tw
 - The bottom row is kind to the good rule: its gain comes evenly, a little every day. Real gains come in lumps.
 - What 63 live days can show: that prices arrive, that wishes are written down in time, and that costs are what we assumed.
 - Oil only, 1997-2023, overlapping stretches with the same few crashes in them, so the numbers are rougher than they look.
+
+## With and without a crash, and how long it takes (`verdict_more.py`, `verdict_more.txt`)
+
+Jeffrey asked for this before seeing the numbers.
+
+| Ahead of holding after | 63 days | 1 year | 2 years | 3 years | 5 years | 7 years |
+|---|---|---|---|---|---|---|
+| Week-ahead call | 19 % | 37 % | 49 % | 56 % | 75 % | 84 % |
+| Worthless copy | 21 % | 36 % | 38 % | 38 % | 38 % | 37 % |
+| Call, a crash inside | 44 % | 64 % | 71 % | 77 % | 93 % | 99 % |
+| Call, no crash inside | 13 % | 27 % | 35 % | 32 % | 32 % | 30 % |
+
+- **It takes about 7 years until the call is ahead of holding in 80 % of stretches.** Up to one year it is not ahead more often than a worthless copy.
+- **All of its worth sits in stretches with a crash.** Without one it is ahead of holding in only about 1 stretch in 3 at best, and passes the verdict in 2 % or less.
+- So a quiet practice run cannot judge this rule. It is insurance: a year without a fire says nothing about the policy.
+- The three crash periods were picked afterwards, by us, because they were crashes. The rule was also chosen on these years, so real life may be less kind.
