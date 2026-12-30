@@ -3,6 +3,7 @@
 Ryan's goal (30 December 2026): use each tanker's position, speed and depth in the water to work out how much oil is moving, and so guess
 official oil numbers before they come out. Written down before any result was seen.
 
+**Files:** `tracks_2022.csv.xz` holds December 2021 and all of 2022, thinned from NOAA (public domain).
 **Data:** real ship tracks of US waters from NOAA (free, public), one line per big tanker and hour. Speed always, depth for about 95 %.
 **Practice year: 2022.** Look at it, tune on it, as often as we like.
 **Exam year: 2023.** Jeffrey downloads it and does not open it. Donald does not get it. It is used once, after the rules are locked on main.
