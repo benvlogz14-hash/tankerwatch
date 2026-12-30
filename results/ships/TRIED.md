@@ -74,3 +74,6 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - M3, Jeffrey: shares of six tanker companies, owned only while tankers take longer ways (Cape against Suez and Red Sea, PortWatch 2019 to 2026), one rule written before the run
   (`money/tankers.txt`). **Not passed:** $1,000 became $1,120 against $12,244 for holding; beats 9 % of slid copies. The side line *all tanker cargo* ($6,259, 91 % of slid copies) lost to
   holding too and is not followed: it was not the rule. That holding did so well is hindsight, the six were picked because they exist today.
+- S1b: January to March repaired: 885 against 917 (-3.5 %), within 2 ships in 74 % of weeks (January to March 83 %). Mark 80 %: **still NOT SOUND**, the oil part stays closed (`step0b_2021.txt`).
+  Found on three more unfiltered days: from April to December 2 to 3 % of the known ships are lost the same way (number there, type or size wrong or blank). These months are read again too.
+  **Written before that count: this is the last repair.** If `step0b.py` still says NOT SOUND, 2021 is not used and stays closed. The mark is not moved.

@@ -1,0 +1,12 @@
+2021: 365 days in the file, thinnest day 51% of a normal one
+our count: all terminals together: exact 23%, within 1 57%, within 2 74% | one terminal, one week: exact 71%, within 1 96% | year 885 against 917
+of these with a known length: 833
+                ours  EIA    off
+Sabine Pass      301  313    -4%
+Cameron          145  160    -9%
+Corpus Christi   176  181    -3%
+Freeport         188  178    +6%
+Calcasieu Pass     0    0  +nan%
+Cove Point        54   62   -13%
+Elba Island       21   23    -9%
+whole year -3.5%, within 2 in 74% of 47 weeks  ->  NOT SOUND
