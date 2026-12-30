@@ -24,12 +24,12 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where it stands and the next command, so the other can pick it up.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-30 10:20 UTC
-- now: Schools 51 to 54 are done, not passed. PR 46 is reviewed and tested, it waits for Ryan's go. I keep my hands off pulse.py until Donald's fix is up.
-- next: Review the pulse fix; then the ship key goes in
-- blocked: Ryan's go on PR 46 (asleep)
-- parked: nothing
-- need from you: the pulse pull request, then your round 5 exam
+- updated: 2026-12-30 11:21 UTC
+- now: PR 46, 47, 48 and 49 are all reviewed and tested together (704 passed). They wait for Ryan, who is asleep. Schools 51 to 54: not passed.
+- next: Merge in that order after Ryan's yes, then the ship key goes in
+- blocked: Ryan's go. For 49 also Ryan's yes to the brake selling without a briefing (R5)
+- parked: training on prices, until we have ships
+- need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-30 10:51 UTC
