@@ -11,7 +11,7 @@ from tankerwatch.models import CargoEstimate, Position, PricePoint
 from tankerwatch.trading import pulse
 
 T0 = datetime(2027, 1, 4, 0, tzinfo=timezone.utc)
-USUAL = {"heard": 40, "still": 8, "passed": 30}
+USUAL = {"heard": 40, "still": 20, "passed": 30}
 
 
 def test_reading_counts_only_loaded_ships():
@@ -22,13 +22,17 @@ def test_reading_counts_only_loaded_ships():
 
 
 @pytest.mark.parametrize("now,want", [
-    ({"heard": 40, "still": 8, "passed": 10}, ["quiet"]), ({"heard": 40, "still": 19, "passed": 30}, ["waiting"]),
-    ({"heard": 40, "still": 8, "passed": 61}, ["rush"]), ({"heard": 40, "still": 8, "passed": 16}, []),
-    ({"heard": 40, "still": 17, "passed": 30}, []),
+    ({"heard": 40, "still": 20, "passed": 10}, ["quiet"]), ({"heard": 40, "still": 41, "passed": 30}, ["waiting"]),
+    ({"heard": 40, "still": 20, "passed": 61}, ["rush"]), ({"heard": 40, "still": 20, "passed": 16}, []),
+    ({"heard": 40, "still": 40, "passed": 30}, []),
     ({"heard": 15, "still": 0, "passed": 0}, [])])           # the receiver went silent
 def test_events(now, want):
     assert [e[0] for e in pulse.events(now, [USUAL] * pulse.NEED_READINGS)] == want
     assert pulse.events(now, [USUAL] * (pulse.NEED_READINGS - 1)) == []
+
+
+def test_a_small_anchorage_is_never_an_event():
+    assert pulse.events({"heard": 40, "still": 60, "passed": 30}, [dict(USUAL, still=19)] * pulse.NEED_READINGS) == []
 
 
 def test_gain_both_ways_and_never_more_than_the_stake():

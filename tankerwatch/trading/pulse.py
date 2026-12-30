@@ -29,7 +29,10 @@ HEARD_TABLE = "CREATE TABLE IF NOT EXISTS ships_heard (hour TEXT, place TEXT, sh
 VERSION = 2
 #: Passages are counted over PASS_H hours, everything else over the last NOW_H.
 PASS_H, NOW_H, USUAL_DAYS, NEED_READINGS, HOLD_H = 24, 6, 14, 168, 72
-STILL_KN, MIN_USUAL, COST = 1.0, 8, 0.0015
+STILL_KN, COST = 1.0, 0.0015
+#: Smallest usual number an event is believed at. Higher for ships lying still, because they come in groups and stay together
+#: (measured by Jeffrey, ``results/arena/exam/fresh/pulse_still_check.txt``).
+MIN_USUAL = {"passed": 8, "still": 20}
 #: Small numbers halve and double by pure chance: 10 ships a day become 4 or 21 about three times a month with nothing going on.
 #: A change must also be this many times the usual swing, which is the square root of the usual number.
 CHANCE = 3.5
@@ -90,7 +93,7 @@ def events(now: dict[str, Any], past: list[dict[str, Any]]) -> list[tuple[str, f
     for event, kind, up in (("quiet", "passed", False), ("rush", "passed", True), ("waiting", "still", True)):
         n, u = now[kind], usual[kind]
         sudden = n > u * 2 if up else n < u / 2
-        if u >= MIN_USUAL and sudden and abs(n - u) >= CHANCE * u ** 0.5:
+        if u >= MIN_USUAL[kind] and sudden and abs(n - u) >= CHANCE * u ** 0.5:
             out.append((event, n, u))
     return out
 
