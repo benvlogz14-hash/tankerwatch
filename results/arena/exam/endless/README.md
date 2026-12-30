@@ -37,3 +37,8 @@ The middle basket had 57 % of months up. US stocks alone had 64 %.
 
 Learning from more markets and aiming at winning weeks did not help. On the 22 other markets both made less than holding ($1,580 and $2,002 against $2,116). The fake schools made far less money
 again ($1,464 and $2,110) but won as many months (58 and 61 %). Donald's schools 11 and 12 (3.88 billion runs) failed as well.
+
+## Round 3 of 3, same years again: 5,909,997,522 runs, went on from round 2 (`exam3.txt`)
+
+**Not passed.** Both real schools ended on exactly the best rule of round 2 ($3,265 against $5,275 for holding on oil 2016-2026). The search has nothing more to find in these years.
+All three rounds of both of us: about 26.7 billion runs (Jeffrey 16.4, Donald 10.3). Nobody passed.

@@ -7,7 +7,7 @@ def load(d,s):
     m.index=m.index.normalize(); a.index=a.index.normalize(); m=m.groupby(level=0).last(); a=a.groupby(level=0).last(); mo=lambda x:(x//10000)*12+(x//100)%100
     m=m[m.index.dayofweek<5]; gap=mo(m.CARRY_CONTRACT)-mo(m.PRICE_CONTRACT); far=np.where(gap>0,m.CARRY,m.PRICE); near=np.where(gap>0,m.PRICE,m.CARRY)
     slope=pd.Series((far/near-1)*12/gap.abs().replace(0,np.nan),m.index).where(lambda x:x.abs()<5).ffill(limit=10); r=a.reindex(m.index).ffill().diff()/m.PRICE.ffill().shift(1).abs()
-    return pd.DataFrame({'r':r.clip(-.5,.5),'slope':slope}).dropna()
+    return pd.DataFrame({'r':r.clip(-.5,.5),'slope':slope}).dropna(subset=['r'])      # a day without a second month keeps its price; the curve then says nothing (found by Donald)
 def run(w,r,c=.0015):
     l=np.zeros_like(w); l[2:]=w[:-2]; p=np.zeros_like(l); p[1:]=l[:-1]; return l*r-abs(l-p)*c
 def st(x): e=np.cumprod(1+x); return e[-1],1-(e/np.maximum.accumulate(e)).min(),x.mean()/x.std()*252**.5

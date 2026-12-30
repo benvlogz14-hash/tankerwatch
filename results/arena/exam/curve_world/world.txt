@@ -4,34 +4,34 @@ BRENT-LAST too few days
 GASOIL          1986    6,814    9,803   62%   90%   0.35  0.35  44%        94%
 HEATOIL         1980    1,370    5,028   59%   90%   0.14  0.27  37%        66%
 GASOILINE       1985    4,596   39,428   76%   86%   0.28  0.45  61%        52%
-GAS_US          1990       84        6   97%  100%  -0.24 -0.17  22%        19%
+GAS_US          1990       76        2   97%  100%  -0.24 -0.20  20%        22%
 GOLD            1975      770    1,216   29%   93%  -0.28  0.11   1%        58%
-SILVER          1970      219    2,374   88%   95%  -0.26  0.21   9%        46%
+SILVER          1970      195      779   88%   98%  -0.27  0.13   8%        38%
 COPPER          1995      876    3,116   81%   69%   0.05  0.28  34%        95%
-PLAT            1970    2,175    1,074   63%   89%   0.19  0.14  21%        99%
+PLAT            1970    2,175    1,201   63%   89%   0.19  0.14  21%        99%
 PALLAD          1977    3,892    5,951   68%   89%   0.25  0.28  32%        97%
 ALUMINIUM_LME too few days
-CORN            1972    1,365      243   77%   95%   0.12 -0.02  39%        91%
-WHEAT           1973      779      153   34%   89%  -0.08 -0.04   2%        39%
-REDWHEAT        1995      725      271   57%   83%  -0.03 -0.11  25%        75%
+CORN            1972    1,308      303   78%   94%   0.11  0.01  37%        90%
+WHEAT           1973      801      127   34%   91%  -0.07 -0.05   2%        50%
+REDWHEAT        1995      733      159   56%   93%  -0.03 -0.10  17%        72%
 SOYBEAN         1985    1,227    2,863   59%   66%   0.11  0.24  60%        65%
-SOYMEAL         1970    1,525   10,413   93%   88%   0.13  0.30  43%        69%
-SOYOIL          1970    3,199    2,814   81%   91%   0.21  0.20  27%        89%
-OAT             2012      874    1,107   26%   23%  -0.22  0.20  78%         2%
-RICE            1988      167      113   85%   94%  -0.50 -0.18  17%         1%
-COCOA           1970    5,087    6,462   89%   98%   0.26  0.26  31%        93%
+SOYMEAL         1970    1,464   11,573   93%   88%   0.13  0.30  43%        67%
+SOYOIL          1970    2,947    2,932   83%   91%   0.20  0.21  27%        89%
+OAT             2012      816    1,257   28%   24%  -0.31  0.36  62%         3%
+RICE            1988      139       83   87%   96%  -0.55 -0.21  16%         4%
+COCOA           1970    4,985    5,721   89%   98%   0.26  0.26  30%        94%
 COFFEE          2007      539      429   59%   88%  -0.29 -0.01  10%         9%
-SUGAR11         1970    1,721    1,396   92%   99%   0.16  0.19  41%        87%
-COTTON2         1970    1,656    3,842   71%   92%   0.14  0.22  33%        88%
+SUGAR11         1970    1,683    1,252   92%   99%   0.15  0.18  41%        86%
+COTTON2         1970    1,656    3,715   71%   92%   0.14  0.22  33%        88%
 OJ              1969      477    1,843   97%   94%  -0.01  0.18  35%        65%
-LIVECOW         1971      403    3,184   78%   44%  -0.12  0.23  40%         5%
-FEEDCOW         1977    1,375    2,846   63%   55%   0.12  0.22  45%        97%
-LEANHOG         1974    1,195    7,132   68%   78%   0.09  0.30  52%        66%
+LIVECOW         1971      402    3,118   78%   45%  -0.12  0.22  40%         3%
+FEEDCOW         1977    1,347    2,936   63%   55%   0.11  0.23  45%        96%
+LEANHOG         1974    1,118    7,466   70%   78%   0.08  0.30  52%        58%
 beats holding in 10 of 26 | steadier in 5 of 26
-all markets, equal parts   $1,000 -> 4,264 (hold 21,464), fall 39% (58%), steady 0.49 (0.51), months won 53% (56%), years 59% (66%), beats luck 100% | since 2010 steady -0.13 (0.42)
-without oil and fuels      $1,000 -> 2,757 (hold 14,528), fall 38% (60%), steady 0.39 (0.47), months won 53% (54%), years 57% (64%), beats luck 100% | since 2010 steady -0.26 (0.48)
-energy                     $1,000 -> 4,100 (hold 7,724), fall 58% (90%), steady 0.29 (0.31), months won 48% (55%), years 58% (62%), beats luck 82% | since 2010 steady 0.02 (0.10)
-metals                     $1,000 -> 1,522 (hold 5,320), fall 61% (88%), steady 0.16 (0.25), months won 37% (52%), years 45% (55%), beats luck 100% | since 2010 steady -0.93 (0.32)
-grains                     $1,000 -> 2,166 (hold 2,882), fall 67% (82%), steady 0.20 (0.20), months won 45% (51%), years 49% (51%), beats luck 92% | since 2010 steady 0.25 (0.17)
-softs                      $1,000 -> 2,640 (hold 9,648), fall 69% (70%), steady 0.25 (0.34), months won 47% (53%), years 50% (55%), beats luck 98% | since 2010 steady 0.01 (0.48)
-animals                    $1,000 -> 1,247 (hold 6,998), fall 49% (57%), steady 0.09 (0.34), months won 51% (58%), years 56% (61%), beats luck 66% | since 2010 steady -0.31 (0.13)
+all markets, equal parts   $1,000 -> 4,172 (hold 19,389), fall 39% (58%), steady 0.49 (0.49), months won 53% (56%), years 59% (66%), beats luck 100% | since 2010 steady -0.13 (0.39)
+without oil and fuels      $1,000 -> 2,661 (hold 12,849), fall 37% (60%), steady 0.39 (0.45), months won 53% (55%), years 57% (64%), beats luck 100% | since 2010 steady -0.27 (0.43)
+energy                     $1,000 -> 4,136 (hold 6,990), fall 58% (90%), steady 0.29 (0.30), months won 48% (55%), years 58% (62%), beats luck 83% | since 2010 steady 0.02 (0.10)
+metals                     $1,000 -> 1,479 (hold 4,804), fall 61% (89%), steady 0.15 (0.24), months won 37% (52%), years 44% (53%), beats luck 100% | since 2010 steady -0.93 (0.30)
+grains                     $1,000 -> 2,038 (hold 2,699), fall 64% (81%), steady 0.19 (0.19), months won 43% (50%), years 47% (49%), beats luck 94% | since 2010 steady 0.20 (0.13)
+softs                      $1,000 -> 2,621 (hold 9,025), fall 69% (70%), steady 0.25 (0.33), months won 47% (53%), years 50% (55%), beats luck 99% | since 2010 steady 0.00 (0.45)
+animals                    $1,000 -> 1,196 (hold 7,046), fall 50% (57%), steady 0.08 (0.34), months won 50% (58%), years 56% (61%), beats luck 64% | since 2010 steady -0.34 (0.13)
