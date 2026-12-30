@@ -11,6 +11,8 @@ NEW = dict(mmsi="MMSI", imo="IMO", base_date_time="BaseDateTime", latitude="LAT"
            length="Length", width="Width", draft="Draft", cargo="Cargo")
 COLS = ["MMSI", "IMO", "BaseDateTime", "LAT", "LON", "SOG", "COG", "VesselName", "VesselType", "Status", "Length", "Width", "Draft", "Cargo"]
 
+NUM = [c for c in COLS if c not in ("IMO", "BaseDateTime", "VesselName")]
+
 def chunks(t, new):
     if new:
         import zstandard
@@ -26,6 +28,8 @@ def big_tankers(cs):
     keep, blank = [], []; known = Path(__file__).parent / "known_ships.csv"; known = set(pd.read_csv(known).MMSI) if known.exists() else set()      # January to March 2021: a third of the ships come with nothing but their number
     one = lambda c: c.assign(hour=c.BaseDateTime.str[:13]).sort_values("BaseDateTime").drop_duplicates(["MMSI", "hour"])
     for c in cs:
+        for v in NUM: c[v] = pd.to_numeric(c[v], errors="coerce")               # nine days of 2023 have broken lines with words in the number columns
+        c = c.dropna(subset=["MMSI", "LAT", "LON"]).astype({"MMSI": "int64"})
         L, W, T = c.Length.where(c.Length > 0), c.Width.where(c.Width > 0), c.VesselType.fillna(0)
         k = (T.between(80, 89) & ~(L < 219) & ~(W < 40)) | (((T == 0) | (T >= 90)) & (L >= 219) & (W >= 40)) | c.MMSI.isin(known)
         keep.append(one(c[k])); blank.append(one(c[~k & (T == 0) & L.isna() & c.MMSI.between(201_000_000, 775_999_999)]))
