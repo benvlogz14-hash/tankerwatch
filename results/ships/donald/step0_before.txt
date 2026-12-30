@@ -1,0 +1,4 @@
+blind (average of the 4 weeks before): all terminals together: exact 17%, within 1 35%, within 2 57% | one terminal, one week: exact 47%, within 1 94% | year 981.0 against 973
+perfect counting, their clock and ours 6 hours apart: within 1 86%, within 2 97%
+perfect counting, their clock and ours 12 hours apart: within 1 70%, within 2 90%
+perfect counting, their clock and ours 24 hours apart: within 1 53%, within 2 76%

@@ -8,7 +8,7 @@ Written before any ship track was seen. Files: `visits.py` (visits and barrels f
 - **Imports count on the day of the customs papers, not of unloading.** Exports come from customs filings too; for Canada the EIA uses a model.
 
 **What I would change in the plan before the first result**
-1. **Number 1 should be imports *without Canada*.** Canada was 3.8 of 6.3 million barrels a day in 2022, nearly all by pipe. The same report prints it. A perfect ship count is only 0.84 right on the total, because Canada swings too.
+1. **Number 1 should be imports *without Canada*.** Canada was 3.5 of 6.3 million barrels a day in the weekly reports of 2022 (3.8 in the later monthly count), nearly all by pipe. The same report prints it. A perfect ship count is only 0.84 right on the total, because Canada swings too.
 2. **Number 3 (imports minus exports) is the one to care about.** It moves with the stocks number at 0.57, imports alone at 0.35, exports alone at -0.47. A perfect ship count is 0.94 right on it.
 3. **Count whole visits, not port calls: depth when a ship first shows up, minus depth when it leaves for good.** Added over all ships that is number 3 directly. A small tanker that shuttles between a VLCC and the port adds up to zero, so lightering cannot be counted twice. Away less than 5 days = same visit.
 4. **A fourth simple guess: the average of the last 13 weeks.** In 2022 it beat the 4-week average on every number (net 723 against 772).
