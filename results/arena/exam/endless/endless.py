@@ -27,7 +27,7 @@ def column(p):
     return np.array(o,np.float32).T,m
 class School:
     def __init__(s,pst,outp,shift):
-        s.M={k:p for k,(p,_,_) in c.daily(pst,outp)[0].items()}; from world import G; s.X={};s.shift=shift
+        s.last={}; s.M={k:p for k,(p,_,_) in c.daily(pst,outp)[0].items()}; from world import G; s.X={};s.shift=shift
         for w in ' '.join(G.values()).split():
             if w in ('CRUDE_W','GASOIL','HEATOIL','GASOILINE','BRENT-LAST','ALUMINIUM_LME'): continue
             d=load(pst,w); s.X[w]=(1+d.r[d.index>='1990']).cumprod()
@@ -36,7 +36,7 @@ class School:
         s.yr={k:p.index.year.to_numpy() for k,p in {**s.M,**s.X}.items()}; s.r={k:p.pct_change().fillna(0).to_numpy(float) for k,p in {**s.M,**s.X}.items()}
         s.tr={(k,n):(p>p.rolling(n).mean()).to_numpy() for k,p in {**s.M,**s.X}.items() for n in (100,200)}; s.cap={k:np.nan_to_num(np.clip((p.pct_change().rolling(500,min_periods=60).std()/p.pct_change().rolling(20).std()).to_numpy(float),0,1),nan=1.) for k,p in {**s.M,**s.X}.items()}
     def lesson(s,g,last=2015,others=False):
-        ks=g['kinds'].split(); cut={'all':CUT,'coarse':(-1.5,-.5,.5,1.5),'middle':(-1,-.5,0,.5,1)}[g['cuts']]; sel=[i for i,(a,k,q,_) in enumerate(s.meta) if a in ks and g['fastest']<=k<=max(g['slowest'],g['fastest']) and q in cut]; C=len(sel); hz=g['ahead']; iu=np.triu(np.ones((C,C),bool)); N=np.zeros((C,C),np.float32);A=N.copy();Q=N.copy();P=N.copy(); school=list(s.M)+(list(s.X) if ALL else []); vote=list(s.M)+(list(s.X) if others or ALL else []); V={k:np.full((len(s.yr[k]),2),np.nan) for k in vote}; B={k:s.f[k][:,sel] for k in vote}; F={}
+        ks=g['kinds'].split(); cut={'all':CUT,'coarse':(-1.5,-.5,.5,1.5),'middle':(-1,-.5,0,.5,1)}[g['cuts']]; sel=[i for i,(a,k,q,_) in enumerate(s.meta) if a in ks and g['fastest']<=k<=max(g['slowest'],g['fastest']) and q in cut or a in g.get('packs','').split()]; C=len(sel); hz=g['ahead']; iu=np.triu(np.ones((C,C),bool)); N=np.zeros((C,C),np.float32);A=N.copy();Q=N.copy();P=N.copy(); school=list(s.M)+(list(s.X) if ALL else []); vote=list(s.M)+(list(s.X) if others or ALL else []); V={k:np.full((len(s.yr[k]),2),np.nan) for k in vote}; B={k:s.f[k][:,sel] for k in vote}; F={}
         for k in vote: v=(s.M.get(k) if k in s.M else s.X[k]).to_numpy(float); f=np.full(len(v),np.nan); f[:len(v)-1-hz]=v[1+hz:]/v[1:-hz]-1; F[k]=f
         for y in range(1987,last+1):
             if y>=1997:
@@ -53,6 +53,7 @@ class School:
         out={}
         for k in (vote if others else s.M):
             ok=~np.isnan(V[k][:,0]); x=pd.Series(np.where(ok,V[k][:,0]-V[k][:,1],np.nan)); lo=x.expanding(200).quantile(g['certain']).shift(1).to_numpy();hi=x.expanding(200).quantile(1-g['certain']).shift(1).to_numpy(); x=x.to_numpy(); L=ok&(x<np.minimum(lo,0));U=ok&(x>np.maximum(hi,0))
+            s.last[k]=(L,F[k],x)
             if g['use'][0]=='h': w=1-pd.Series(L*1.).rolling(hz,min_periods=1).mean().to_numpy(); hit=(F[k]<0)[L&~np.isnan(F[k])]
             elif g['use'][0]=='i': w=pd.Series(U*1.).rolling(hz,min_periods=1).mean().to_numpy(); hit=(F[k]>0)[U&~np.isnan(F[k])]
             else: w=pd.Series(np.where(L,0.,np.where(U,1.,np.nan))).ffill().fillna(1).to_numpy(); hit=np.concatenate([(F[k]<0)[L&~np.isnan(F[k])],(F[k]>0)[U&~np.isnan(F[k])]])
