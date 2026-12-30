@@ -77,3 +77,14 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S1b: January to March repaired: 885 against 917 (-3.5 %), within 2 ships in 74 % of weeks (January to March 83 %). Mark 80 %: **still NOT SOUND**, the oil part stays closed (`step0b_2021.txt`).
   Found on three more unfiltered days: from April to December 2 to 3 % of the known ships are lost the same way (number there, type or size wrong or blank). These months are read again too.
   **Written before that count: this is the last repair.** If `step0b.py` still says NOT SOUND, 2021 is not used and stays closed. The mark is not moved.
+- S1c: April to December repaired too: 895 against 917 (-2.4 %), within 2 ships in 83 % of weeks: **sound** (`step0b_2021_last.txt`). The oil part of 2021 is opened, once.
+
+**2021, step 2 of the lock: J3 on a year it was not built on** (43 weeks, `check_2021.txt`)
+
+| | ships miss | 13-week average | beats dealt copies |
+|---|---|---|---|
+| **net (decides)** | 503.5 | 503.8 | 83 % |
+| exports | 474 | 497 | 97.0 % |
+| imports by sea | 284 | 332 | 99.8 % |
+
+*Net* passes the first gate by less than one thousand barrels a day, that is a tie and no proof of anything. The strict line for one year is not reached. In 2022 it was the other way round: *net* good, *sea* nothing.
