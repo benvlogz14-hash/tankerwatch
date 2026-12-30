@@ -1,0 +1,15 @@
+250000 different rules from 864 conditions, on 4 fuels = 1000000 tries on real prices and 1000000 on shuffled
+real     crude     enough trades  169125, over 60 in all five: learn  1561, also check   49 (of these 26 traded 8+ times in the exam), also exam 6
+real     heating   enough trades  162517, over 60 in all five: learn   774, also check   23 (of these 13 traded 8+ times in the exam), also exam 3
+real     gasoline  enough trades  141576, over 60 in all five: learn  1036, also check   66 (of these 43 traded 8+ times in the exam), also exam 5
+real     natgas    enough trades  167553, over 60 in all five: learn   253, also check    3 (of these 1 traded 8+ times in the exam), also exam 0
+real     ALL       enough trades  640771, learn  3624, check  141 (83), exam 14
+shuffled crude     enough trades  169125, over 60 in all five: learn  2334, also check  100 (of these 41 traded 8+ times in the exam), also exam 6
+shuffled heating   enough trades  162517, over 60 in all five: learn  1090, also check   31 (of these 10 traded 8+ times in the exam), also exam 2
+shuffled gasoline  enough trades  141576, over 60 in all five: learn  1263, also check   51 (of these 25 traded 8+ times in the exam), also exam 7
+shuffled natgas    enough trades  167553, over 60 in all five: learn   256, also check    1 (of these 1 traded 8+ times in the exam), also exam 0
+shuffled ALL       enough trades  640771, learn  4943, check  183 (77), exam 15
+just holding crude [1.0, 0.54, 0.55, 0.59, 0.59] [0.0, 0.57, 0.55, 0.55, 0.39] [1.0, 0.58, 0.57, 0.61, 0.62]
+just holding heating [1.0, 0.51, 0.52, 0.55, 0.57] [0.0, 0.53, 0.56, 0.56, 0.48] [1.0, 0.58, 0.61, 0.67, 0.84]
+just holding gasoline [0.0, 0.51, 0.56, 0.55, 0.6] [0.0, 0.52, 0.59, 0.59, 0.48] [1.0, 0.57, 0.66, 0.68, 0.86]
+just holding natgas [0.0, 0.47, 0.42, 0.42, 0.36] [0.0, 0.47, 0.42, 0.36, 0.19] [0.0, 0.47, 0.51, 0.44, 0.44]
