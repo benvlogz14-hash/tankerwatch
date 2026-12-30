@@ -5,6 +5,7 @@ import sys,os,json,time; H=os.path.dirname(os.path.abspath(__file__)); sys.path[
 import endless as e,numpy as np
 from facts import facts
 PACKS=['','+world','+countries','+bets','+world +countries','+world +bets','+countries +bets','+world +countries +bets']          # ports start in 2019, after the practice years: tested apart in ports.py
+PACKS=os.environ['TW_PACKS'].split(',') if 'TW_PACKS' in os.environ else PACKS        # e.g. TW_PACKS=,+bets : only prices and CFTC positions
 GENES={**e.GENES,'packs':PACKS,'cuts':['coarse','middle'],'fastest':[3,10,42],'voters':[100,200,500,1500,5000]}
 def make(pst,outp,fresh,shift):
     sc=e.School(pst,outp,0); n0=len(sc.meta)

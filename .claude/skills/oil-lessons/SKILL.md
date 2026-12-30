@@ -52,3 +52,4 @@ Add a line after every round: what was tried, the blind result against holding, 
 5. Always show the result without its best three years or without the crashes.
 6. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
 7. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
+8. Use `results/live/datasheet.csv` for new tests where you can: it holds what was known on each day, later corrections apart. It started on 30 December 2026; lines marked `backfill` were not seen on their day.
