@@ -1,0 +1,4 @@
+2021 net      43 weeks: ships miss 504 | avg13 504, last_week 716, last_year 989, avg4 542 | beats 82.8% of dealt copies
+2021 exports  43 weeks: ships miss 474 | avg13 497, last_week 617, last_year 658, avg4 526 | beats 97.0% of dealt copies
+2021 sea      43 weeks: ships miss 284 | avg13 332, last_week 356, last_year 709, avg4 312 | beats 99.8% of dealt copies
+   2021 net: better than the 13-week average; the strict line for one year (all four rivals, 95 %): not reached

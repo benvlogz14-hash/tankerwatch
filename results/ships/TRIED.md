@@ -122,3 +122,17 @@ Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels 
   everything known later (680). The small differences between the days are chance and no day is picked. **Monday, Tuesday and Wednesday don't count,** although their lines look good (707, 695, 684): they use the
   official number of the week before, and that comes out only on Wednesday at 10:30. A mistake in the plan, seen after the run. Everything here is the practice year on which J3 was built.
 - **W2: not passed.** Waiting ships off Houston and Corpus Christi say nothing about official exports a week later (-0.05, lower than 57 % of slid copies, mark 95 %), nor in the same week, nor for one port alone.
+- S1b: January to March repaired: 885 against 917 (-3.5 %), within 2 ships in 74 % of weeks (January to March 83 %). Mark 80 %: **still NOT SOUND**, the oil part stays closed (`step0b_2021.txt`).
+  Found on three more unfiltered days: from April to December 2 to 3 % of the known ships are lost the same way (number there, type or size wrong or blank). These months are read again too.
+  **Written before that count: this is the last repair.** If `step0b.py` still says NOT SOUND, 2021 is not used and stays closed. The mark is not moved.
+- S1c: April to December repaired too: 895 against 917 (-2.4 %), within 2 ships in 83 % of weeks: **sound** (`step0b_2021_last.txt`). The oil part of 2021 is opened, once.
+
+**2021, step 2 of the lock: J3 on a year it was not built on** (43 weeks, `check_2021.txt`)
+
+| | ships miss | 13-week average | beats dealt copies |
+|---|---|---|---|
+| **net (decides)** | 503.5 | 503.8 | 83 % |
+| exports | 474 | 497 | 97.0 % |
+| imports by sea | 284 | 332 | 99.8 % |
+
+*Net* passes the first gate by less than one thousand barrels a day, that is a tie and no proof of anything. The strict line for one year is not reached. In 2022 it was the other way round: *net* good, *sea* nothing.

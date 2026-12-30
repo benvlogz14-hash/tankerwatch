@@ -1,0 +1,4 @@
+2021 in more detail, the same run, nothing changed (ships miss / 13-week average, share of weeks better, moves together)
+net      503.5 / 503.8 | better in 53% of 43 weeks | +0.21 | first half -41, second half +39
+exports  473.9 / 497.4 | better in 53% of 43 weeks | +0.31 | first half +21, second half +25
+sea      283.7 / 332.2 | better in 65% of 43 weeks | +0.43 | first half +59, second half +39
