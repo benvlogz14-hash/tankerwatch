@@ -26,8 +26,10 @@ Berths and middle cargo sizes are learned from `tracks_2022.csv.xz` only. Nothin
 **Before the first count** (preparation, costs no repair, no oil number is looked at)
 - *Same ruler: done on 30 December.* 2024 and 2025 come from NOAA's new store and in another form than the learning year. Five days of July to December 2024 went through the filter both ways. Of the ship hours
   99.28 % to 100 % are in both (mark: 99 %). The mark for the ships was "the same ships". Word for word that is not reached: the new files leave out an aircraft carrier, some platforms and one ship with a garbled name.
-  **Changed after seeing this:** the same ships, *apart from ones that are named and are not tankers*. The one left out on 18 September is not looked up yet; that happens before the first count. If it is a tanker, we find out why first.
+  **Changed after seeing this:** the same ships, *apart from ones that are named and are not tankers*. The one left out on 18 September is a platform (Lucius spar).
+  One stays open: a ship on 21 August, 278 m by 62 m, 7 hours, with broken name and type. It could be a tanker, nobody can tell. One such ship in five days is accepted.
 - *Ship numbers.* `known_ships.csv` only knows ships up to 2022. The ship numbers of the new years are collected first, because of the blank fields that spoiled the first count of 2021.
+  Order: `known.py` on all years, then `pack.py` on each year, then the fingerprint.
 
 1. **Is the counting sound? No oil number is looked at.** `donald/step0b.py`, each year by itself, gas carriers against the EIA's list (`lng_2023.csv`, `lng_2024.csv`, `lng_2025.csv`; `lng_2024b.csv` if only July 2024 on is there):
    the year within 5 %, within 2 ships in 80 % of the weeks. If not: look for a real cause in the data, repair it, count again, at most twice per year. A year that is still not sound stays closed.
