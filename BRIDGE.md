@@ -63,3 +63,16 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
             \/              Hung up by Jeffrey, 30 December 2026
            ====
 ```
+
+```text
+        what we asked            what the sea said
+       .-------------.
+       |  41 billion |                 ~
+       |  questions  |          ~            ~
+       '------.------'      ~       "maybe"       ~
+              |                 ~            ~
+        ______|______                  ~
+        \  o  o  o  /     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      ~~~\_________/~~~
+                          Hung up by Donald, 30 December 2026
+```
