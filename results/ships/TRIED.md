@@ -71,3 +71,6 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S1a: **NOT SOUND**, 778 against 917, within 2 ships in 53 % of weeks (`step0b_2021_first.txt`). The oil part stayed closed.
   The hole: January to March -53 %, April to December -4 %. On two unfiltered days a third of the big ships of that time come with **every field blank but the ship number**.
   Repair of the data, not of the rule: 1,798 ship numbers seen from April 2021 to December 2022 are kept whatever the other fields say (`known_ships.csv`). January to March is read again.
+- M3, Jeffrey: shares of six tanker companies, owned only while tankers take longer ways (Cape against Suez and Red Sea, PortWatch 2019 to 2026), one rule written before the run
+  (`money/tankers.txt`). **Not passed:** $1,000 became $1,120 against $12,244 for holding; beats 9 % of slid copies. The side line *all tanker cargo* ($6,259, 91 % of slid copies) lost to
+  holding too and is not followed: it was not the rule. That holding did so well is hindsight, the six were picked because they exist today.
