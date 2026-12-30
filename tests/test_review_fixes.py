@@ -68,18 +68,11 @@ class TestCargoPhysics:
     def test_stale_draught_at_design_is_not_overridden_by_speed(self):
         """physics-fused-stale-override: a VLCC at its design draught 200 h ago steaming at 14 kn is laden."""
         e = cargo.estimate(vlcc(), pos(1, 14.0, 22.0), draught_age_hours=200.0)
-        assert e.method == "fused" and e.state == "laden" and e.laden_fraction > 0.95
+        assert e.method == "draught" and e.state == "laden" and e.laden_fraction > 0.95
         assert e.confidence >= 0.45
         # ...and a ballast-draught hull crawling at 10 kn stays ballast with ~zero cargo
         b = cargo.estimate(vlcc(), pos(1, 10.0, 9.2), draught_age_hours=100.0)
         assert b.state == "ballast" and b.cargo_bbl < 150_000
-
-    def test_speed_prior_only_moves_ambiguous_draughts(self):
-        amb = cargo.estimate(vlcc(), pos(1, 14.0, 15.0), draught_age_hours=100.0)
-        amb_slow = cargo.estimate(vlcc(), pos(1, 10.0, 15.0), draught_age_hours=100.0)
-        assert amb.laden_fraction != amb_slow.laden_fraction          # mid-band: speed informs
-        assert cargo.draught_ambiguity(0.0) == cargo.draught_ambiguity(1.0) == 0.0
-        assert cargo.draught_ambiguity(0.5) == 1.0
 
     def test_stale_floor_is_generous(self):
         fresh = cargo.draught_confidence(0.0, 1.0, 21.5, 22.0)

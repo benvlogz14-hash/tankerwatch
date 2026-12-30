@@ -583,7 +583,7 @@
     ] },
     { label: 'Help', key: 'H', items: [
       { label: 'Method (how cargo is estimated)', action: () => alertBox('TankerWatch — Method',
-        'Displacement Δ = Cb · L · B · T · ρ (ρ = 1.025 t/m³).\nCargo ≈ Δ(T observed) − Δ(T ballast), scaled so design draught ⇒ ~97% of DWT.\nladen_fraction = (T − 0.42·T_design) / (0.58·T_design), clamped 0..1.\nSpeed is a secondary cue when AIS draught is missing or stale.\nBarrels = tonnes × 7.33 (configurable).', 'info') },
+        'Displacement Δ = Cb · L · B · T · ρ (ρ = 1.025 t/m³).\nCargo ≈ Δ(T observed) − Δ(T ballast), scaled so design draught ⇒ ~97% of DWT.\nladen_fraction = (T − 0.42·T_design) / (0.58·T_design), clamped 0..1.\nNo AIS draught: cargo unknown. Speed is not used as a guess.\nBarrels = tonnes × 7.33 (configurable).', 'info') },
       { label: 'Keyboard shortcuts', action: () => alertBox('Keyboard', 'Alt+F/V/D/T/H  open menus\nAlt+D/M/F/C/S/T/N/E  jump to screen\n↑ ↓ in the tree  move, Enter opens\nF5  refresh screen\nEsc  close menu / dialog', 'info') },
       { sep: true },
       { label: 'About TankerWatch', action: () => alertBox('About TankerWatch', 'TankerWatch ' + (store.version || '0.1.0') + '\nTanker tracking, cargo-on-water estimation and paper trading of oil funds (USO/BNO) with practice money.\nFutures are reference prices only; real money is off. Simulation mode works fully offline.', 'ship') }

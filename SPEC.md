@@ -82,8 +82,8 @@ ConnectorStatus(name, kind:Literal['ais','flights','prices','weather','broker','
 - Displacement Δ = Cb · L · B · T · ρ  (ρ seawater 1.025 t/m³). Cb for tankers 0.80–0.86 by class.
 - Cargo ≈ Δ(T_observed) − Δ(T_ballast) scaled so that T_summer (design) ⇒ ~97% of DWT as cargo (rest = bunkers/stores).
 - laden_fraction = clamp((T_obs − T_ballast)/(T_design − T_ballast), 0, 1). T_ballast ≈ 0.42·T_design for crude tankers.
-- Speed secondary cue: laden crude tankers average ~11.5–12.5 kn, ballast ~12.5–14 kn; use as Bayesian prior
-  when draught is missing/stale (AIS draught is manual and often stale — confidence must reflect age/source).
+- Speed is not a cargo cue: real US tracks of 2022 show full tankers as fast or faster than empty ones (docs/METHOD.md 1.4).
+  No draught = unknown, no barrels. AIS draught is manual and often stale: confidence must reflect age/source.
 - barrels = tonnes × 7.33 (API-gravity-dependent; default 7.33 bbl/t; expose a parameter).
 - Class table (defaults): VLCC L≈330 B≈60 Td≈22 DWT≈300k; Suezmax 274/48/17/157k; Aframax 245/42/14.5/110k;
   Panamax/LR1 228/32/13/75k; MR 183/32/12/50k; Handy 150/27/10/35k. Infer class from L×B when DWT unknown.

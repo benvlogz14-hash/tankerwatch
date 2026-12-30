@@ -107,28 +107,27 @@ class TestEstimate:
         assert e.state == "partial"
         assert 0.35 < e.laden_fraction < 0.75
 
-    def test_speed_only(self):
-        slow = cargo.estimate(vlcc(), pos(1, 0, 0, sog=11.0))
-        fast = cargo.estimate(vlcc(), pos(1, 0, 0, sog=14.0))
-        mid = cargo.estimate(vlcc(), pos(1, 0, 0, sog=12.75))
-        assert slow.method == fast.method == mid.method == "speed"
-        assert slow.laden_fraction > 0.75 and slow.state == "laden"
-        assert fast.laden_fraction < 0.35 and fast.state == "ballast"
-        assert mid.state == "unknown" and mid.confidence < 0.2
-        assert max(slow.confidence, fast.confidence) <= 0.35
+    def test_speed_never_moves_the_cargo(self):
+        """Full tankers are not slower than empty ones in real tracks (docs/METHOD.md 1.4)."""
+        for knots in (0.0, 11.0, 12.75, 14.0):
+            e = cargo.estimate(vlcc(), pos(1, 0, 0, sog=knots))
+            assert (e.method, e.state, e.confidence, e.cargo_bbl) == ("none", "unknown", 0.0, 0.0)
+        for draught in (9.0, 15.0, 21.5):
+            same = {(e.laden_fraction, e.confidence, e.method, e.state) for e in
+                    (cargo.estimate(vlcc(), pos(1, 0, 0, sog=k, draught=draught), draught_age_hours=100.0) for k in (0.0, 11.0, 14.0))}
+            assert len(same) == 1
 
     def test_no_information(self):
         e = cargo.estimate(vlcc(), pos(1, 0, 0, sog=0.0))
         assert e.method == "none" and e.state == "unknown" and e.confidence == 0.0
 
-    def test_fused_and_stale_draught(self):
+    def test_fresh_and_stale_draught(self):
         fresh = cargo.estimate(vlcc(), pos(1, 0, 0, sog=11.5, draught=21.5), draught_age_hours=0.0)
         stale = cargo.estimate(vlcc(), pos(1, 0, 0, sog=13.8, draught=21.5), draught_age_hours=200.0)
-        assert fresh.method == "fused" and stale.method == "fused"
+        assert fresh.method == stale.method == "draught"
         assert fresh.confidence > stale.confidence
-        assert stale.confidence <= cargo.STALE_AGE_FLOOR + 0.05   # 0.6 floor at/after stale hours, minus disagreement
-        assert stale.confidence >= 0.45                           # ...but a stale draught is still decent evidence
-        assert stale.laden_fraction <= fresh.laden_fraction       # fast speed may nudge a stale draught, never flip it
+        assert stale.confidence == pytest.approx(cargo.STALE_AGE_FLOOR, abs=0.001)   # the floor at/after stale hours
+        assert stale.laden_fraction == fresh.laden_fraction       # age costs confidence, not barrels
         assert stale.state == "laden" and stale.laden_fraction > 0.9
 
     def test_class_defaults_when_dims_missing(self):

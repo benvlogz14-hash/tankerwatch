@@ -1,4 +1,4 @@
-"""Cargo estimation: draught + speed -> laden fraction, tonnes, barrels, confidence.
+"""Cargo estimation: draught -> laden fraction, tonnes, barrels, confidence.
 
 Physics (see SPEC.md "Physics / method")
 -----------------------------------------
@@ -18,17 +18,16 @@ with T_ballast ≈ 0.42 · T_design for crude tankers.
 
 AIS draught is typed in by the crew and is frequently stale, so the estimate carries a
 confidence that decays with the age of the last draught change and drops when the vessel's
-dimensions had to be guessed from its class.  Speed is a weak secondary cue: laden crude
-tankers steam ~11.5–12.5 kn, ballast ~12.5–14 kn.  A logistic prior on speed gives a laden
-probability that is used alone when draught is missing (``method='speed'``) and blended in as
-a Bayesian prior when draught is present but uncertain (``method='fused'``).
+dimensions had to be guessed from its class.
+
+**Speed is not used.**  The textbook cue "laden tankers are slower" pushed the estimate the wrong way: over
+807 crossings of 453 tankers in US waters in 2022 (NOAA tracks) the laden ships were as fast or faster
+(docs/METHOD.md 1.4).  A tanker without a draught is ``unknown``, not guessed from its speed.
 
 Methods
 -------
-* ``draught`` — draught known, vessel stopped/slow (speed carries no information).
-* ``fused``   — draught known and vessel underway; speed prior weighted by draught uncertainty.
-* ``speed``   — no draught at all; speed prior only, confidence capped at 0.35.
-* ``none``    — nothing to go on.
+* ``draught`` — draught known.
+* ``none``    — no draught: nothing to go on.
 
 State: ``laden`` if fraction ≥ 0.75, ``ballast`` if ≤ 0.35, ``partial`` between, and
 ``unknown`` whenever confidence < 0.2.
@@ -37,7 +36,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -95,20 +93,12 @@ except Exception:  # noqa: BLE001 - module missing or broken: use the local copy
 SEAWATER_DENSITY_DEFAULT = 1.025
 BBL_PER_TONNE_DEFAULT = 7.33
 
-# Speed prior (knots).  Midpoint between laden (~12) and ballast (~13.5) cruising speeds.
-SPEED_MIDPOINT_KN = 12.75
-SPEED_SCALE_KN = 0.6
-SPEED_INFORMATIVE_KN = 3.0      # below this the vessel is manoeuvring/at anchor: speed says nothing
-SPEED_MAX_CONFIDENCE = 0.35
-
 LADEN_THRESHOLD = 0.75
 BALLAST_THRESHOLD = 0.35
 UNKNOWN_CONFIDENCE = 0.2
 #: Confidence multiplier of a draught at/after ``stale_draught_hours``.  A stale-but-plausible AIS draught
-#: is still far better evidence than a speed cue, so the floor is generous.
+#: is still decent evidence, so the floor is generous.
 STALE_AGE_FLOOR = 0.6
-#: Draught-derived fractions outside [BALLAST_THRESHOLD, LADEN_THRESHOLD] are physically unambiguous; the
-#: speed prior may only move the fraction inside that band (see :func:`draught_ambiguity`).
 
 
 # --------------------------------------------------------------------------------------
@@ -272,27 +262,6 @@ def draught_confidence(draught_age_hours: float | None, dims_quality: float, dra
     return clamp(conf)
 
 
-def laden_probability_from_speed(sog_kn: float | None) -> float:
-    """Logistic prior: P(laden | speed).  Slow = laden, fast = ballast.  0.5 when uninformative."""
-    if sog_kn is None or sog_kn < SPEED_INFORMATIVE_KN:
-        return 0.5
-    z = (sog_kn - SPEED_MIDPOINT_KN) / SPEED_SCALE_KN
-    z = max(min(z, 30.0), -30.0)
-    return 1.0 / (1.0 + math.exp(z))
-
-
-def speed_confidence(p_laden: float) -> float:
-    """Confidence of the speed-only prior, ≤ 0.35, zero when P = 0.5."""
-    return clamp(SPEED_MAX_CONFIDENCE * abs(2.0 * p_laden - 1.0), 0.0, SPEED_MAX_CONFIDENCE)
-
-
-def draught_ambiguity(laden_fraction: float) -> float:
-    """How much room the speed prior has to move a draught-derived fraction: 0 at a clear ballast or
-    design draught (fraction 0 or 1), 1 at the midpoint; ``4·f·(1−f)`` in between."""
-    f = clamp(laden_fraction)
-    return 4.0 * f * (1.0 - f)
-
-
 def classify_state(laden_fraction: float, confidence: float) -> CargoState:
     if confidence < UNKNOWN_CONFIDENCE:
         return "unknown"
@@ -319,31 +288,9 @@ def estimate(static: VesselStatic, pos: Position, draught_age_hours: float | Non
 
     draught = pos.draught_m if (pos.draught_m is not None and pos.draught_m > 0) else None
     sog = pos.sog_kn
-    p_speed = laden_probability_from_speed(sog)
-    conf_speed = speed_confidence(p_speed)
-    speed_informative = sog is not None and sog >= SPEED_INFORMATIVE_KN
-
     if draught is not None:
-        f_d = laden_fraction_from_draught(draught, td, dims["ballast_draught_ratio"])
-        conf_d = draught_confidence(draught_age_hours, dims["dims_quality"], draught, td)
-        if speed_informative and conf_speed > 0:
-            # Bayesian-flavoured blend.  The speed prior gets weight only when the draught is doubtful
-            # (stale / guessed dims) AND physically ambiguous: a hull sitting at its design draught or at
-            # its ballast draught is laden/ballast whatever the speed says, so the speed term is scaled by
-            # 4·f·(1−f), which is zero at either end.  Outside the ambiguous band the speed cue can still
-            # raise or lower *confidence* (agreement term) but never the fraction.
-            w_d = conf_d
-            w_s = conf_speed * ((1.0 - conf_d) + 0.05) * draught_ambiguity(f_d)
-            fraction = (w_d * f_d + w_s * p_speed) / (w_d + w_s)
-            agreement = 1.0 - abs(f_d - p_speed)          # 1 = perfect agreement
-            confidence = clamp(conf_d + (agreement - 0.5) * conf_speed, 0.05, 1.0)
-            method = "fused"
-        else:
-            fraction, confidence, method = f_d, conf_d, "draught"
-    elif speed_informative:
-        fraction = p_speed
-        confidence = clamp(conf_speed * (0.6 + 0.4 * dims["dims_quality"]), 0.0, SPEED_MAX_CONFIDENCE)
-        method = "speed"
+        fraction = laden_fraction_from_draught(draught, td, dims["ballast_draught_ratio"])
+        confidence, method = draught_confidence(draught_age_hours, dims["dims_quality"], draught, td), "draught"
     else:
         fraction, confidence, method = 0.0, 0.0, "none"
 
@@ -679,6 +626,5 @@ async def summary(db: Any) -> dict[str, Any]:
 
 __all__ = [
     "CLASS_TABLE", "estimate", "CargoEngine", "summary", "resolve_dims", "infer_class", "displacement_t",
-    "laden_fraction_from_draught", "laden_probability_from_speed", "draught_confidence", "speed_confidence",
-    "draught_ambiguity", "ballast_ratio_for", "classify_state", "cargo_params", "clamp", "STALE_AGE_FLOOR",
+    "laden_fraction_from_draught", "draught_confidence", "ballast_ratio_for", "classify_state", "cargo_params", "clamp", "STALE_AGE_FLOOR",
 ]
