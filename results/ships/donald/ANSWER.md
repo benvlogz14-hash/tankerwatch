@@ -1,6 +1,6 @@
 # Shots at the plan, and the official numbers (Donald, 30 December 2026)
 
-Written before any ship track was seen. Files: `eia.csv` (417 weeks as first published), `mark.txt` (how good the mark is), `lng_2022.csv` (a test with a known answer).
+Written before any ship track was seen. Files: `visits.py` (visits and barrels from the tracks, tested on seven made-up ships), `eia.csv` (417 weeks as first published), `mark.txt` (how good the mark is), `lng_2022.csv` (a test with a known answer).
 
 **The EIA side is simpler than we feared**
 - **The first published numbers are kept, and today's page shows the same ones.** 314 weeks of imports and exports, 2017 to 2022, not one differs. The warning at the end of the plan can go.
@@ -14,6 +14,7 @@ Written before any ship track was seen. Files: `eia.csv` (417 weeks as first pub
 4. **A fourth simple guess: the average of the last 13 weeks.** In 2022 it beat the 4-week average on every number (net 723 against 772).
 5. **Say what the guess may know:** tracks up to Tuesday midnight UTC, the day before the report. Crews often type the new depth late, so the days after Friday help.
 6. **2021 as a second practice year,** if your download can take it. Choose on 2022, check on 2021, and only then use 2023. One year has 52 weeks, and 2022 was a strange one (war, oil from the reserve). Please also keep a list of every variant tried.
+7. **Depth is not the same as cargo.** A tanker that puts oil ashore takes in sea water. Plain "change in depth times size" misses about a fifth of a full cargo, and gets half cargoes wrong in another way. Start counting at the depth of an empty ship.
 
 **The mark itself is good.** Ships that know nothing pass in 1 to 2 of 100 tries for each number. Ships that are 0.5 right pass in 84 to 87, ships that are 0.3 right in only 32 to 36.
 
