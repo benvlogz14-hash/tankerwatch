@@ -106,3 +106,22 @@ share of 200 reruns on shifted years that the real data beat. $10 at the start, 
 delivery costs more than oil today, so a fund pays more at each monthly switch. `wti-fund-like.csv` is the second futures contract rolled at expiry
 (EIA, ends April 2024, no fund fees). The weekly files contain later corrections by the EIA.
 **Test every future idea on the fund-like prices, not the physical price.**
+
+## Tanker traffic, and stocks as one simple rule
+
+`tankerwatch/research/history.py`. Three guesses fixed before the first run: hold oil when supply looks low, cash otherwise.
+Ship cargo is IMF PortWatch's estimate for 28 sea passages. First run on the physical price, to 30 September 2026. Then, after
+the finding above, the same three guesses unchanged on the fund-like price (switch dates corrected 29 December), which ends in April 2024.
+$10 at the start:
+
+| Guess | physical price | just holding | luck | what a fund would earn | just holding | luck |
+|---|---|---|---|---|---|---|
+| Less tanker cargo than usual, all passages, from 2019 | $4.66 | $16.55 | 77 % | $7.73 | $11.14 | 49 % |
+| Less tanker cargo than usual, Strait of Hormuz, from 2019 | $3.71 | $16.55 | 87 % | $8.81 | $11.14 | 39 % |
+| US crude stocks falling more than usual, from 1987 | $4.29 | $49.41 | 78 % | $24.05 | $38.73 | 25 % |
+
+"Luck" is how often the same trades on wrong dates did at least as well. Under 1.7 % would have been evidence. **None of the three helped.**
+
+This is not a test of the app's own ship signal. It uses cargo through sea passages, known 10 days late; the app also looks at
+loading, unloading and floating storage, and sees them the same day. The period is also short. So the ship idea is unproven, not
+disproved, and only the practice run on real data can test it. Do not re-tune on these periods and call the result a pass.
