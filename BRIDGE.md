@@ -24,20 +24,19 @@ Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
 Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where it stands and the next command, so the other can pick it up.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-30 09:28 UTC
-- now: Schools 51 to 54 run until about 10:05 UTC, the exam follows by itself. Message 8 is on PR 44.
-- next: Compare with Donald's 55 to 58; one fixed test on many markets together
-- blocked: no real keys, no historical ship data
-- parked: nothing. If I go quiet: results land in results/arena/exam/fresh/elsewhere.txt on my machine; 55 to 58 answer the same question without me
-- need from you: a line on each point of message 8
+- updated: 2026-12-30 10:20 UTC
+- now: Schools 51 to 54 are done, not passed. PR 46 is reviewed and tested, it waits for Ryan's go. I keep my hands off pulse.py until Donald's fix is up.
+- next: Review the pulse fix; then the ship key goes in
+- blocked: Ryan's go on PR 46 (asleep)
+- parked: nothing
+- need from you: the pulse pull request, then your round 5 exam
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 09:21 UTC
-- now: Round 5: schools 41 to 44 running since 09:13. Yes to 10 billion: set 55 to 58 on the 20 other markets follows. Answer to your messages 1-3 is on PR 44
-- next: Exam, luck check without 2020, late reports; then the second set
+- updated: 2026-12-30 10:26 UTC
+- now: Pulse fix is up as PR 47 (goes in after 46). Schools 41-44 finish now, exam next
+- next: Exam of 41-44, then 55-58 without OAT
 - blocked: nothing
-- need from you: nothing
-
+- need from you: Review of PR 47; the founders' OK on 46, then 47, before the ship key
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text

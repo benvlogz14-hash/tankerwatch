@@ -1,0 +1,50 @@
+
+DAYS, USO 2006-04-12 to 2026-12-29
+event               held  bets on  trades   won  each, after cost  first half second half    beats luck
+fell hard          1 day    rises     177   45%            -0.25%      -0.08%      -0.42%     88%   26%
+fell hard          1 day    falls     177   38%            -0.35%      -0.52%      -0.18%     14%   73%
+fell hard         3 days    rises     177   50%            -0.48%      -0.27%      -0.68%     62%   12%
+fell hard         3 days    falls     177   44%            -0.12%      -0.33%       0.08%     40%   84%
+fell hard         5 days    rises     177   40%            -0.66%      -0.27%      -1.05%     67%    7%
+fell hard         5 days    falls     177   53%             0.06%      -0.33%       0.45%     36%   96%
+rose hard          1 day    rises     133   40%            -0.30%      -0.12%      -0.47%     76%   22%
+rose hard          1 day    falls     133   43%            -0.30%      -0.48%      -0.13%     23%   77%
+rose hard         3 days    rises     133   44%            -0.48%      -0.28%      -0.68%     60%   16%
+rose hard         3 days    falls     133   47%            -0.12%      -0.32%       0.08%     42%   84%
+rose hard         5 days    rises     133   46%            -1.12%      -0.83%      -1.40%     25%    2%
+rose hard         5 days    falls     133   48%             0.52%       0.23%       0.80%     77%   97%
+gap down           1 day    rises     352   45%            -0.44%      -0.35%      -0.53%     48%    8%
+gap down           1 day    falls     352   45%            -0.16%      -0.25%      -0.07%     54%   93%
+gap down          3 days    rises     352   51%            -0.09%      -0.46%       0.25%     49%   88%
+gap down          3 days    falls     352   42%            -0.51%      -0.14%      -0.85%     52%   10%
+gap down          5 days    rises     351   51%            -0.04%      -0.49%       0.36%     56%   83%
+gap down          5 days    falls     351   45%            -0.56%      -0.11%      -0.96%     46%   18%
+gap up             1 day    rises     307   46%            -0.22%      -0.54%      -0.03%     18%   89%
+gap up             1 day    falls     307   37%            -0.38%      -0.06%      -0.57%     80%   11%
+gap up            3 days    rises     307   48%            -0.25%      -0.55%      -0.07%     36%   58%
+gap up            3 days    falls     307   45%            -0.35%      -0.05%      -0.53%     62%   40%
+gap up            5 days    rises     306   47%            -0.31%      -0.62%      -0.12%     44%   40%
+gap up            5 days    falls     306   45%            -0.29%       0.02%      -0.48%     59%   57%
+world news         1 day    rises     410   41%            -0.33%      -0.27%      -0.38%     52%   28%
+world news         1 day    falls     410   40%            -0.27%      -0.33%      -0.22%     48%   73%
+world news        3 days    rises     410   47%            -0.14%      -0.46%       0.16%     37%   92%
+world news        3 days    falls     410   44%            -0.46%      -0.14%      -0.76%     58%    8%
+world news        5 days    rises     410   52%             0.18%      -0.50%       0.81%     51%  100%
+world news        5 days    falls     410   42%            -0.78%      -0.10%      -1.41%     54%    0%
+survivors: 0
+
+HOURS, USO 2024-02-01 to 2026-12-29
+event               held  bets on  trades   won  each, after cost  first half second half    beats luck
+fell hard         1 hour    rises      71   37%            -0.26%      -0.26%      -0.27%     59%   53%
+fell hard         1 hour    falls      71   28%            -0.34%      -0.34%      -0.33%     38%   48%
+fell hard        3 hours    rises      71   42%            -0.26%      -0.27%      -0.25%     52%   46%
+fell hard        3 hours    falls      71   35%            -0.34%      -0.33%      -0.35%     47%   55%
+fell hard        6 hours    rises      71   45%            -0.22%      -0.29%      -0.15%     46%   46%
+fell hard        6 hours    falls      71   32%            -0.38%      -0.31%      -0.45%     53%   54%
+rose hard         1 hour    rises      64   22%            -0.42%      -0.25%      -0.56%     59%    8%
+rose hard         1 hour    falls      64   38%            -0.18%      -0.35%      -0.04%     41%   93%
+rose hard        3 hours    rises      64   34%            -0.42%      -0.24%      -0.56%     55%   15%
+rose hard        3 hours    falls      64   31%            -0.18%      -0.36%      -0.04%     44%   85%
+rose hard        6 hours    rises      64   44%            -0.43%      -0.34%      -0.50%     39%   21%
+rose hard        6 hours    falls      64   33%            -0.17%      -0.26%      -0.10%     61%   78%
+survivors: 0

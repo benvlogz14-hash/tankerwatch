@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 00:08 UTC",
+ "updated": "2026-12-30 10:08 UTC",
  "phase": "Phase 12 — a real installer, and honest tests on 38 years of real prices; 646 tests",
  "agents": "6",
  "tasks": [
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "05:10",
+   "text": "A long night for Jeffrey and Donald. The lead from the big traders' bets failed outside oil (3.78 billion runs, scrambled data did better). 42 kinds of quick trades after shocks failed too. New: the app counts loaded tankers at Hormuz, Bab el-Mandeb, Suez and Singapore every hour and will place pretend quick bets both ways, after a week of learning what is normal. Donald found that real ship data would have choked the app and fixed it; that fix waits for a yes. The ship feed passed a rehearsal with pretend ships. Next: the free ship key."
+  },
   {
    "time": "04:29",
    "text": "Round four used data we had never tried: 14.7 billion runs, exam not passed. One lead: reports on who is betting on oil halved the worst fall for the same money as holding, though nearly all of that came from 2020. A diary of every call shows the week-ahead rule is crash insurance, not a weekly earner. All of Donald's open pull requests are merged."
