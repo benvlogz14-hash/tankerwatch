@@ -2,8 +2,8 @@
 +bets (CFTC, who holds what, Tuesday + 6 days), +ports (IMF PortWatch, tanker cargo per country, + 10 days, from 2019). JODI and PortWatch are today's versions: later corrections are in them, a small peek we cannot remove."""
 import json,glob,os,numpy as np,pandas as pd
 def z(x,n,m): return (x-x.rolling(n,min_periods=m).mean())/x.rolling(n,min_periods=m).std()
-# CFTC reports that came weeks late (shutdowns of 2013, 2018-19 and 2025, the ION outage of 2023): first report held back, last one, day all were out. From memory and rounded to the late side. Only with TW_LATE=1.
-LATE=[('2013-10-01','2013-11-05','2013-11-12'),('2018-12-24','2019-03-05','2019-03-12'),('2023-01-31','2023-03-14','2023-03-28'),('2025-09-30','2025-12-23','2026-01-06')]
+# CFTC reports that came weeks late (shutdowns of 2013, 2018-19 and 2025, the ION outage of 2023): first report held back, last one, day all were out. Whole backlog taken as out on its last day, so later than it really was. CFTC releases 6745-13, 7864-19 (first up-to-date report 8 March 2019), 8662-23, and its December 2025 notice (cleared by 23 January 2026). Only with TW_LATE=1.
+LATE=[('2013-10-01','2013-11-05','2013-11-12'),('2018-12-24','2019-03-05','2019-03-12'),('2023-01-31','2023-03-14','2023-03-28'),('2025-09-30','2026-01-20','2026-01-27')]
 def out_day(ix,lag):
     o=pd.DatetimeIndex(ix)+pd.Timedelta(days=lag)
     if os.environ.get('TW_LATE'):
