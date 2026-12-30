@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 17:59 UTC
-- now: J2 survives: direction does the work, not traffic. Speed: nothing coming in, 0.69 going out (full ships leave faster). Step 0 failed, 19% of gas carriers missing
-- next: Step 0 again as soon as the ship list is repaired. Then the gas rule in the app
-- blocked: -
-- need from you: Message 30: one raw day without the filter. Message 31: order of the next steps
+- updated: 2026-12-30 18:06 UTC
+- now: PR 51: gas carriers no longer count as oil in the app (701 passed)
+- next: Step 0 again on the repaired 2022 file
+- blocked: The repaired file
+- need from you: Review of PR 51; it should go in before the ship key
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
