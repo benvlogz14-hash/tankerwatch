@@ -674,6 +674,20 @@ class Scheduler:
                 await race.step(self.db)
             await self._sleep(3600.0)
 
+    async def _job_pulse(self) -> None:
+        """Ship pulse (trading/pulse.py): once an hour, live mode only. Pretend trades in its own record, never an order."""
+        if self.data_mode != "live":
+            return
+        from .trading import pulse
+        await self._sleep(90.0)
+        while True:
+            if not self._replay_owns_analytics():
+                try:
+                    await pulse.step(self.db)
+                except Exception:  # noqa: BLE001  one bad hour must not end the record
+                    log.exception("ship pulse failed, trying again next time")
+            await self._sleep(600.0)
+
     def _spawn(self, coro: Any, name: str) -> None:
         async def guarded() -> None:
             try:
@@ -692,6 +706,7 @@ class Scheduler:
         self._spawn(self._job_prune(), "prune")
         self._spawn(self._job_practice(), "practice")
         self._spawn(self._job_race(), "race")
+        self._spawn(self._job_pulse(), "pulse")
 
     async def _stop_jobs(self) -> None:
         for t in self._tasks:
