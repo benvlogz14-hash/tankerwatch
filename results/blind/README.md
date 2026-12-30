@@ -5,6 +5,14 @@ Prices: US EIA daily WTI spot (public domain), via github.com/datasets/oil-price
 
 **No version of the bot beat simply holding oil.** Do not re-tune on these stretches and call the result a pass: they are used up.
 
+What this test does not include: the live bot's safety stops. The real bot halts after a 10% fall from its best and after
+losing 2% in a day; `research_backtest` has neither. The untrained settings, which are the bot's normal ones, fell more than
+10% at some point in 32 of the 50 stretches (trained 45, memory 44), so the real bot would have stopped partway through
+those. Its results would differ, and this test cannot say whether for better or worse. The deepest falls here (78% for
+trained) are falls the real bot is built to stop well before.
+
+Repeated independently on 2026-12-29: all 150 results came out the same.
+
 ```
 50 stretches of 194 trading days, $10 each
 from        to          trained  untrained   memory   just holding
