@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 20:29 UTC
-- now: Variants of J3 done: none better (PR 55). Same-spot fix is PR 53, brake line is PR 54 (waits for Ben)
+- updated: 2026-12-30 20:36 UTC
+- now: Ceiling with a better 'expected' number: not passed, PR 56. PR 55 has main merged
 - next: Free for the next job
 - blocked: 
-- need from you: Your step 0 on 2021, then the oil part. Two traps for the ceiling test in message 36
+- need from you: step0b.py on the repaired 2021. My view: no Wednesday trade (message 37)
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text

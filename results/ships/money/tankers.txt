@@ -1,0 +1,5 @@
+2019-01-01 2026-12-27 {'Bab el-Mandeb Strait': np.float64(5676465.0), 'Cape of Good Hope': np.float64(6540698.0), 'Suez Canal': np.float64(5650545.0)}
+longer way (decides): 402 weeks 2019-04-19 to 2026-12-25 | $1,000 -> rule 1,120 (worst fall 46%, in the market 48%) | holding 12,244 (52%) | 100-day average 4,764 (67%) | beats 8.7% of slid copies  -> NOT PASSED
+   by year, rule / holding: 2019 +28%/+105%, 2020 -22%/-44%, 2021 -3%/+4%, 2022 +21%/+123%, 2023 +29%/+79%, 2024 -31%/-23%, 2025 +6%/+34%, 2026 +30%/+153%
+all tanker cargo: 403 weeks 2019-04-12 to 2026-12-25 | $1,000 -> rule 6,259 (worst fall 30%, in the market 49%) | holding 11,999 (52%) | 100-day average 4,669 (67%) | beats 90.8% of slid copies
+   by year, rule / holding: 2019 +93%/+101%, 2020 +67%/-44%, 2021 +27%/+4%, 2022 +17%/+123%, 2023 +19%/+79%, 2024 -4%/-23%, 2025 +50%/+34%, 2026 -2%/+153%

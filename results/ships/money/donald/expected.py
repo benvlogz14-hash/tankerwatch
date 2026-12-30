@@ -1,4 +1,4 @@
-"""M3: what is it worth to know the official number, measured against a better guess of what traders expected? Fixed in TRIED.md before it was run.
+"""M4: what is it worth to know the official number, measured against a better guess of what traders expected? Fixed in TRIED.md before it was run.
 python results/ships/money/donald/expected.py      stocks_1982.csv: EIA, WCESTUS1, weekly crude stocks without the reserve, up to December 2024"""
 import numpy as np, pandas as pd
 from pathlib import Path

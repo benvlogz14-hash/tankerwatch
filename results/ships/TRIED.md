@@ -91,7 +91,7 @@ Otherwise it is written down as "no difference", whatever its number looks like,
   The hole: January to March -53 %, April to December -4 %. On two unfiltered days a third of the big ships of that time come with **every field blank but the ship number**.
   Repair of the data, not of the rule: 1,798 ship numbers seen from April 2021 to December 2022 are kept whatever the other fields say (`known_ships.csv`). January to March is read again.
 
-**M3, Donald: the ceiling again, with a better stand-in for what traders expected** (`money/donald/expected.py`). Written down and pushed before it was run. No ship used.
+**M4, Donald: the ceiling again, with a better stand-in for what traders expected** (`money/donald/expected.py`). Written down and pushed before it was run. No ship used.
 
 - Looked for the analysts' survey first: no free list with dates and clear permission was found. Single headlines exist, but no honest full series, and the API's Tuesday number belongs to its subscribers.
 - Stand-in A: the average of the same week in the 5 years before (the season, which every analyst starts from).
@@ -100,6 +100,18 @@ Otherwise it is written down as "no difference", whatever its number looks like,
 - **One number decides:** *stocks*, stand-in B, evening before to the close of report day, both ways, after cost: above zero with and without 2020, and better than 99 % of 5,000 dealt copies.
   The other 15 combinations are shown and decide nothing.
 
-**M3, result: not passed** (`money/donald/expected.txt`, 402 weeks). *Stocks* against stand-in B, close of report day: +10 hundredths of a percent a trade, +5 without 2020, beats 95.9 % of dealt copies
+**M4, result: not passed** (`money/donald/expected.txt`, 402 weeks). *Stocks* against stand-in B, close of report day: +10 hundredths of a percent a trade, +5 without 2020, beats 95.9 % of dealt copies
 (mark: 99 %). Knowing the number perfectly goes with the day's price move at only 0.04 (1 would be always). *Net* loses at every exit, against every stand-in.
 Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels (the 13-week average by 4.6), a real survey may miss by less. So this doesn't prove that a real surprise is worth nothing.
+- M3, Jeffrey: shares of six tanker companies, owned only while tankers take longer ways (Cape against Suez and Red Sea, PortWatch 2019 to 2026), one rule written before the run
+  (`money/tankers.txt`). **Not passed:** $1,000 became $1,120 against $12,244 for holding; beats 9 % of slid copies. The side line *all tanker cargo* ($6,259, 91 % of slid copies) lost to
+  holding too and is not followed: it was not the rule. That holding did so well is hindsight, the six were picked because they exist today.
+
+**W1 and W2, Donald: what do the ships see early? 2022 only, no price** (`donald/early.py`). Written down and pushed before it was run. The lock is not touched.
+
+- **W1, how early is J3 good?** The week ends on Friday, the number comes on Wednesday. J3 is worked out again as if we stood on the Monday, Tuesday, Wednesday, Thursday or Friday *of the week itself*, or on
+  the Saturday or Sunday after it: only positions heard until then, a ship that has not been seen leaving has not left. The swing of the part week is measured against the same part of the 13 weeks before, half of it counts,
+  as in J3. Nothing is fitted. A day counts as *early enough* if *net* misses by less than the 13-week average in 95 % of 5,000 redrawn years (runs of 4 weeks).
+- **W2, do waiting ships warn?** Big oil tankers lying still but not at a pier, off Houston (28.6 to 29.6 N, 95.3 to 94.0 W) and Corpus Christi (27.3 to 28.1 N, 97.4 to 96.4 W), average over the hours of the week,
+  against their own 13 weeks before. **One number decides:** more waiting ships go with *lower official exports one week later*, more clearly than in 95 % of copies slid along the year.
+  The same week, two weeks later, each port alone and our own count of leaving barrels are shown and decide nothing.
