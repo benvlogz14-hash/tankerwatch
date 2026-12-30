@@ -54,3 +54,4 @@ Add a line after every round: what was tried, the blind result against holding, 
 6. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
 7. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
 8. Use `results/live/datasheet.csv` for new tests where you can: it holds what was known on each day, later corrections apart. It started on 30 December 2026; lines marked `backfill` were not seen on their day.
+9. Test the test. The 63-day live verdict passes our best rule as often as a worthless one (5 % and 6 %); after five years 32 % and 6 %. Time alone will not settle it soon. `fresh/verdict_recount.txt`
