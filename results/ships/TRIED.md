@@ -136,3 +136,13 @@ Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels 
 | imports by sea | 284 | 332 | 99.8 % |
 
 *Net* passes the first gate by less than one thousand barrels a day, that is a tie and no proof of anything. The strict line for one year is not reached. In 2022 it was the other way round: *net* good, *sea* nothing.
+
+**After 2021: is it worth opening 2023?** (Donald, `donald/chance.py`, `donald/newlock.py`, `donald/early_2021.py`. 2023 and 2024 not read.)
+
+- `check.py` on `tracks_2021.csv.xz` gives *net* 501 instead of 503.5 (exports 471, sea 282). The file on main has positions rounded to three decimals, the first run did not. So even the rounding is bigger
+  than the 0.3 by which *net* went through the gate. The first run stands, it is a tie.
+- 2021 as it came, 2023 dealt: the lock would say PASSED in 64 % if 2023 is like 2022, in 21 % if like 2021, in 40 % if a mixture. Without any skill 1.9 %.
+- In *net* there is oil no ship can see: Canada, mostly by pipe, swings by 223 thousand barrels a day from its own average, *net* as a whole by 614.
+  Without it, **imports by sea minus exports**, J3 unchanged: 508 against 528 (2021) and 616 against 662 (2022), better in both. This was looked at *after* both years were open, so it proves nothing yet.
+- As the one deciding number on 2023 and 2024 together at 99 %, it would pass in 78 % if the skill is as in 2021 and 2022, in 46 % if 70 % of it is real, in 23 % if half is, and in 1 % without skill.
+- Thursday line on 2021: *net* 504 against 504, exports 481 against 497, sea 280 against 332. Thursday is about as good as everything known later here too.

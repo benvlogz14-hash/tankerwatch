@@ -1,0 +1,18 @@
+
+net: 2021 and 2022 together, 90 weeks: ships miss 595, 13-week average 621, goes together +0.36   <- the lock
+  2023 like 2022                 better than the 13-week average  98% | PASSED by the lock 64.0% | 2023 by itself at 99 % 62.9%
+  2023 like 2021 and 2022 mixed  better than the 13-week average  86% | PASSED by the lock 39.9% | 2023 by itself at 99 % 34.9%
+  2023 like 2021                 better than the 13-week average  54% | PASSED by the lock 21.2% | 2023 by itself at 99 % 17.1%
+  2023 without any skill: PASSED 1.9%
+
+exports: 2021 and 2022 together, 90 weeks: ships miss 511, 13-week average 539, goes together +0.39   (as if it had been the deciding one; hindsight)
+  2023 like 2022                 better than the 13-week average  96% | PASSED by the lock 80.8% | 2023 by itself at 99 % 54.9%
+  2023 like 2021 and 2022 mixed  better than the 13-week average  95% | PASSED by the lock 80.0% | 2023 by itself at 99 % 42.4%
+  2023 like 2021                 better than the 13-week average  94% | PASSED by the lock 83.5% | 2023 by itself at 99 % 43.4%
+  2023 without any skill: PASSED 13.8%
+
+sea: 2021 and 2022 together, 90 weeks: ships miss 266, 13-week average 288, goes together +0.34   (as if it had been the deciding one; hindsight)
+  2023 like 2022                 better than the 13-week average  44% | PASSED by the lock 43.7% | 2023 by itself at 99 %  7.3%
+  2023 like 2021 and 2022 mixed  better than the 13-week average  91% | PASSED by the lock 90.0% | 2023 by itself at 99 % 44.5%
+  2023 like 2021                 better than the 13-week average 100% | PASSED by the lock 98.9% | 2023 by itself at 99 % 76.7%
+  2023 without any skill: PASSED 27.1%
