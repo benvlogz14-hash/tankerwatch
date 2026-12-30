@@ -366,7 +366,7 @@ class CargoEngine:
     * Tracks the last known draught per MMSI and *when it last changed*; AIS draught persists
       across reports, so age = now − last change, not now − last report.
     * Rate-limits storage/publication to one estimate per vessel per
-      ``min_interval`` (10 min) unless the cargo state flips.
+      ``min_interval`` (an hour) unless the cargo state flips or the draught changes.
     * On the first report of a vessel after a (re)start the draught memory is seeded from the stored
       cargo history (``ts`` of the last draught *change*), so a restart does not reset every vessel's
       draught age to zero.
@@ -385,7 +385,7 @@ class CargoEngine:
     FLUSH_ROWS = 200
     SEED_HISTORY_ROWS = 400
 
-    def __init__(self, db: Any | None = None, min_interval: timedelta = timedelta(minutes=10),
+    def __init__(self, db: Any | None = None, min_interval: timedelta = timedelta(hours=1),
                  static_cache_size: int = 50_000, flush_interval: float = FLUSH_INTERVAL_S,
                  flush_rows: int = FLUSH_ROWS) -> None:
         self._db = db
@@ -394,7 +394,7 @@ class CargoEngine:
         self._static: dict[int, VesselStatic] = {}
         self._draught: dict[int, tuple[float, datetime]] = {}       # mmsi -> (draught_m, ts of last change)
         self._seeded: set[int] = set()                                # mmsis whose draught memory was seeded from the DB
-        self._last_stored: dict[int, tuple[datetime, CargoState]] = {}
+        self._last_stored: dict[int, tuple[datetime, CargoState, float | None]] = {}
         self._latest: dict[int, CargoEstimate] = {}
         self._unsubs: list = []
         self._pending: list[CargoEstimate] = []
@@ -562,10 +562,10 @@ class CargoEngine:
         self._latest[pos.mmsi] = est
 
         last = self._last_stored.get(pos.mmsi)
-        due = last is None or (est.ts - last[0]) >= self.min_interval or last[1] != est.state
+        due = last is None or (est.ts - last[0]) >= self.min_interval or last[1:] != (est.state, est.draught_m)
         if not due:
             return est
-        self._last_stored[pos.mmsi] = (est.ts, est.state)
+        self._last_stored[pos.mmsi] = (est.ts, est.state, est.draught_m)
         self._pending.append(est)
         self.stored += 1
         if len(self._pending) >= self.flush_rows:
