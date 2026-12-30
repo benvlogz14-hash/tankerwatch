@@ -25,3 +25,10 @@ Average miss in thousand barrels a day.
 
 J2 against 5,000 copies dealt to other weeks: beats 98.9 % (exports), 98.7 % (net), 82 % (sea). Mark of the exam: 99 %. Four-week swings of ships and official numbers move
 together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18 one week off.
+
+**Donald's looks, 2022** (files in `donald/`)
+
+- Step 0 (`step0.txt`): **failed.** 866 gas carriers counted against 1,067. Whole ships are missing, evenly over the year.
+- Shots at J2 (`shots.txt`), no new variant: the clock moved by -5 to +5 days (*net* best at -1 day with a miss of 681, but we do not pick it), gas carriers as a placebo
+  (-0.27), directions dealt out among the same cargoes (J2 beats 99.2 % on exports and 100 % on net). J2 is still standing.
+- L3, speed (`speed.txt`): coming in, speed says nothing (0.47, where 0.5 is a coin). Going out, the *full* ships are the faster ones: 0.69.

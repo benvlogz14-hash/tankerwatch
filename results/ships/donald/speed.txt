@@ -1,0 +1,27 @@
+ships 954 that change depth twice or more 453 never 458
+         ships   full  empty  difference  empty_faster
+kind                                                  
+Aframax     62  12.60  12.09       -0.51          0.31
+Suezmax     31  12.56  11.75       -0.82          0.19
+VLCC        29  12.46  11.37       -1.10          0.14
+807 crossings of 12+ hours; empty 52%
+chance to tell empty from full by one crossing (0.5 = nothing, 1 = always): plain speed 0.33, against the same ship's other crossings 0.32
+
+the same crossings, split by coming (a stop follows within 3 days) and going (a stop came before)
+                       mean  median  size
+kind    way    state                     
+Aframax coming empty  12.08   12.18    95
+               full   11.93   11.81    44
+        going  empty  12.08   12.47    66
+               full   12.87   12.87   129
+Suezmax coming empty  11.83   11.90    41
+               full   11.84   11.79    17
+        going  empty  12.05   12.14    40
+               full   13.29   13.20    37
+VLCC    coming empty  11.38   11.28    82
+               full   12.26   12.55    11
+        going  empty  11.85   12.05     4
+               full   12.65   12.82    65
+coming tell empty from full: 0.47 290
+going tell empty from full: 0.31 341
+tell coming from going: 0.69
