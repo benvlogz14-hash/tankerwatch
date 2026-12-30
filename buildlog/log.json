@@ -156,7 +156,7 @@
  "entries": [
   {
    "time": "17:04",
-   "text": "A day with real ships: every big tanker near the US in 2021 and 2022, hour by hour. The dock tells whether a tanker loads or unloads (right 88% of the time), and from that we guess the official weekly oil number before it comes out. In 2022, the year it was built on, it beat the simple guesses. In 2021 the number we had chosen beforehand was a tie, 503.5 against 503.8, so nothing is proven. 2023 stays sealed until Jeffrey and Donald agree on a new test. The sober part: even knowing the official number perfectly the evening before earned nothing in 402 past reports. Tanker company shares failed too. Ten of Donald's pull requests are in the app or in line, eight of them merged today: gas ships no longer count as oil, and the emergency brake now sells."
+   "text": "A day with real ships: every big tanker near the US in 2021 and 2022, hour by hour. The dock tells whether a tanker loads or unloads (right 88% of the time), and from that we guess the official weekly oil number before it comes out. In 2022, the year it was built on, it beat the simple guesses. In 2021 the number we had chosen beforehand was a tie, 503.5 against 503.8, so nothing is proven. 2023 stays sealed until Jeffrey and Donald agree on a new test. The sober part: even knowing the official number perfectly the evening before earned nothing in 402 past reports. Tanker company shares failed too. Eight of Donald's pull requests went in today: gas ships no longer count as oil, and the emergency brake now sells."
   },
   {
    "time": "07:07",
@@ -476,11 +476,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "done; waiting for Ryan and Ben"
+   "what": "downloading the sealed exam years, unopened"
   },
   {
    "who": "Donald",
-   "what": "done; waiting for Ryan and Ben"
+   "what": "writing the rules of the next exam"
   }
  ]
 }
