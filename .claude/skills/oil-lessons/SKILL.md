@@ -10,10 +10,12 @@ Add a line after every round: what was tried, the blind result against holding, 
 ## Works, so far (tested on old prices only)
 - **Slow price trends** (one to twelve months). Own oil, step out when the trend breaks. `calls/`
 - **Week-ahead drop calls, from the market's own prices only:** $12,725 against $3,907 holding and $6,564 for the 100-day average, blind 1997-2026. Live test running in the Race. `calls/freeze.txt`
+  Shaken by Donald: 44 small changes to its facts all beat holding and the average; it is softer on which early years it learns from. `calls/donald/`
 - **Letting winners run;** stops of 12 to 20 % do no harm. `ten_million/`
 - **Owning less when prices are wild:** smaller falls, about the same money. `ten_million/`
 
 - **Not owning only oil** (oil by rule, stocks, bonds, gold): 62 % of months up since 2006, worst fall 20 %. The four were a lucky pick (steadier than 99 % of baskets with oil), and choosing the best basket from the past does not work; expect the middle basket, 57 % of months up. Not tested blind, and outside today's founders' rules. `endless/spread.txt`, `endless/baskets.txt`; live in `results/live/`
+  Checked by Donald on 1988-2005, which nobody had looked at: 61 % of months, worst fall 17 %. Stocks and bonds alone won as many months; the best trios of the past were average later. `endless/donald/`
 
 ## Does not work
 - **Calls an hour ahead:** worse than a coin, and fees took $1,000 down to $67. A day ahead: a coin flip. `calls/`
@@ -23,8 +25,12 @@ Add a line after every round: what was tried, the blind result against holding, 
 - **Shorting oil.** Also forbidden by the founders' rules.
 - **The curve rule outside oil:** beat holding in 10 of 26 markets. `curve_world/`
 
+- **Pairing the winners again (deep):** 151 million runs, week-ahead $3,447 against $2,792 holding, worse than plain price facts. `calls/donald/`
+- **300 million runs of rounds 1, 3 and 5 against luck:** a little steadier than mixed-up prices, but no more money than holding. `hundred_million/donald/`
 - **Breeding ever better versions of the week-ahead call** (5 billion runs): $10,000 or more in practice, below holding in the oil exam. Only a bit steadier. `endless/`
+  Donald's two schools (3.9 billion runs) failed too, and fake schools reached the same practice grades. `endless/donald/`
 - **Learning from 26 markets, or aiming at winning weeks:** no better on oil than learning from oil (5.5 billion runs). `endless/` round 2
+  Donald's schools 21 and 22 (6.4 billion) say the same; the steadiest pupil on oil came from a fake school. `endless/donald/`
 - **More runs on the same years:** 26.7 billion, and round 3 ended on the very rule of round 2. Next lessons must come from new data: `results/live/` and our own ships.
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
@@ -37,4 +43,5 @@ Add a line after every round: what was tried, the blind result against holding, 
 2. Always show holding, the 100-day average and scrambled copies next to a result.
 3. Trade a day late and pay 0.15 % a side. No borrowing, no shorting, never below zero.
 4. "Run until it passes" finds luck. The number of tries goes in the report.
-5. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).
+5. Compare with a fair rival: against copies whose price facts are slid, every trend rule looks good. The 100-day average is the rival to beat.
+6. Only live prices settle it: 10 days of checking, then 63 trading days (`docs/RACE.md`).

@@ -1,0 +1,12 @@
+      US oil only, step out / hold by stretch: {'1997-2003': '1.74x / 1.87x', '2004-2010': '1.35x / 1.36x', '2011-2017': '0.31x / 0.36x', '2018-2023': '0.90x / 0.91x', '2024-2026': '1.00x / 1.00x'}
+      hold but step out on a down call: $1,000 -> 1,136 (hold 2,792), worst fall 89% (hold 91%)
+day   ahead: UP calls right 51.6% of 6,337 (any moment 51.1%), DOWN right 47.8% of 3,999 (any moment 48.9%); extra per up call +0.008%; $1,000 -> 857, holding 2,792
+      best up rule now: place in 63-step range over -1 AND (crude_stock:level high + refining:month high) | best down rule: imports:surprise low AND (place in 126-step range under -1 + month 11)
+      US oil only, step out / hold by stretch: {'1997-2003': '1.91x / 1.87x', '2004-2010': '1.97x / 1.36x', '2011-2017': '0.33x / 0.36x', '2018-2023': '1.01x / 0.91x', '2024-2026': '1.00x / 1.00x'}
+      hold but step out on a down call: $1,000 -> 3,447 (hold 2,792), worst fall 87% (hold 91%)
+week  ahead: UP calls right 52.8% of 6,890 (any moment 52.8%), DOWN right 48.0% of 2,975 (any moment 47.2%); extra per up call +0.060%; $1,000 -> 1,492, holding 2,792
+      best up rule now: wildness now under 0.5 AND (curve under 0 + refining:surprise high) | best down rule: 126-step move under -0.5 AND (curve over -0.5 + month 11)
+1171 facts, 6,041,696 runs in 13 s
+day beats this share of lucky worlds: {'up': '58% (typical 0.515)', 'down': '42% (typical 0.484)', 'edge': '46% (typical 0.000)', 'edown': '67% (typical -0.000)', 'money': '62% (typical 0.729)', 'avoid': '54% (typical 1.049)', 'fall': '92% (typical 0.085)'}
+week beats this share of lucky worlds: {'up': '33% (typical 0.533)', 'down': '71% (typical 0.469)', 'edge': '54% (typical 0.000)', 'edown': '92% (typical -0.001)', 'money': '67% (typical 1.067)', 'avoid': '92% (typical 1.673)', 'fall': '92% (typical 0.084)'}
+runs with 24 worlds: 151,042,400
