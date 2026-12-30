@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
+from .analytics import wednesday
 from .db import get_db
 from .trading import pulse, race
 
@@ -21,3 +22,9 @@ async def get_race(request: Request) -> dict[str, Any]:
 async def get_pulse(request: Request) -> dict[str, Any]:
     sched = getattr(request.app.state, "scheduler", None)
     return await pulse.status(await get_db(), getattr(sched, "data_mode", "") == "live")
+
+
+@router.get("/api/wednesday")
+async def get_wednesday(request: Request) -> dict[str, Any]:
+    sched = getattr(request.app.state, "scheduler", None)
+    return await wednesday.status(await get_db(), getattr(sched, "data_mode", "") == "live")

@@ -262,6 +262,8 @@ anything earlier in this file that conflicts.
   manual accounts get a warning in the UI. With whole shares this can mean closing the position.
 - *Note to R1 (Ryan, 30 December 2026):* bets on a FALLING price are allowed in one place only, the pretend record of the
   ship pulse (`trading/pulse.py`). It holds no account and places no orders. R1 itself is unchanged for every account.
+- *The Wednesday number* (`analytics/wednesday.py`): a weekly guess of US crude imports from our ships, checked against the EIA. No money, no
+  orders. It decides whether ship counts are worth building trades on. Marks and their strength: `results/live/wednesday_power.txt`.
 - **R4 Never negative, full stop at zero.** With R1+R2 equity cannot go below zero by construction. Belt and braces:
   if equity ≤ 0 or cash < 0 for any reason (bug, bad fill), close everything, halt all trading, set kv
   `trading:halted = zero`, and require a founder to reset via `POST /api/trading/reset_halt` (UI button, confirm).

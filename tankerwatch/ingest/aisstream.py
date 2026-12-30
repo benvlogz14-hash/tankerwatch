@@ -41,6 +41,7 @@ from ..bus import bus
 from ..config import settings
 from ..db import get_db
 from ..models import Position, VesselStatic, utcnow
+from ..analytics.wednesday import AREAS
 from ..trading.pulse import PLACES
 from .base import Connector
 from .heard import HeardCount
@@ -346,7 +347,7 @@ class AISStreamConnector(Connector):
         super().__init__()
         self.gate = TankerGate(ttl_seconds=self.pending_ttl)
         self.thinner = TrackThinner()
-        self.heard = HeardCount({name: p.box for name, p in PLACES.items()})
+        self.heard = HeardCount({name: p.box for name, p in PLACES.items()} | AREAS)
         self._pos_batch: list[Position] = []
         self._static_batch: dict[int, VesselStatic] = {}
         self._last_flush = time.monotonic()

@@ -59,8 +59,21 @@
     box.append(el('p', { class: 'small' }, 'Pretend money only, held three days. Betting on a fall is only counted here; no account in this app can do it.'));
     root.append(box);
   }
+  function drawWednesday(d) {
+    if (!root || d.stage === 'off') return;
+    const n = v => Math.round(v).toLocaleString('en-US'), names = { guess: 'Our ships', last_week: 'Same as last week', last_year: 'Same as last year', average: 'Average of 4 weeks' };
+    const text = d.stage === 'learning' ? `Counting ships first: ${d.whole_weeks} of ${d.need_weeks} whole weeks in a row. No guess before that.`
+      : d.stage === 'running' ? `${d.finished} of ${d.need} guesses checked. No verdict before all ${d.need} are in.`
+        : d.passed ? 'Passed: our ships knew more than all three simple guesses.' : 'Not passed: our ships did not beat the simple guesses clearly enough.';
+    const table = (head, rows) => el('div', { class: 'tw-race-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(t => el('th', {}, t)))), el('tbody', {}, rows.map(r => el('tr', {}, ...r.map(c => el('td', {}, String(c))))))));
+    const box = el('section', { class: 'tw-race', id: 'wednesday' }, el('h3', {}, 'Can our ships count barrels?'), el('p', {}, text));
+    if (d.finished) box.append(table(['Guess', 'Misses by, on average'], Object.keys(names).map(k => [names[k], n(d.miss[k])])));
+    if (d.guesses.length) box.append(table(['Week to', 'Our guess', 'Real number'], d.guesses.map(g => [g.week, n(g.guess), g.actual == null ? 'not out yet' : n(g.actual)])));
+    box.append(el('p', { class: 'small' }, 'US crude oil imports in thousand barrels a day. We guess before the US energy office publishes the number on Wednesday. No money is involved.'));
+    root.append(box);
+  }
   async function load() {
-    try { const r = await fetch('/api/race'); if (!r.ok) throw new Error(r.status); const d = await r.json(); if (root) draw(d); const q = await fetch('/api/pulse'); if (q.ok) drawPulse(await q.json()); }
+    try { const r = await fetch('/api/race'); if (!r.ok) throw new Error(r.status); const d = await r.json(); if (root) draw(d); const q = await fetch('/api/pulse'); if (q.ok) drawPulse(await q.json()); const w = await fetch('/api/wednesday'); if (w.ok) drawWednesday(await w.json()); }
     catch (e) { if (root) root.replaceChildren(el('p', { role: 'alert' }, 'Could not load the race. Is the app still running?')); }
   }
   if (window.TW && window.TW.registerScreen) window.TW.registerScreen('race', { init() {}, enter() { root = document.querySelector('#screen-race .planned-body'); clearInterval(timer); timer = setInterval(load, 60000); return load(); }, leave() { clearInterval(timer); root = null; } });

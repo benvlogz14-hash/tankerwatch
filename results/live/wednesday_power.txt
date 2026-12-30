@@ -1,0 +1,7 @@
+625 weeks, 2015-01-02 to 2026-12-18. Average miss: last week 500, last year 640, average of 4 weeks 390
+The plain average, with no ships at all, beats last week AND last year in 89% of all half-years
+ships right to 0: beat the two old rivals 65% | all three 12% | all three and the copies (our mark) 5%
+ships right to 0.3: beat the two old rivals 87% | all three 53% | all three and the copies (our mark) 37%
+ships right to 0.5: beat the two old rivals 97% | all three 88% | all three and the copies (our mark) 79%
+ships right to 0.7: beat the two old rivals 100% | all three 99% | all three and the copies (our mark) 99%
+ships right to 0.9: beat the two old rivals 100% | all three 100% | all three and the copies (our mark) 100%
