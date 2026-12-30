@@ -12,7 +12,16 @@ def sizes(d):
         x = d.MMSI.map(top(d, "MMSI", v))
         if "IMO" in d: x = x.fillna(d.IMO.where(d.IMO.astype(str).str.contains(r"IMO[1-9]\d{6}")).map(top(d, "IMO", v)))
         d[v] = x
-    return d
+    return widths(d)
+def widths(d):
+    """NOAA leaves the width empty on every day of every year for many ships built about 2015 to 2018, so there is nothing to look up. Such a tanker gets the
+    commonest width of the known tankers whose length is within 1 m of its own (known_sizes.csv: every tanker of six unfiltered days of 2019 to 2022, the narrow
+    propane carriers too, which this file does not hold). Ships without any length stay out. Written before it was scored."""
+    s = d[d.VesselType.between(80, 89)].drop_duplicates("MMSI"); k = pd.read_csv(H / "known_sizes.csv"); out = {}
+    for m, L in s[(s.Length >= 219) & s.Width.isna()][["MMSI", "Length"]].itertuples(index=False):
+        q = k.Width[(k.Length - L).abs() <= 1]
+        if len(q): out[m] = q.mode().iloc[0]
+    d["Width"] = d.Width.fillna(d.MMSI.map(out)); return d
 def load(f=H / "tracks_2022.csv.xz"):
     d = sizes(pd.read_csv(f)); d["t"] = pd.to_datetime(d.BaseDateTime); d.loc[d.Draft <= 0, "Draft"] = np.nan
     d = d[d.VesselType.between(80, 89) & (d.Length >= 219) & (d.Width >= 40)]
