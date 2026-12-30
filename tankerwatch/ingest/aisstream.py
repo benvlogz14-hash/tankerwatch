@@ -38,7 +38,8 @@ from ..config import settings
 from ..db import get_db
 from ..models import Position, VesselStatic, utcnow
 from .base import Connector
-from .vessel_specs import enrich, is_tanker, oil_type
+from .vessel_specs import enrich, is_tanker
+from .vessel_specs import oil_type
 
 log = logging.getLogger("tankerwatch.ingest.aisstream")
 
