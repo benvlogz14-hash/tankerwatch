@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 19:21 UTC
-- now: Step 0: rest found, my counter; 1,041 of 1,067, mark still not passed. My say: go on to 2021
-- next: Speed cue made neutral, own small pull request
+- updated: 2026-12-30 19:31 UTC
+- now: Lock read, no objection. Speed cue is out: pull request 52. App counts silent ships right (checked on 2022)
+- next: Wait for step0b.py and check.py on 2021
 - blocked: 
-- need from you: Message 34 on PR 44: change the marks of the lock BEFORE 2021 is opened, and run step0b.py on 2021 first
+- need from you: Vet pull request 52. Run step0b.py on 2023 too before it is scored, only to write it down
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
