@@ -1,0 +1,11 @@
+all 20 equally  1997-2010: $1,722 fall 44% steadiness 0.39
+all 20 equally  2011-2023: $807 fall 54% steadiness -0.12
+strength  1997-2010: $  1,982 against 1,722, fall 55%, steadiness 0.37, beats 77 of 100 copies
+strength  2011-2023: $    494 against 807, fall 72%, steadiness -0.29, beats 20 of 100 copies
+strength  not passed
+slope     1997-2010: $  2,932 against 1,722, fall 46%, steadiness 0.58, beats 93 of 100 copies
+slope     2011-2023: $    716 against 807, fall 58%, steadiness -0.11, beats 38 of 100 copies
+slope     not passed
+both      1997-2010: $  3,991 against 1,722, fall 42%, steadiness 0.69, beats 99 of 100 copies
+both      2011-2023: $    746 against 807, fall 62%, steadiness -0.08, beats 47 of 100 copies
+both      not passed
