@@ -1,6 +1,4 @@
-Traceback (most recent call last):
-  File "/home/user/tankerwatch/results/arena/exam/fresh/ports.py", line 6, in <module>
-    g=pd.DataFrame(rows); g.index=pd.to_datetime(g.date); g=g[['x','m','n']].astype(float).asfreq('D')
-  File "/usr/local/lib/python3.13/site-packages/pandas/core/frame.py", line 869, in __init__
-    raise ValueError("DataFrame constructor not properly called!")
-ValueError: DataFrame constructor not properly called!
+US oil 2019-10-07 to 2026-12-28 1814 days, 66 port facts
+blind from 2020-10-02: holding $1,000 -> 4,746
+ 5 days ahead: $1,000 -> 445, in oil 47%, drop calls right 39%, link with the next move -0.14 | better than 0% of lucky worlds in money, 1% in link
+21 days ahead: $1,000 -> 1,065, in oil 49%, drop calls right 37%, link with the next move -0.24 | better than 13% of lucky worlds in money, 5% in link

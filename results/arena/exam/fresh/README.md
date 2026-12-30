@@ -22,3 +22,6 @@ Blind 1997-2026, four oil markets, exactly the rule in the app. It stepped out o
 
 2,076 new facts: 60 world prices (World Bank), country oil reports (JODI), positions per group (CFTC). Fake schools keep the real prices and slide only the new facts. Pass mark fixed before the first run. Running.
 Tanker cargo per country (IMF PortWatch) starts in 2019 and is tested apart (`ports.py`).
+
+**Tanker cargo per country (`ports.txt`): no.** 22 countries, 66 facts, blind from October 2020: $1,000 became $445 (5 days ahead) and $1,065 (21 days ahead), holding $4,746. Worse than most copies with the port facts on the wrong days.
+Turning the rule around now would be fitting it to the answer. Six years, one of them with a price shock; Japan 2024 is missing.

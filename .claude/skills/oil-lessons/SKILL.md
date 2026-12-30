@@ -34,6 +34,7 @@ Add a line after every round: what was tried, the blind result against holding, 
   Donald's schools 21 and 22 (6.4 billion) say the same; the steadiest pupil on oil came from a fake school. `endless/donald/`
 - **More runs on the same years:** 26.7 billion, and round 3 ended on the very rule of round 2. Next lessons must come from new data: `results/live/` and our own ships.
 - **Telling good drop calls from bad ones beforehand:** 395 circumstances tried, the best of the first half were a coin flip later. Waiting for a call to last only makes a cheaper, weaker insurance. `fresh/`
+- **Tanker cargo in and out of 22 countries (IMF, from 2019):** $445 to $1,065 against $4,746 holding, blind from October 2020; no better than the wrong days. `fresh/ports.txt`
 - **Aiming at 60 %:** a school on scrambled facts reached it in four marks and made almost nothing.
 
 ## Why early results looked better (57 to 60 %)
