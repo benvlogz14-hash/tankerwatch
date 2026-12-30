@@ -4,8 +4,18 @@ the last hours before the stop and up to 48 hours after it. Every direction is g
 import numpy as np, pandas as pd
 from pathlib import Path
 H = Path(__file__).parent
+def sizes(d):
+    """One type, length and width per ship: the commonest one it ever showed (by ship number, else by IMO number). Written before the repaired file was scored."""
+    top = lambda q, k, v: q.dropna(subset=[k, v]).groupby(k)[v].agg(lambda z: z.mode().iloc[0])
+    d = d.assign(Length=d.Length.where(d.Length > 0), Width=d.Width.where(d.Width > 0), VesselType=d.VesselType.where(d.VesselType > 0))
+    for v in ("VesselType", "Length", "Width"):
+        x = d.MMSI.map(top(d, "MMSI", v))
+        if "IMO" in d: x = x.fillna(d.IMO.where(d.IMO.astype(str).str.contains(r"IMO[1-9]\d{6}")).map(top(d, "IMO", v)))
+        d[v] = x
+    return d
 def load(f=H / "tracks_2022.csv.xz"):
-    d = pd.read_csv(f); d["t"] = pd.to_datetime(d.BaseDateTime); d.loc[d.Draft <= 0, "Draft"] = np.nan
+    d = sizes(pd.read_csv(f)); d["t"] = pd.to_datetime(d.BaseDateTime); d.loc[d.Draft <= 0, "Draft"] = np.nan
+    d = d[d.VesselType.between(80, 89) & (d.Length >= 219) & (d.Width >= 40)]
     gas = ((d.Length >= 280) & (d.Width <= 55)) | ((d.Length >= 262) & (d.Width < 44))
     return d[~gas].sort_values(["MMSI", "t"])
 def stops(d):
