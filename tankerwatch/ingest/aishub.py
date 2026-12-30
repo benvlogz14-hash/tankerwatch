@@ -34,7 +34,7 @@ from ..db import get_db
 from ..models import Position, VesselStatic, utcnow
 from .aisstream import HEADING_UNKNOWN, TankerGate, parse_aisstream_time
 from .base import Connector
-from .vessel_specs import enrich, is_tanker
+from .vessel_specs import enrich, is_tanker, oil_type
 
 try:  # httpx is a hard dependency of the project, but keep the module importable regardless
     import httpx
@@ -157,7 +157,7 @@ def parse_aishub_record(rec: dict[str, Any], source: str = "aishub"
             draught /= 10.0
         if draught <= 0 or draught > 30:
             draught = None
-    static = VesselStatic(mmsi=mmsi, imo=imo, name=_text(rec.get("NAME")), ship_type=ship_type,
+    static = VesselStatic(mmsi=mmsi, imo=imo, name=_text(rec.get("NAME")), ship_type=oil_type(ship_type, length, beam, draught),
                           length_m=length, beam_m=beam, destination=_text(rec.get("DEST")) or None,
                           eta=parse_aishub_eta(rec.get("ETA")), updated_at=ts)
     return position, static, draught
