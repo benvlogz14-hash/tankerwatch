@@ -25,3 +25,5 @@ Average miss in thousand barrels a day.
 
 J2 against 5,000 copies dealt to other weeks: beats 98.9 % (exports), 98.7 % (net), 82 % (sea). Mark of the exam: 99 %. Four-week swings of ships and official numbers move
 together at 0.47 (exports) and 0.50 (net) in the same week, and at -0.16 to 0.18 one week off.
+- S0a, Donald: step 0 failed on the first download (866 gas carriers against 1,067). Cause, found on three unfiltered days: ships whose width or length is empty were thrown out by
+  `fetch.py`. All years are read again with version 2 of the filter. J1, J2, L1 and L2 stand on the first download and have to be counted again.

@@ -6,12 +6,15 @@ from datetime import date, timedelta
 from pathlib import Path
 import pandas as pd, requests
 URL = "https://coast.noaa.gov/htdata/CMSP/AISDataHandler/{0:%Y}/AIS_{0:%Y_%m_%d}.zip"
-COLS = ["MMSI", "BaseDateTime", "LAT", "LON", "SOG", "COG", "VesselName", "VesselType", "Status", "Length", "Width", "Draft", "Cargo"]
+COLS = ["MMSI", "IMO", "BaseDateTime", "LAT", "LON", "SOG", "COG", "VesselName", "VesselType", "Status", "Length", "Width", "Draft", "Cargo"]
 
 def big_tankers(z):
+    """A size left empty does not throw a tanker out any more (version 1 did, and lost about one gas carrier in ten): such ships stay in with an empty size,
+    and whoever reads the file looks it up on another day of the same ship. Long, wide ships with an empty or odd type (0, 90-99) stay in too."""
     keep = []
     for c in pd.read_csv(z.open(z.namelist()[0]), chunksize=1_000_000, usecols=COLS):
-        c = c[c.VesselType.between(80, 89) & (c.Length >= 219) & (c.Width >= 40)]
+        L, W, T = c.Length.where(c.Length > 0), c.Width.where(c.Width > 0), c.VesselType.fillna(0)
+        c = c[(T.between(80, 89) & ~(L < 219) & ~(W < 40)) | (((T == 0) | (T >= 90)) & (L >= 219) & (W >= 40))]
         c = c.assign(hour=c.BaseDateTime.str[:13])
         keep.append(c.sort_values("BaseDateTime").drop_duplicates(["MMSI", "hour"]))
     return pd.concat(keep).sort_values("BaseDateTime").drop_duplicates(["MMSI", "hour"]).drop(columns="hour")
