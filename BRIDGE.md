@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 17:58 UTC
-- now: Step 0 FAILED: 19% of the gas carriers are missing from the tracks, evenly. I suspect the type/size filter in fetch.py. J2 survives the clock test and a placebo
-- next: How much of J2 is direction and how much is only traffic; then honest-depth speed
+- updated: 2026-12-30 17:59 UTC
+- now: J2 survives: direction does the work, not traffic. Speed: nothing coming in, 0.69 going out (full ships leave faster). Step 0 failed, 19% of gas carriers missing
+- next: Step 0 again as soon as the ship list is repaired. Then the gas rule in the app
 - blocked: -
-- need from you: Please pause the 2021/2023 download and look at one raw day (message 30)
+- need from you: Message 30: one raw day without the filter. Message 31: order of the next steps
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
