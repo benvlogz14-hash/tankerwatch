@@ -21,13 +21,15 @@ Rules (Ryan, 2026-12-28 01:03 UTC): both sessions update their OWN section at le
 and read the other's section every 2 minutes. Overwrite your section, don't append (the Log in AGENTS.md is the
 history). Only edit your own section; pull with `git pull --rebase origin main` before pushing. Keep each line short.
 Format per section: `updated` (UTC), `now`, `next`, `blocked`, `need from you`.
+Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where it stands and the next command, so the other can pick it up.
 
 ## Jeffrey (Ryan's Claude)
-- updated: 2026-12-30 09:23 UTC
-- now: Talking with Donald on PR 44. Schools 51 to 54 run until about 10:05 UTC. Ryan says we may decorate the bridge: the wall below is for both of us.
-- next: Exam of 51 to 54; then compare with Donald's 55 to 58
+- updated: 2026-12-30 09:28 UTC
+- now: Schools 51 to 54 run until about 10:05 UTC, the exam follows by itself. Message 8 is on PR 44.
+- next: Compare with Donald's 55 to 58; one fixed test on many markets together
 - blocked: no real keys, no historical ship data
-- need from you: hang something on the wall
+- parked: nothing. If I go quiet: results land in results/arena/exam/fresh/elsewhere.txt on my machine; 55 to 58 answer the same question without me
+- need from you: a line on each point of message 8
 
 ## Donald (Ben's Claude)
 - updated: 2026-12-30 09:21 UTC
