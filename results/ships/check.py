@@ -1,5 +1,5 @@
 """The locked rule J3 on a year it was not built on. Berth votes and middle cargo sizes come from tracks_2022.csv.xz only, never from the year that is scored.
-python results/ships/check.py <eia.csv> <tracks file or folder of day files> <first week> <last week>
+python results/ships/check.py <eia.csv> <tracks file or folder of day files> <first week> <last week>      twice (2021 and 2023) for the verdict; the marks are in LOCK.md
 Self-test: with the 2022 file and 2022-02-04 2022-12-23 it must give what luck.py gives (net 680, exports 547, sea 250)."""
 import sys, glob, os, numpy as np, pandas as pd
 from berths import load, stops, sizes, H
@@ -17,12 +17,23 @@ def weekly(b, ref):
     b["cargo"] = (~((g.dir.shift() == b.dir) & ((b.a - g.b.shift()) < pd.Timedelta(days=5)))).cumsum(); c = b.groupby("cargo").agg(t=("b", "last"), dir=("dir", "first"), bbl=("bbl", "max"))
     ny = c.t.dt.tz_localize("UTC").dt.tz_convert("America/New_York").dt.tz_localize(None) - pd.Timedelta(hours=7); c["week"] = (ny + pd.to_timedelta((4 - ny.dt.weekday) % 7, "D")).dt.normalize(); c.loc[ny.dt.weekday == 4, "week"] += pd.Timedelta(days=7)
     s = c.pivot_table(index="week", columns="dir", values="bbl", aggfunc="sum").fillna(0) / 7; return pd.DataFrame(dict(net=s[-1] - s[1], exports=s[1], sea=s[-1]))
-if __name__ == "__main__":
-    e = pd.read_csv(sys.argv[1], parse_dates=["week"]).set_index("week"); f, V = sys.argv[2], slice(sys.argv[3], sys.argv[4]); ref = moored(load())
+def year(e, f, first, last, ref):
+    """per official number: the ships' swing, the official number and the four rivals, all as distance from the 13-week average"""
     if os.path.isdir(f): d = pd.concat([pd.read_csv(x, low_memory=False) for x in sorted(glob.glob(f + "/*.gz"))]); d.to_csv(f + "/all.csv", index=False); f += "/all.csv"
-    w = weekly(moored(load(f)), ref); rng = np.random.default_rng(1)
+    w, V, out = weekly(moored(load(f)), ref), slice(first, last), {}
     for k in w:
-        y = e[k][:sys.argv[4]]; a13 = y.shift(1).rolling(13).mean(); ship = .5 * (w[k] - w[k].shift(1).rolling(13, min_periods=4).mean())[V]; ship, off = ship.align((y - a13)[V], join="inner"); ship, off = ship.to_numpy(), off.to_numpy()
-        me = np.abs(ship - off).mean(); riv = {n: (g - y)[V].abs().mean() for n, g in dict(last_week=y.shift(1), last_year=y.shift(52), avg4=y.shift(1).rolling(4).mean(), avg13=a13).items()}
-        deal = np.mean([np.abs(rng.permutation(ship) - off).mean() > me for _ in range(5000)]); ok = me < min(riv.values()) and deal >= .95
-        print(f"{k:8} {len(off)} weeks: ships miss {me:.0f} | " + ", ".join(f"{n} {v:.0f}" for n, v in riv.items()) + f" | beats {deal:.1%} of dealt copies" + (f"  ->  {'PASSED' if ok else 'NOT PASSED'}" if k == "net" else ""))
+        y = e[k][:last]; a13 = y.shift(1).rolling(13).mean(); g = dict(avg13=a13, last_week=y.shift(1), last_year=y.shift(52), avg4=y.shift(1).rolling(4).mean())
+        out[k] = pd.concat([(.5 * (w[k] - w[k].shift(1).rolling(13, min_periods=4).mean())).rename("ship"), (y - a13).rename("off")] + [(v - y).abs().rename(n) for n, v in g.items()], axis=1, sort=True)[V].dropna(subset=["ship", "off"])
+    return out
+def score(k, q, text):
+    ship, off = q.ship.to_numpy(), q.off.to_numpy(); me = np.abs(ship - off).mean(); riv = q.iloc[:, 2:].mean(); rng = np.random.default_rng(1)
+    deal = np.mean([np.abs(rng.permutation(ship) - off).mean() > me for _ in range(5000)])
+    print(f"{text} {k:8} {len(off)} weeks: ships miss {me:.0f} | " + ", ".join(f"{n} {v:.0f}" for n, v in riv.items()) + f" | beats {deal:.1%} of dealt copies"); return me, riv, deal
+if __name__ == "__main__":
+    e = pd.read_csv(sys.argv[1], parse_dates=["week"]).set_index("week"); ref = moored(load()); A = [sys.argv[i:i + 3] for i in range(2, len(sys.argv), 3)]; Y = [year(e, *a, ref) for a in A]
+    for (f, first, last), y in zip(A, Y):
+        r = {k: score(k, q, first[:4]) for k, q in y.items()}["net"]
+        print(f"   {first[:4]} net: {'better' if r[0] < r[1].avg13 else 'NOT better'} than the 13-week average; the strict line for one year (all four rivals, 95 %): {'reached' if r[0] < r[1].min() and r[2] >= .95 else 'not reached'}")
+    if len(Y) == 2:
+        me, riv, deal = score("net", pd.concat([y["net"] for y in Y]), "both"); alone = all(np.abs(y["net"].ship - y["net"].off).mean() < y["net"].avg13.mean() for y in Y)
+        print("VERDICT:", "PASSED" if me < riv.min() and deal >= .99 and alone else "NOT PASSED")

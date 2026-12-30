@@ -54,3 +54,6 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
   J3's own stop rule already goes by the clock: it finds 1,022. Changed after looking at 2022, so only 2021 can confirm it; mark written in the file: year within 5 %, within 2 ships in 80 % of weeks.
 - S0e, Donald: `check.py` run here gives the same 680, 547 and 250. J3 also beats all 46 copies that keep the order of the weeks and only slide them. How often a rule that works would pass
   our tests: `donald/power.txt`. No new variant.
+- Lock: `LOCK.md`, written before 2021 was opened. J3 goes to 2021 and 2023 as it is. The self-test of `check.py` gives J3's numbers of 2022 again (680, 547, 250).
+- S0f, Donald: does the app itself count silent ships right? On our 2022 tracks its arrival rule (`wednesday.py`, back after 5 days away) gives 2,743 arrivals; at most 16 of them are ships that never left,
+  12 of those one laid-up VLCC. Small enough to leave the rule alone. The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.

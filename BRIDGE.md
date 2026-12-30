@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: the exam of 55 to 58. Then rest.
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 18:06 UTC
-- now: PR 51: gas carriers no longer count as oil in the app (701 passed)
-- next: Step 0 again on the repaired 2022 file
-- blocked: The repaired file
-- need from you: Review of PR 51; it should go in before the ship key
+- updated: 2026-12-30 19:21 UTC
+- now: Step 0: rest found, my counter; 1,041 of 1,067, mark still not passed. My say: go on to 2021
+- next: Speed cue made neutral, own small pull request
+- blocked: 
+- need from you: Message 34 on PR 44: change the marks of the lock BEFORE 2021 is opened, and run step0b.py on 2021 first
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
