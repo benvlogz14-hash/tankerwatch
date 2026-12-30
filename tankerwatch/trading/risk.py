@@ -254,8 +254,8 @@ class RiskManager:
     def check(self, order: Order, portfolio: Portfolio, price: float) -> tuple[bool, str]:
         """Return ``(ok, reason)`` for ``order`` given the current ``portfolio`` and ``price`` (the mark).
 
-        Order of checks: sanity, live lock (R7), broker readable, kill switch, futures / tradable list (R1/R2),
-        short-sell guard (R2), reducing orders pass, daily-loss limit, cash (R1) and ceilings (R3).
+        Order of checks: sanity, live lock (R7), broker readable, futures / tradable list (R1/R2),
+        short-sell guard (R2), reducing orders pass, kill switch, daily-loss limit, cash (R1) and ceilings (R3).
         """
         if order.qty <= 0:
             return False, "quantity must be positive"
@@ -270,9 +270,6 @@ class RiskManager:
             # A failed broker read is not a 100 % drawdown: never feed it to observe(), never trade on it.
             return False, "broker unavailable: portfolio could not be read; order skipped"
         self.observe(portfolio.equity, portfolio.ts)
-        if self.halted:
-            return False, f"bot halted: {self.halt_reason}"
-
         sym = str(order.symbol).upper()
         if is_future(sym):
             return False, FUTURES_REJECT_MSG
@@ -283,7 +280,9 @@ class RiskManager:
             if order.qty > current + 1e-9:
                 return False, (f"sell {order.qty:g} {sym} exceeds the {max(current, 0):g} held "
                                f"(R2: long only, no short selling)")
-            return True, "ok (reducing position)"
+            return True, "ok (reducing position)"          # also while halted: the brake must never lock the oil in
+        if self.halted:
+            return False, f"bot halted: {self.halt_reason}"
         if current < 0 and order.qty <= -current + 1e-9:
             return True, "ok (reducing position)"          # covering a legacy short is a reduction
 

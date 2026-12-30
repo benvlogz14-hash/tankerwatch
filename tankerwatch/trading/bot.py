@@ -535,7 +535,10 @@ class TradingBot:
             await self._maybe_save_risk_state(now)
         if self._working and self.broker.name != "paper":
             await self._refresh_working()
-        await self._maybe_trim(float(price.close))
+        if self.risk.halted:
+            await self._sell_after_brake()
+        else:
+            await self._maybe_trim(float(price.close))
 
     async def on_signal(self, topic: str, signal: Signal) -> None:
         """Translate a signal into a long-only target position and submit the delta (after the briefing)."""
@@ -766,6 +769,34 @@ class TradingBot:
             finally:
                 self._trimming = False
             return
+
+    async def _sell_after_brake(self) -> None:
+        """The kill switch sells: no resting order may still fill, and all the bot's oil goes to cash. Runs on every price while halted, so a
+        sale that failed is tried again. It does not wait for a briefing (R5 is about entering a trade, and a crash is no time to wait)."""
+        async with self._lock:
+            for oid, order in list(self._working.items()):
+                if order.side == "buy":
+                    try:
+                        await self.broker.cancel(oid)
+                        self._working.pop(oid, None)
+                    except BrokerError as e:
+                        await self._log("warn", f"could not cancel buy order {oid} after the kill switch: {e}")
+            try:
+                positions = await self.broker.positions()
+            except BrokerError as e:
+                await self._log("warn", f"kill switch: holdings could not be read, trying again at the next price ({e})")
+                return
+            for p in positions:
+                qty = float(p.qty) + min(self._working_qty(p.symbol), 0.0)          # what a resting sale already covers
+                px = float(p.market_price or 0.0)
+                if qty < AT_TARGET_TOLERANCE or px <= 0:
+                    continue
+                note = f"kill switch: sell {qty:g} {p.symbol} to cash"
+                order = Order(id=new_order_id(), ts=utcnow(), symbol=p.symbol, side="sell", qty=qty, type="market",
+                              broker=self.broker.name, account=self.ACCOUNT, note=note)
+                set_if_field(order, "kind", "brake")
+                await self._log("warn", note)
+                await self._risk_and_submit(order, px)
 
     async def _zero_flag_set(self) -> bool:
         if getattr(self.broker, "zero_halted", False):

@@ -260,9 +260,9 @@ def test_risk_drawdown_kill_switch_and_reset(settings):
     assert rm.halted and "kill switch" in rm.halt_reason
     ok, reason = rm.check(mk_order("USO", qty=1), _portfolio(89_000, ts=t0 + timedelta(minutes=3)), 75.0)
     assert not ok and "halted" in reason
-    # Even reducing orders are refused while halted
+    # Selling to cash is always possible, also while halted: the brake must not lock the oil in
     pos = [TradingPosition(symbol="USO", qty=10, avg_price=75, market_price=75)]
-    assert not rm.check(mk_order("USO", "sell", 5), _portfolio(89_000, pos, ts=t0 + timedelta(minutes=3)), 75.0)[0]
+    assert rm.check(mk_order("USO", "sell", 5), _portfolio(89_000, pos, ts=t0 + timedelta(minutes=3)), 75.0)[0]
     rm.reset(89_000)
     assert not rm.halted and rm.peak_equity == 89_000
     assert rm.check(mk_order("USO", qty=1), _portfolio(89_000, ts=t0 + timedelta(minutes=4)), 75.0)[0]
@@ -405,6 +405,9 @@ def test_bot_kill_switch_halts(tmp_path, settings, ready_briefing):
         assert tb.halted and "kill switch" in tb.halt_reason
         port = await tb.portfolio()
         assert port.halted and port.max_drawdown > 0.10 and port.equity > 0
+        assert not port.positions and port.cash == pytest.approx(port.equity)      # the brake sold everything
+        await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=20.0, source="test"))
+        assert (await tb.portfolio()).equity == pytest.approx(port.equity)         # the rest of the crash passes by
         n = len(await db.orders())
         await tb.on_signal("signal", Signal(ts=utcnow(), name="x", value=-1, direction="short", strength=1.0))
         assert len(await db.orders()) == n                               # ignored while halted
@@ -964,3 +967,31 @@ def test_paper_replay_fill_and_equity_are_stamped_with_the_bar(tmp_path, monkeyp
     finally:
         models_mod.set_read_cap_pin(None)
         models_mod.set_clock_offset(None)
+
+
+def test_after_the_brake_no_resting_buy_order_fills_and_a_failed_sale_is_tried_again(tmp_path, settings, ready_briefing, monkeypatch):
+    async def go():
+        db = await new_db(tmp_path)
+        tb = bot_mod.TradingBot(db, settings)
+        await tb.start()
+
+        async def price(p):
+            await tb.on_price("price", PricePoint(symbol="USO", ts=utcnow(), close=p, source="test"))
+        await price(75.0)
+        await tb.submit(mk_order(qty=1200))
+        resting = await tb.submit(mk_order(qty=50, type_="limit", limit=50.0))
+        assert resting.status == "submitted"
+        real = tb.broker.submit
+
+        async def down(order):
+            raise bot_mod.BrokerError("no line to the broker")
+        monkeypatch.setattr(tb.broker, "submit", down)
+        await price(60.0)
+        assert tb.halted and (await tb.portfolio()).positions[0].qty == 1200       # could not sell yet
+        monkeypatch.setattr(tb.broker, "submit", real)
+        await price(49.0)                                                          # below the resting buy order
+        assert not (await tb.portfolio()).positions
+        assert {o.id: o.status for o in await db.orders()}[resting.id] == "cancelled"
+        await tb.stop()
+        await db.close()
+    asyncio.run(go())
