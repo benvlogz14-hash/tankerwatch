@@ -25,6 +25,32 @@
     "USO": false,
     "BNO": false
    }
+  },
+  "2026-12-30": {
+   "saved": "2026-12-31T03:45:00+00:00",
+   "late": false,
+   "USO": {
+    "price": 130.31,
+    "hold": 1.0,
+    "calm_down": 0.5501,
+    "calm_market": 0.7553,
+    "new_high": 0.0,
+    "week": 1.0,
+    "curve": 1.0
+   },
+   "BNO": {
+    "price": 57.07,
+    "hold": 1.0,
+    "calm_down": 0.514,
+    "calm_market": 0.6349,
+    "new_high": 0.0,
+    "week": 1.0,
+    "curve": 1.0
+   },
+   "drop": {
+    "USO": false,
+    "BNO": false
+   }
   }
  },
  "start": "2026-12-29",
@@ -38,6 +64,17 @@
     "stocks": 736.27,
     "bonds": 79.45,
     "gold": 324.24
+   }
+  },
+  "2026-12-30": {
+   "saved": "2026-12-31T03:45:00+00:00",
+   "late": false,
+   "oil_wish": false,
+   "prices": {
+    "oil": 130.31,
+    "stocks": 729.61,
+    "bonds": 79.17,
+    "gold": 322.23
    }
   }
  }

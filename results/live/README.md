@@ -1,16 +1,16 @@
 # Pretend money on live prices
 
-Started 2026-12-29, 1 day(s) written down, 0 traded. Last day: 2026-12-29. Every pot began with $1,000, half USO and half BNO.
+Started 2026-12-29, 2 day(s) written down, 0 traded. Last day: 2026-12-30. Every pot began with $1,000, half USO and half BNO.
 
 | pot | money now | last day | last 5 days | against holding | worst fall | in oil |
 |---|---|---|---|---|---|---|
 | Just holding | $1,000.00 | +0.00 | +0.00 | - | 0% | 100% |
-| Calm-down rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 51% |
-| Calm-market rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 61% |
+| Calm-down rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 53% |
+| Calm-market rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 70% |
 | New-high rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 0% |
 | Curve rule | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 100% |
 | Week-ahead call | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 100% |
-| Four-way mix | $1,000.00 | +0.00 | +0.00 | +0.00 | 0% | 0% |
+| Four-way mix | $998.88 | -1.12 | -1.12 | -1.12 | 0% | 0% |
 
 Four-way mix: a quarter each in oil (USO, only while it is over its 100-day average), US stocks (SPY), long bonds (TLT) and gold (GLD). Watch only: the founders' rules allow no trades in it. Dividends are left out. Next oil wish: out.
 
