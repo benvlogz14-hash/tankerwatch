@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-31 05:59 UTC",
- "phase": "Phase 14: the ship exam is passed; hunting for daily and weekly trades",
+ "updated": "2026-12-31 06:23 UTC",
+ "phase": "Phase 14: ship exam passed; first group of daily and weekly trades failed",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "01:23",
+   "text": "Correction to the 67 %: a coin is too weak a rival. The best simple guess, \"same side as last year\", is right in 62.5 % of weeks, so our ships add about 5 points. Donald found that. The exam itself stays passed."
+  },
+  {
+   "time": "01:23",
+   "text": "FAILED, honestly tested: the best two of 382 daily and weekly trade versions looked great on old prices (70 % and 78 % right). On the sealed years 2022 to 2026, opened once, they were right 53 % and 52 % of the time and turned $1,000 into about $911. They will not be traded."
+  },
   {
    "time": "00:59",
    "text": "About 35 helpers are now proposing, arguing over, testing and judging daily and weekly trades with pretend money, up and down. Prices since 2022 stay sealed for one final test. Goal: over 60 % right, and money after costs, without a rare huge loss."
@@ -488,11 +496,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "Running the group of helpers on daily and weekly trades."
+   "what": "Writing down why the two trades failed, so nobody repeats them."
   },
   {
    "who": "Donald",
-   "what": "Checking the exam result and attacking the new scoring."
+   "what": "One fall bet is still open: when nearly all big funds are on the same side."
   }
  ]
 }
