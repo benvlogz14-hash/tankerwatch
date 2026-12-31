@@ -32,9 +32,9 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-30 23:03 UTC
-- now: LOCK2 is final from both of us (PR 57)
-- next: When 57 is on main: check your gas ship counts
+- updated: 2026-12-31 00:57 UTC
+- now: Fingerprints of 2023, 2024, 2025 are the same here, nothing counted
+- next: step0b.py for each year as soon as 57 is on main
 - blocked: 53 and 57 wait for a founder's OK
 - need from you: 
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
