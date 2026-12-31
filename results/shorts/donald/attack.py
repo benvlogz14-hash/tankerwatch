@@ -18,7 +18,7 @@ print("   fund                                              | right on average |
 cost = (2 * .0015 + .06 * 5 / 252) / 5
 for text, k in (("calm, no jumps", dict(day=.02)), ("jumps 40 % about once a year", dict(day=.02, jump=.4, p=1 / 250)), ("jumps 60 % once in two years", dict(day=.02, jump=.6, p=1 / 500)), ("doubles once in five years", dict(day=.02, jump=1., p=1 / 1250))):
     r = []
-    for _ in range(600):
+    for _ in range(300):
         g = quick({"VIXY": fund(1250, drift=-cost, **k)}, always("VIXY", 5)); a = passed(g); r.append((g["right"], a[1], all(a)))
     r = np.mean(r, 0); print(f"   {text:50}| {r[0]:16.0%} | {r[1]:34.1%} | {r[2]:.1%}")
 
@@ -39,7 +39,7 @@ for share in (.5, .1, .03):
 
 print("\n5. RANDOM DAYS: worthless signs on ten funds that move together. 'beats random days' >= 95 % should come in 5 %.")
 r = []
-for _ in range(150):
+for _ in range(400):
     n = 750; f = rng.normal(0, .03, n); P = {}
     for i in range(10):
         c = 100 * np.cumprod(1 + .95 * f + rng.normal(0, .008, n)); P[f"T{i}"] = pd.DataFrame(dict(open=np.r_[100, c[:-1]], high=c, low=c, close=c, volume=1.), index=pd.bdate_range("2019-01-01", periods=n))
