@@ -1,0 +1,28 @@
+
+settle_week {"name": "settle_week", "hold": 5, "trades": 56, "per_week": 0.22, "right": 0.518, "mean_pct": -1.621, "worst_pct": -23.0, "worst_ever_pct": -95.4, "mean_with_it_pct": -3.266, "money": 912, "worst_fall": 0.113, "worst_on_the_way_pct": -25.8, "pot_used": 0.1, "sure_it_earns": 0.072, "beats_random_days": 0.051, "good_years": "0 of 5", "every_day_right": 0.612, "every_day_mean_pct": 0.275, "tickers": {"VIXY-": 56}, "looks_ahead": 0}
+   {'over 60 % right': False, 'earns, 99.5 % sure': False, '4 of 5 years': False, 'fall under 20 %': True, '50 trades': True, 'still earns with one more loss of the worst size ever': np.False_, 'no looking ahead': True} -> NOT PASSED
+           trades  right  mean_pct  worst_pct
+leg                                          
+fear fund      56  0.518     -1.62      -23.0
+      trades  right  mean_pct  worst_pct
+year                                    
+2022      10  0.600     -0.93      -16.3
+2023      12  0.583     -0.41      -14.7
+2024      12  0.250     -5.07      -23.0
+2025      10  0.600     -0.06      -11.1
+2026      12  0.583     -1.26      -17.1
+
+final_three_legs {"name": "final_three_legs", "hold": 5, "trades": 180, "per_week": 0.69, "right": 0.533, "mean_pct": -0.5, "worst_pct": -23.0, "worst_ever_pct": -109.7, "mean_with_it_pct": -1.104, "money": 911, "worst_fall": 0.126, "worst_on_the_way_pct": -25.4, "pot_used": 0.4, "sure_it_earns": 0.123, "beats_random_days": 0.191, "good_years": "1 of 5", "every_day_right": 0.48, "every_day_mean_pct": -0.663, "tickers": {"VIXY-": 89, "TLT+": 23, "SPY+": 11, "QQQ+": 11, "IWM+": 11, "DHT-": 9}, "looks_ahead": 0}
+   {'over 60 % right': False, 'earns, 99.5 % sure': False, '4 of 5 years': False, 'fall under 20 %': True, '50 trades': True, 'still earns with one more loss of the worst size ever': np.False_, 'no looking ahead': True} -> NOT PASSED
+           trades  right  mean_pct  worst_pct
+leg                                          
+fear fund      89  0.573     -0.79      -23.0
+month end      56  0.589      0.56       -3.9
+tankers        35  0.343     -1.46      -14.0
+      trades  right  mean_pct  worst_pct
+year                                    
+2022      39  0.538     -0.22      -16.3
+2023      31  0.484     -0.81      -14.7
+2024      29  0.552     -2.01      -23.0
+2025      36  0.611      0.82      -11.1
+2026      45  0.489     -0.61      -19.1
