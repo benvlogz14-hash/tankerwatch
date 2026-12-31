@@ -1,0 +1,36 @@
+2023: 365 days in the file, thinnest day 61% of a normal one
+our count: all terminals together: exact 39%, within 1 63%, within 2 86% | one terminal, one week: exact 76%, within 1 96% | year 1157 against 1183
+of these with a known length: 1096
+                ours  EIA   off
+Sabine Pass      395  401   -1%
+Cameron          160  174   -8%
+Corpus Christi   200  197   +2%
+Freeport         170  169   +1%
+Calcasieu Pass   132  133   -1%
+Cove Point        70   72   -3%
+Elba Island       30   37  -19%
+whole year -2.2%, within 2 in 86% of 49 weeks  ->  sound
+2024: 366 days in the file, thinnest day 62% of a normal one
+our count: all terminals together: exact 20%, within 1 50%, within 2 87% | one terminal, one week: exact 70%, within 1 96% | year 1091 against 1118
+of these with a known length: 1085
+                ours  EIA   off
+Sabine Pass      367  376   -2%
+Cameron          162  166   -2%
+Corpus Christi   181  183   -1%
+Freeport         172  163   +6%
+Calcasieu Pass   114  122   -7%
+Cove Point        69   68   +1%
+Elba Island       26   40  -35%
+whole year -2.4%, within 2 in 87% of 46 weeks  ->  sound
+2025: 365 days in the file, thinnest day 76% of a normal one
+our count: all terminals together: exact 30%, within 1 57%, within 2 89% | one terminal, one week: exact 81%, within 1 98% | year 1093 against 1125
+of these with a known length: 1092
+                ours  EIA  off
+Sabine Pass      343  360  -5%
+Cameron          158  163  -3%
+Corpus Christi   189  200  -6%
+Freeport         193  191  +1%
+Calcasieu Pass   118  121  -2%
+Cove Point        67   64  +5%
+Elba Island       25   26  -4%
+whole year -2.8%, within 2 in 89% of 44 weeks  ->  sound

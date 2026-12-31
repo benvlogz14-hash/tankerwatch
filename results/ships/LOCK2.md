@@ -52,3 +52,19 @@ A line "2023 alone must be better than the 13-week average" was tried: it stops 
 A *not passed* therefore doesn't prove that the ships see nothing. It means we can't show it, and we don't claim it.
 
 **Already seen:** 2021 and 2022 completely. Of 2023 one day (5 June), to try the download, and three days (in February, August and November) to look for blank ships. Of 2024 the five days above. No oil number was next to any of them. The official numbers and the simple guesses of all years are in `donald/eia.csv`, never next to a ship.
+
+## Step 1, 31 December 2026: all three years are sound at the first count
+
+`donald/step0b.py` on the sealed files, after this lock came onto main (31 December, 05:52 UTC). No repair was needed. Donald's count, whole output in `donald/step0b_exam.txt`:
+
+| year | ours | EIA | off | within 2 ships | |
+|---|---|---|---|---|---|
+| 2023 | 1,157 | 1,183 | -2.2 % | 86 % of 49 weeks | sound |
+| 2024 | 1,091 | 1,118 | -2.4 % | 87 % of 46 weeks | sound |
+| 2025 | 1,093 | 1,125 | -2.8 % | 89 % of 44 weeks | sound |
+
+So **the weeks of step 2 are fixed: 3 February 2023 to 26 December 2025, one piece, 152 weeks.** The one run, as soon as both counts are the same:
+
+```bash
+python results/ships/check.py results/ships/donald/eia.csv results/ships/tracks_2023.csv.xz+results/ships/tracks_2024.csv.xz+results/ships/tracks_2025.csv.xz 2023-02-03 2025-12-26
+```
