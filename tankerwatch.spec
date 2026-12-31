@@ -35,6 +35,7 @@ for optional in ("webview", "ib_insync", "alpaca"):
 datas = [
     (os.path.join(ROOT, "web"), "web"),
     (os.path.join(ROOT, "config.example.yaml"), "."),
+    (os.path.join(ROOT, "tankerwatch", "analytics", "berths_2022.json"), os.path.join("tankerwatch", "analytics")),
 ]
 if os.path.isdir(os.path.join(ROOT, "docs")):
     datas.append((os.path.join(ROOT, "docs"), "docs"))

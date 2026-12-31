@@ -1,0 +1,34 @@
+876240 ['MMSI', 'BaseDateTime', 'LAT', 'LON', 'SOG', 'COG', 'VesselName', 'IMO', 'VesselType', 'Status', 'Length', 'Width', 'Draft', 'Cargo']
+last step 0.0 s
+          week  counted                                                                     why      j3   blend   plain  actual
+0   2025-06-06        0                                        the feed was silent for too long     NaN     NaN     NaN     NaN
+1   2025-06-13        0                      only 0 of 4 earlier weeks of ships to compare with     NaN     NaN     NaN     NaN
+2   2025-06-20        0                      only 1 of 4 earlier weeks of ships to compare with     NaN     NaN     NaN     NaN
+3   2025-06-27        0                      only 2 of 4 earlier weeks of ships to compare with     NaN     NaN     NaN     NaN
+4   2025-07-04        0                      only 3 of 4 earlier weeks of ships to compare with     NaN     NaN     NaN     NaN
+5   2025-07-11        0                          only 2 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+6   2025-07-18        0                          only 2 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+7   2025-07-25        0                          only 3 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+8   2025-08-01        0                          only 4 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+9   2025-08-08        0                          only 5 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+10  2025-08-15        0                          only 6 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+11  2025-08-22        0                          only 7 of 8 weeks of gas ships to compare with     NaN     NaN     NaN     NaN
+12  2025-08-29        1                                                                         -1237.0 -1404.0 -1152.0  -978.0
+13  2025-09-05        1                                                                          -924.0  -911.0 -1136.0  -369.0
+14  2025-09-12        1                                                                         -1110.0 -1284.0 -1089.0 -2865.0
+15  2025-09-19        1                                                                         -1517.0 -1787.0 -1182.0 -1826.0
+16  2025-09-26        1                                                                         -1169.0 -1311.0 -1253.0 -2018.0
+17  2025-10-03        1                                                                         -1595.0 -1922.0 -1464.0  -787.0
+18  2025-10-10        1                                                                         -1481.0 -1856.0 -1538.0 -2708.0
+19  2025-10-17        1                                                                         -1835.0 -2105.0 -1603.0 -1854.0
+20  2025-10-24        1                                                                         -1687.0 -1937.0 -1621.0 -2890.0
+21  2025-10-31        1                                                                         -1486.0 -1433.0 -1793.0 -1885.0
+22  2025-11-07        1                                                                         -1556.0 -1685.0 -1941.0 -1151.0
+23  2025-11-14        1                                                                         -1807.0 -1995.0 -1844.0 -1971.0
+24  2025-11-21        1                                                                         -1471.0 -1360.0 -1852.0 -1123.0
+25  2025-11-28        1                                                                         -1565.0 -1457.0 -1699.0 -1080.0
+26  2025-12-05        0  gas ships in 8 weeks: we counted 199, the EIA 215; within 2 in 4 weeks     NaN     NaN     NaN     NaN
+27  2025-12-12        1                                                                         -1921.0 -1873.0 -1738.0 -2303.0
+28  2025-12-19        1                                                                         -1614.0 -1380.0 -1726.0 -1505.0
+29  2025-12-26        1                                                                         -1750.0 -1730.0 -1758.0 -1670.0
+{'finished': 17, 'miss': {'blend': 513.2023320324338, 'j3': 550.4729214344246, 'plain': 630.931575678733, 'average13': 656.3212669683257, 'last_week': 874.2941176470588, 'last_year': 650.4117647058823, 'average4': 604.0147058823529}, 'beats_copies': None, 'passed': None}

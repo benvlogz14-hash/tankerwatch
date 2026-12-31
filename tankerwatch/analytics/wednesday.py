@@ -1,41 +1,46 @@
-"""The Wednesday number: can our ships tell how much crude oil the US imported, before the government says so?
+"""The Wednesday number: can our ships tell the official oil number before the government does?
 
-Every Wednesday the EIA (the US energy office) publishes last week's crude imports. From Saturday on this module writes down a guess made from
-the loaded tankers we saw arriving, and later puts the real number next to it. No price, no bet, no account. If the ships cannot count
-barrels, they cannot know the price either.
+Every Wednesday the EIA (the US energy office) publishes last week's crude oil trade. From Monday noon (UTC) on this module writes down a guess of
+*imports by sea minus exports* made from the tankers that unloaded and loaded at US berths, and later puts the real number next to it.
+No price, no bet, no account, and nothing here reaches the trading signal.
 
 Everything is fixed before the first real ship was seen. Changing a number means a new VERSION and a new, empty record:
-  arrival  a big crude tanker (Aframax or larger, not under US flag, because those carry oil from Alaska) shows up loaded in a US port area
-           where it was not in the 5 days before. A ship last heard lying still and heard again at the same spot was silent, not away: 12 times a
-           year the anchored oil factory TURRITELLA would have come in full. Counted from Thursday to Thursday, two days before the EIA's own week, for the unloading.
-  guess    average of the last 4 published weeks + half of (barrels that arrived - their average in those same 4 weeks)
-  rivals   last week's number, the same week last year, and the plain average of the last 4 weeks
-  verdict  after 26 guesses: the smallest average miss of all four, AND better than 95 % of 1,000 copies with the ship part dealt to other weeks
-The third rival is needed: the plain average alone beats the first two in 9 of 10 half-years (``results/live/wednesday_power.txt``).
-A guess is only written while the EIA page does not show that week yet, and a written line never changes.
-A week only counts if the feed was heard on each of its days and the 5 days before. The computer may sleep at night, but not for a whole day.
+  ships    ``berths.py``, the rules that passed the exam on 2023 to 2025 (``results/ships/LOCK2.md``)
+  J3       average of the last 13 official numbers + half of the ships' swing around their own 13-week average
+  blend    the past official numbers and the ships together, fitted once on 2021 to 2025 (``results/ships/LOCK3.md``). This is the one we judge
+  plain    the same without the ships
+  rivals   the average of 13 weeks, last week, the same week last year, the average of 4 weeks
+  verdict  after 52 counted weeks: the blend misses less than plain and all four rivals, AND less than 95 % of 5,000 copies with the ship part dealt to other weeks
+Every week gets one line, and a written line never changes. It carries when it was saved and when the official number was due (Wednesday, 10:30 in New York;
+after a holiday the number comes later, which only makes this stricter). It is written down as *not counted*, without a guess, if it was saved too late, if the feed was silent
+for too long, or if our count of the gas ships was off (``gas_count.py``). Old weeks are never filled in afterwards.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import random
 import re
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import mean
-from typing import Any, Awaitable, Callable, Iterable, Optional
+from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 from ..trading.pulse import HEARD_TABLE
-from .voyages import distance_nm
+from . import berths, gas_count
 
 log = logging.getLogger("tankerwatch.wednesday")
 
-VERSION = 2                      # 2: a silent ship at the same spot has not arrived. Changed before any real week was counted
-URL = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCRIMUS2&f=W"
-STILL_KN, SAME_SPOT_NM = 1.0, 5.4            # 10 km
-AWAY_DAYS, SHARE, WEEKS_BACK, NEED_GUESSES, COPIES, MIN_HOURS = 5, 0.5, 4, 26, 1000, 6
-CRUDE_CLASSES = ("VLCC", "SUEZMAX", "AFRAMAX")
-US_FLAG = ("303", "338", "366", "367", "368", "369")          # first three digits of the ship's radio number
-#: name -> (south, north, west, east). Drawn from the map, not yet checked against real tracks.
+VERSION = 3                      # 3: berths, exports and the blend. 2 counted arrivals and guessed imports; it never had a real week
+URL = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s={}&f=W"
+SERIES = {"imports": "WCRIMUS2", "from_canada": "W_EPC0_IM0_NUS-NCA_MBBLD", "exports": "WCREXUS2"}
+NY = ZoneInfo("America/New_York")
+BACK, NEED_BEFORE, SHARE, NEED_WEEKS, COPIES, MIN_HOURS, RUN_UP = 13, 4, 0.5, 52, 5000, 6, 5
+BLEND = {"one": -11.1764, "last": -0.0866, "four": 0.3497, "ship": 1.6555}
+PLAIN = {"one": -29.7205, "last": -0.0188, "four": 0.3457}
+RIVALS = ("average13", "last_week", "last_year", "average4")
+#: name -> (south, north, west, east). Where the feed must be heard. Drawn from the map.
 AREAS: dict[str, tuple[float, float, float, float]] = {
     "US Gulf coast": (25.5, 31.0, -98.0, -88.0),
     "Delaware and New York": (38.4, 40.9, -75.8, -73.5),
@@ -44,9 +49,9 @@ AREAS: dict[str, tuple[float, float, float, float]] = {
     "Puget Sound": (48.3, 49.0, -122.85, -122.3),             # stays east of the way out of Vancouver
 }
 TABLES = """
-CREATE TABLE IF NOT EXISTS wednesday_arrivals (version INTEGER, week TEXT, ships INTEGER, bbl REAL, whole INTEGER, PRIMARY KEY(version, week));
-CREATE TABLE IF NOT EXISTS wednesday_guesses (version INTEGER, week TEXT, made TEXT, guess REAL, last_week REAL, last_year REAL, average REAL,
-  actual REAL, seen TEXT, PRIMARY KEY(version, week));
+CREATE TABLE IF NOT EXISTS wednesday_ships (version INTEGER, week TEXT, sea REAL, exports REAL, cargoes INTEGER, whole INTEGER, PRIMARY KEY(version, week));
+CREATE TABLE IF NOT EXISTS wednesday_lines (version INTEGER, week TEXT, saved TEXT, due TEXT, late INTEGER, counted INTEGER, why TEXT, ship REAL, blend REAL, plain REAL, j3 REAL,
+  average13 REAL, last_week REAL, last_year REAL, average4 REAL, actual REAL, seen TEXT, PRIMARY KEY(version, week));
 """
 
 
@@ -64,46 +69,60 @@ def parse(page: str) -> dict[date, float]:
 
 
 async def fetch() -> dict[date, float]:
+    """Imports by sea (all imports without Canada's) minus exports, week by week."""
     import httpx
+    got = {}
     async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-        r = await client.get(URL)
-        r.raise_for_status()
-    numbers = parse(r.text)
-    if len(numbers) < 60:
-        raise ValueError("the EIA page looks different, no numbers found")
-    return numbers
+        for name, series in SERIES.items():
+            r = await client.get(URL.format(series))
+            r.raise_for_status()
+            got[name] = parse(r.text)
+            if len(got[name]) < 60:
+                raise ValueError(f"the EIA page of {name} looks different, no numbers found")
+    return {w: got["imports"][w] - got["from_canada"][w] - got["exports"][w] for w in got["imports"].keys() & got["from_canada"].keys() & got["exports"].keys()}
 
 
 def window(week: date) -> tuple[datetime, datetime]:
-    """The seven days whose arrivals belong to the EIA week that ended on this Friday (05:00 UTC is midnight in New York)."""
-    end = datetime.combine(week - timedelta(days=1), time(5), timezone.utc)
-    return end - timedelta(days=7), end
+    """The EIA week that ends on this Friday, 7 in the morning in New York."""
+    return tuple(datetime.combine(week - timedelta(days=d), time(7), NY).astimezone(timezone.utc) for d in (7, 0))  # type: ignore[return-value]
 
 
-def arrivals(rows: Iterable[tuple[int, str]], start: str, away: timedelta = timedelta(days=AWAY_DAYS)) -> dict[int, str]:
-    """``rows``: (ship, time) of every position in the areas, oldest first, beginning ``away`` before ``start``. -> ship: when it arrived."""
-    last: dict[int, str] = {}
-    out: dict[int, str] = {}
-    for ship, ts in rows:
-        if ts >= start and ship not in out and (ship not in last or datetime.fromisoformat(ts) - datetime.fromisoformat(last[ship]) > away):
-            out[ship] = ts
-        last[ship] = ts
-    return out
+def ready(week: date) -> datetime:
+    """Monday noon: ships that left on Friday have been heard at sea."""
+    return datetime.combine(week + timedelta(days=3), time(12), timezone.utc)
+
+
+def due(week: date) -> datetime:
+    return datetime.combine(week + timedelta(days=5), time(10, 30), NY).astimezone(timezone.utc)
+
+
+def guesses(week: date, ships: dict[date, float], numbers: dict[date, float]) -> Optional[dict[str, float]]:
+    """``ships``: unloaded minus loaded by week, sound weeks only. None if an official number of the past is missing."""
+    before = [week - timedelta(days=7 * i) for i in range(1, BACK + 1)]
+    past, year_ago = [numbers[w] for w in before if w in numbers], numbers.get(week - timedelta(days=364))
+    if len(past) < BACK or year_ago is None:
+        return None
+    a13, a4 = mean(past), mean(past[:4])
+    ship = SHARE * (ships[week] - mean(ships[w] for w in before if w in ships))
+    base = {k: a13 + c["one"] + c["last"] * (past[0] - a13) + c["four"] * (a4 - a13) for k, c in (("blend", BLEND), ("plain", PLAIN))}
+    return {"ship": ship, "blend": base["blend"] + BLEND["ship"] * ship, "plain": base["plain"], "j3": a13 + ship,
+            "average13": a13, "last_week": past[0], "last_year": year_ago, "average4": a4}
 
 
 def verdict(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Average miss of the guess and its rivals over the first 26 finished guesses, and the share of dealt-out copies it beats."""
-    rows = sorted((r for r in rows if r["actual"] is not None), key=lambda r: r["week"])[:NEED_GUESSES]
+    """Average miss of every guess over the first 52 counted weeks, and the share of dealt-out copies the blend beats."""
+    rows = sorted((r for r in rows if r["counted"] and r["actual"] is not None), key=lambda r: r["week"])[:NEED_WEEKS]
     if not rows:
         return {"finished": 0, "miss": {}, "beats_copies": None, "passed": None}
-    miss = {k: mean(abs(r[k] - r["actual"]) for r in rows) for k in ("guess", "last_week", "last_year", "average")}
-    if len(rows) < NEED_GUESSES:
+    miss = {k: mean(abs(r[k] - r["actual"]) for r in rows) for k in ("blend", "j3", "plain", *RIVALS)}
+    if len(rows) < NEED_WEEKS:
         return {"finished": len(rows), "miss": miss, "beats_copies": None, "passed": None}
-    ship, rng, worse = [r["guess"] - r["average"] for r in rows], random.Random(1), 0
+    part, rng, worse = [BLEND["ship"] * r["ship"] for r in rows], random.Random(1), 0
+    rest = [r["blend"] - s - r["actual"] for r, s in zip(rows, part)]
     for _ in range(COPIES):
-        rng.shuffle(ship)
-        worse += mean(abs(r["average"] + s - r["actual"]) for r, s in zip(rows, ship)) > miss["guess"]
-    best = all(miss["guess"] < miss[k] for k in ("last_week", "last_year", "average"))
+        rng.shuffle(part)
+        worse += mean(abs(a + s) for a, s in zip(rest, part)) > miss["blend"]
+    best = all(miss["blend"] < miss[k] for k in ("plain", *RIVALS))
     return {"finished": len(rows), "miss": miss, "beats_copies": worse / COPIES, "passed": best and worse / COPIES >= 0.95}
 
 
@@ -112,88 +131,93 @@ async def _rows(db: Any, sql: str, args: tuple = ()) -> list[Any]:
 
 
 async def _heard_all_days(db: Any, start: datetime, end: datetime) -> bool:
+    """At least 6 heard hours in every 24 hours in a row: the computer may sleep at night, but not for a whole day."""
     marks = ",".join("?" * len(AREAS))
     hours = {r[0] for r in await _rows(db, f"SELECT DISTINCT hour FROM ships_heard WHERE place IN ({marks}) AND ships>0 AND hour>=? AND hour<?",
                                        (*AREAS, _iso(start), _iso(end)))}
-    days = [sum(_iso(start + timedelta(days=d, hours=h)) in hours for h in range(24)) for d in range((end - start).days)]
-    return min(days) >= MIN_HOURS
-
-
-async def _never_left(db: Any, ship: int, ts: str) -> bool:
-    """Was the ship lying still when last heard, however long ago, and is it heard again at the same spot?"""
-    r = await _rows(db, "SELECT lat, lon, sog_kn FROM positions WHERE mmsi=? AND ts<=? AND source!='simulator' ORDER BY ts DESC LIMIT 2", (ship, ts))
-    return len(r) == 2 and r[1][2] is not None and r[1][2] < STILL_KN and distance_nm(r[0][0], r[0][1], r[1][0], r[1][1]) <= SAME_SPOT_NM
+    heard = [_iso(start + timedelta(hours=h)) in hours for h in range(int((end - start).total_seconds() // 3600))]
+    return all(sum(heard[i:i + 24]) >= MIN_HOURS for i in range(len(heard) - 23))
 
 
 async def _count(db: Any, week: date) -> None:
-    """Write down one week's arrivals."""
+    """Write down what was unloaded and loaded in one week, from what was heard until Monday noon."""
     start, end = window(week)
-    early = start - timedelta(days=AWAY_DAYS)
-    where = " OR ".join("(p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ?)" for _ in AREAS)
-    rows = await _rows(db, f"SELECT p.mmsi, p.ts FROM positions p JOIN vessels v ON v.mmsi=p.mmsi WHERE p.ts>=? AND p.ts<? AND p.source!='simulator' "
-                           f"AND v.vessel_class IN ({','.join('?' * len(CRUDE_CLASSES))}) AND ({where}) ORDER BY p.ts",
-                       (_iso(early), _iso(end), *CRUDE_CLASSES, *(x for box in AREAS.values() for x in box)))
-    ships = barrels = 0
-    for ship, ts in arrivals([tuple(r) for r in rows if not str(r[0]).startswith(US_FLAG)], _iso(start)).items():
-        if await _never_left(db, ship, ts):
-            continue
-        t = datetime.fromisoformat(ts)
-        c = await _rows(db, "SELECT cargo_bbl, state FROM cargo WHERE mmsi=? AND replay_id IS NULL AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT 1",
-                        (ship, _iso(t - timedelta(days=10)), _iso(t + timedelta(hours=6))))
-        if c and c[0][1] == "laden" and c[0][0]:
-            ships, barrels = ships + 1, barrels + float(c[0][0])
-    await db.conn.execute("INSERT INTO wednesday_arrivals VALUES (?,?,?,?,?)", (VERSION, week.isoformat(), ships, barrels, int(await _heard_all_days(db, early, end))))
+    a, b = _iso(start - timedelta(days=18)), _iso(ready(week))
+    sizes = {r[0]: (float(r[1]), float(r[2])) for r in await _rows(
+        db, "SELECT mmsi, length_m, beam_m FROM vessels WHERE mmsi IN (SELECT DISTINCT mmsi FROM positions WHERE ts>? AND ts<=? AND sog_kn<0.7 "
+            "AND lat BETWEEN 17 AND 50 AND lon BETWEEN -162 AND -60 AND source!='simulator')", (a, b)) if berths.crude_size(r[1], r[2])}
+    rows: list[tuple] = []
+    for ship in sizes:
+        rows += [tuple(r) for r in await _rows(db, "SELECT mmsi, ts, lat, lon, sog_kn, nav_status, draught_m FROM positions WHERE mmsi=? AND ts>? AND ts<=? "
+                                                   "AND source!='simulator' ORDER BY ts", (ship, a, b))]
+    found = await asyncio.to_thread(lambda: berths.weekly(berths.stops(berths.hourly(rows), sizes)))
+    sea, exports, cargoes = found.get(week, (0.0, 0.0, 0))
+    whole = cargoes > 0 and await _heard_all_days(db, start - timedelta(days=RUN_UP), end)
+    await db.conn.execute("INSERT INTO wednesday_ships VALUES (?,?,?,?,?,?)", (VERSION, week.isoformat(), sea, exports, cargoes, int(whole)))
 
 
-async def step(db: Any, now: Optional[datetime] = None, get: Callable[[], Awaitable[dict[date, float]]] = fetch) -> int:
-    """Count finished weeks, write the guess, fill in the real number. Returns how many lines were written or completed."""
+async def step(db: Any, now: Optional[datetime] = None, get: Callable[[], Awaitable[dict[date, float]]] = fetch, ears: Callable[..., Awaitable[Any]] = gas_count.check) -> int:
+    """Count finished weeks, write one line for each, fill in the real number. Returns how many lines were written or completed."""
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     await db.conn.executescript(TABLES + HEARD_TABLE)
-    done = 0
-    today = (now - timedelta(hours=5)).date()
-    week = today - timedelta(days=(today.weekday() - 4) % 7 or 7)      # the last Friday that is over
-    known = {r[0] for r in await _rows(db, "SELECT week FROM wednesday_arrivals WHERE version=?", (VERSION,))}
-    first = await _rows(db, "SELECT MIN(hour) FROM ships_heard")
-    for back in range(WEEKS_BACK, -1, -1):
-        w = week - timedelta(days=7 * back)
-        if w.isoformat() not in known and first[0][0] and first[0][0] < _iso(window(w)[1]):
+    first = (await _rows(db, "SELECT MIN(hour) FROM ships_heard"))[0][0]
+    if not first:
+        return 0
+    week = now.date() - timedelta(days=(now.weekday() - 4) % 7)
+    if now < ready(week):
+        week -= timedelta(days=7)
+    counted = {r[0] for r in await _rows(db, "SELECT week FROM wednesday_ships WHERE version=?", (VERSION,))}
+    written = {r[0] for r in await _rows(db, "SELECT week FROM wednesday_lines WHERE version=?", (VERSION,))}
+    weeks = [w for w in (week - timedelta(days=7 * i) for i in range(4, -1, -1)) if first < _iso(window(w)[1])]
+    for w in weeks:
+        if w.isoformat() not in counted:
             await _count(db, w)
-            done += 1
     await db.conn.commit()
-    before = [week - timedelta(days=7 * i) for i in range(1, WEEKS_BACK + 1)]
-    bbl = {r[0]: r[1] for r in await _rows(db, "SELECT week, bbl FROM wednesday_arrivals WHERE version=? AND whole=1", (VERSION,))}
-    due = all(w.isoformat() in bbl for w in (week, *before)) and not await _rows(db, "SELECT 1 FROM wednesday_guesses WHERE version=? AND week=?", (VERSION, week.isoformat()))
-    waiting = [r[0] for r in await _rows(db, "SELECT week FROM wednesday_guesses WHERE version=? AND actual IS NULL", (VERSION,))
-               if now >= datetime.combine(date.fromisoformat(r[0]) + timedelta(days=5), time(14), timezone.utc)]     # Wednesday, 9 in New York
-    if not due and not waiting:
-        return done
-    numbers = await get()
-    for w in waiting:
-        if (n := numbers.get(date.fromisoformat(w))) is not None:
-            await db.conn.execute("UPDATE wednesday_guesses SET actual=?, seen=? WHERE version=? AND week=? AND actual IS NULL", (n, _iso(now), VERSION, w))
-            done += 1
-    year_ago = numbers.get(week - timedelta(days=364))
-    if due and week not in numbers and year_ago is not None and all(w in numbers for w in before):
-        average = mean(numbers[w] for w in before)
-        ships = (bbl[week.isoformat()] - mean(bbl[w.isoformat()] for w in before)) / 7 / 1000
-        await db.conn.execute("INSERT INTO wednesday_guesses (version,week,made,guess,last_week,last_year,average) VALUES (?,?,?,?,?,?,?)",
-                              (VERSION, week.isoformat(), _iso(now), average + SHARE * ships, numbers[before[0]], year_ago, average))
+    ships = {date.fromisoformat(r[0]): r[1] - r[2] for r in await _rows(db, "SELECT week, sea, exports FROM wednesday_ships WHERE version=? AND whole=1", (VERSION,))}
+    open_lines = [date.fromisoformat(r[0]) for r in await _rows(db, "SELECT week FROM wednesday_lines WHERE version=? AND counted=1 AND actual IS NULL", (VERSION,))]
+    numbers: Optional[dict[date, float]] = None
+    done = 0
+    for w in weeks:
+        if w.isoformat() in written:
+            continue
+        late, why, g = now >= due(w), "", None
+        have = sum(w - timedelta(days=7 * i) in ships for i in range(1, BACK + 1))
+        if late:
+            why = "saved too late, the official number was already due"
+        elif w not in ships:
+            why = "the feed was silent for too long"
+        elif have < NEED_BEFORE:
+            why = f"only {have} of {NEED_BEFORE} earlier weeks of ships to compare with"
+        else:
+            sound, text = await ears(db, now)
+            if not sound:
+                why = text
+            else:
+                numbers = numbers or await get()
+                if w in numbers:
+                    why = "the official number was already out"
+                elif (g := guesses(w, ships, numbers)) is None:
+                    continue                                  # last week's official number is not out yet: try again next hour
+        g = g or {}
+        keys = ("ship", "blend", "plain", "j3", *RIVALS)
+        await db.conn.execute(f"INSERT INTO wednesday_lines (version,week,saved,due,late,counted,why,{','.join(keys)}) VALUES ({','.join('?' * (7 + len(keys)))})",
+                              (VERSION, w.isoformat(), _iso(now), _iso(due(w)), int(late), int(bool(g)), why, *(g.get(k) for k in keys)))
         done += 1
+    if any(now >= due(w) for w in open_lines):
+        numbers = numbers or await get()
+        for w in open_lines:
+            if w in numbers:
+                await db.conn.execute("UPDATE wednesday_lines SET actual=?, seen=? WHERE version=? AND week=? AND actual IS NULL", (numbers[w], _iso(now), VERSION, w.isoformat()))
+                done += 1
     await db.conn.commit()
     return done
 
 
 async def status(db: Any, live: bool) -> dict[str, Any]:
     if not live:
-        return {"stage": "off", "guesses": []}
+        return {"stage": "off", "lines": []}
     await db.conn.executescript(TABLES)
-    guesses = [dict(r) for r in await _rows(db, "SELECT * FROM wednesday_guesses WHERE version=? ORDER BY week DESC", (VERSION,))]
-    weeks = [dict(r) for r in await _rows(db, "SELECT week, ships, bbl, whole FROM wednesday_arrivals WHERE version=? ORDER BY week DESC LIMIT 5", (VERSION,))]
-    whole = 0
-    for w in weeks:
-        if not w["whole"]:
-            break
-        whole += 1
-    v = verdict(guesses)
-    stage = "done" if v["passed"] is not None else "running" if guesses else "learning"
-    return {"stage": stage, "weeks": weeks, "whole_weeks": whole, "need_weeks": WEEKS_BACK + 1, "need": NEED_GUESSES, "guesses": guesses[:8], **v}
+    lines = [dict(r) for r in await _rows(db, "SELECT * FROM wednesday_lines WHERE version=? ORDER BY week DESC", (VERSION,))]
+    v = verdict(lines)
+    stage = "done" if v["passed"] is not None else "running" if any(r["counted"] for r in lines) else "learning"
+    return {"stage": stage, "need": NEED_WEEKS, "not_counted": sum(not r["counted"] for r in lines), "lines": lines[:8], **v}
