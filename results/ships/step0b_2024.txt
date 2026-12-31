@@ -1,0 +1,12 @@
+2024: 366 days in the file, thinnest day 62% of a normal one
+our count: all terminals together: exact 20%, within 1 50%, within 2 87% | one terminal, one week: exact 70%, within 1 96% | year 1091 against 1118
+of these with a known length: 1085
+                ours  EIA   off
+Sabine Pass      367  376   -2%
+Cameron          162  166   -2%
+Corpus Christi   181  183   -1%
+Freeport         172  163   +6%
+Calcasieu Pass   114  122   -7%
+Cove Point        69   68   +1%
+Elba Island       26   40  -35%
+whole year -2.4%, within 2 in 87% of 46 weeks  ->  sound

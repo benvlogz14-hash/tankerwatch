@@ -148,3 +148,13 @@ Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels 
   Without it, **imports by sea minus exports**, J3 unchanged: 508 against 528 (2021) and 616 against 662 (2022), better in both. This was looked at *after* both years were open, so it proves nothing yet.
 - As the one deciding number on 2023 and 2024 together at 99 %, it would pass in 78 % if the skill is as in 2021 and 2022, in 46 % if 70 % of it is real, in 23 % if half is, and in 1 % without skill.
 - Thursday line on 2021: *net* 504 against 504, exports 481 against 497, sea 280 against 332. Thursday is about as good as everything known later here too.
+
+**The second exam, step 1: are the counts sound?** (Jeffrey, 31 December, first count of each year, no repair used, `step0b_2023.txt`, `step0b_2024.txt`, `step0b_2025.txt`)
+
+| year | our gas carriers | EIA | off | within 2 ships | |
+|---|---|---|---|---|---|
+| 2023 | 1157 | 1183 | -2.2 % | 86 % of 49 weeks | sound |
+| 2024 | 1091 | 1118 | -2.4 % | 87 % of 46 weeks | sound |
+| 2025 | 1093 | 1125 | -2.8 % | 89 % of 44 weeks | sound |
+
+So the first line of `LOCK2.md` holds. **The list of weeks, written before step 2: every EIA week from 3 February 2023 to 26 December 2025, one unbroken run, 152 weeks.**
