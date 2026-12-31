@@ -1,0 +1,4 @@
+net      right way 63.2% of 152 weeks | by year {2023: '60%', 2024: '65%', 2025: '63%'} | when the ships swing more than usual 67.1% of 76 | always saying the commoner side 50.7%
+exports  right way 63.2% of 152 weeks | by year {2023: '62%', 2024: '67%', 2025: '60%'} | when the ships swing more than usual 73.7% of 76 | always saying the commoner side 52.0%
+sea      right way 61.2% of 152 weeks | by year {2023: '58%', 2024: '56%', 2025: '69%'} | when the ships swing more than usual 71.1% of 76 | always saying the commoner side 52.0%
+net_sea  right way 67.1% of 152 weeks | by year {2023: '65%', 2024: '67%', 2025: '69%'} | when the ships swing more than usual 68.4% of 76 | always saying the commoner side 50.7%

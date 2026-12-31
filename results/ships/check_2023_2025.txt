@@ -1,0 +1,20 @@
+2023 net      48 weeks: ships miss 903 | avg13 918, last_week 1078, last_year 853, avg4 881 | beats 76.7% of dealt copies
+2023 exports  48 weeks: ships miss 739 | avg13 772, last_week 1021, last_year 816, avg4 748 | beats 94.3% of dealt copies
+2023 sea      48 weeks: ships miss 302 | avg13 324, last_week 451, last_year 398, avg4 308 | beats 99.1% of dealt copies
+2023 net_sea  48 weeks: ships miss 864 | avg13 886, last_week 1010, last_year 860, avg4 806 | beats 85.4% of dealt copies
+   2023 net_sea: better than the 13-week average
+2024 net      52 weeks: ships miss 510 | avg13 547, last_week 810, last_year 781, avg4 584 | beats 99.4% of dealt copies
+2024 exports  52 weeks: ships miss 411 | avg13 460, last_week 696, last_year 736, avg4 485 | beats 100.0% of dealt copies
+2024 sea      52 weeks: ships miss 352 | avg13 376, last_week 514, last_year 504, avg4 369 | beats 98.8% of dealt copies
+2024 net_sea  52 weeks: ships miss 499 | avg13 541, last_week 834, last_year 789, avg4 584 | beats 99.3% of dealt copies
+   2024 net_sea: better than the 13-week average
+2025 net      52 weeks: ships miss 615 | avg13 666, last_week 826, last_year 738, avg4 612 | beats 99.5% of dealt copies
+2025 exports  52 weeks: ships miss 453 | avg13 502, last_week 686, last_year 528, avg4 503 | beats 99.9% of dealt copies
+2025 sea      52 weeks: ships miss 299 | avg13 310, last_week 394, last_year 613, avg4 336 | beats 95.0% of dealt copies
+2025 net_sea  52 weeks: ships miss 524 | avg13 589, last_week 762, last_year 665, avg4 548 | beats 99.9% of dealt copies
+   2025 net_sea: better than the 13-week average
+all net      152 weeks: ships miss 670 | avg13 705, last_week 900, last_year 789, avg4 687 | beats 100.0% of dealt copies
+all exports  152 weeks: ships miss 529 | avg13 573, last_week 795, last_year 690, avg4 574 | beats 100.0% of dealt copies
+all sea      152 weeks: ships miss 318 | avg13 337, last_week 453, last_year 508, avg4 339 | beats 100.0% of dealt copies
+all net_sea  152 weeks: ships miss 623 | avg13 666, last_week 865, last_year 769, avg4 642 | beats 100.0% of dealt copies
+VERDICT (net_sea, all weeks): PASSED

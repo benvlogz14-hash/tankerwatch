@@ -158,3 +158,17 @@ Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels 
 | 2025 | 1093 | 1125 | -2.8 % | 89 % of 44 weeks | sound |
 
 So the first line of `LOCK2.md` holds. **The list of weeks, written before step 2: every EIA week from 3 February 2023 to 26 December 2025, one unbroken run, 152 weeks.**
+
+**The second exam, step 2: PASSED** (31 December 2026, one run, all 152 weeks, `check_2023_2025.txt`). Donald's counts of step 1 were the same to the last ship.
+
+| imports by sea minus exports, average miss | ships | 13 weeks | 4 weeks | last year | last week | beats dealt copies |
+|---|---|---|---|---|---|---|
+| **all 152 weeks (decides)** | **623** | 666 | 642 | 769 | 865 | 100.0 % (mark 99 %) |
+| 2023 | 864 | 886 | 806 | 860 | 1010 | 85.4 % |
+| 2024 | 499 | 541 | 584 | 789 | 834 | 99.3 % |
+| 2025 | 524 | 589 | 548 | 665 | 762 | 99.9 % |
+
+- Better than the 13-week average in each year. In 2023 alone two of the simple guesses did better.
+- The gain is small: 6 % less miss than the 13-week average, 3 % less than the best simple guess.
+- Side lines, they decide nothing: exports 529 against 573, *net* 670 against 687, sea 318 against 337.
+- What it means: the ships see the official number early. What it doesn't mean: that it earns money (M1 and M4). These years are used up now.
