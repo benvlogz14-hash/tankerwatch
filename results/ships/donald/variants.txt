@@ -1,0 +1,5 @@
+J3                          4908 stays, 815 ships | miss: net 680 (13 weeks 729), exports 547 (13 weeks 578), sea 250 (13 weeks 248)
+V1 US flag out              4704 stays, 808 ships | miss: net 683 (13 weeks 729, better than J3 in 20%), exports 547 (13 weeks 578, better than J3 in 0%), sea 253 (13 weeks 248, better than J3 in 22%)
+V2 deep gas shapes are oil  5024 stays, 820 ships | miss: net 681 (13 weeks 729, better than J3 in 26%), exports 547 (13 weeks 578, better than J3 in 0%), sea 252 (13 weeks 248, better than J3 in 29%)
+V3 silence up to 48 h       4922 stays, 815 ships | miss: net 683 (13 weeks 729, better than J3 in 4%), exports 549 (13 weeks 578, better than J3 in 15%), sea 250 (13 weeks 248, better than J3 in 72%)
+V4 all three                4727 stays, 810 ships | miss: net 686 (13 weeks 729, better than J3 in 6%), exports 549 (13 weeks 578, better than J3 in 15%), sea 251 (13 weeks 248, better than J3 in 44%)

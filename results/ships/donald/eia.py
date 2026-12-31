@@ -32,9 +32,9 @@ def week(y, d, cache, back=0):
     for r in a:
         if len(r) > 3 and re.match(r"\(\d+\)", r[1]): flow.setdefault(re.sub(r"\(\d+\)\s*", "", r[1]).strip(), num(r[2 + back]))
     stock = {r[0].strip(): num(r[1 + back]) for r in a if len(r) > 2 and r[0].startswith("Commercial (Ex")}
-    col = next(i for i, h in enumerate(c[0]) if re.match(r"\d+/\d+/\d\d$", h)) + back
+    col = next(i for i, h in enumerate(c[0]) if re.match(r"\d+/\d+/(20)?\d\d$", h)) + back
     land = {r[1].strip(): num(r[col]) for r in c if len(r) > col and r[0].startswith("Crude Imports By Country")}
-    day = datetime.strptime(a[0][1 + back], "%m/%d/%y").date()
+    day = datetime.strptime(re.sub(r"/20(\d\d)$", r"/\1", a[0][1 + back].strip()), "%m/%d/%y").date()
     canada = land.get("Canada")
     return dict(week=day, published=d.replace("_", "-"), imports=flow["Imports"], exports=flow["Exports"], net=flow["Imports"] - flow["Exports"],
                 canada=canada, sea=None if canada is None else flow["Imports"] - canada, stocks=next(iter(stock.values()), None), spr=flow.get("SPR Stock Change"),
@@ -42,7 +42,7 @@ def week(y, d, cache, back=0):
 
 if __name__ == "__main__":
     cache = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()); cache.mkdir(parents=True, exist_ok=True)
-    L = [x for x in sorted(set(re.findall(r"/archive/(20\d\d)/(20\d\d_\d\d_\d\d)/wpsr", get(BASE).decode("latin-1")))) if "2017" <= x[0] <= "2024"]
+    L = [x for x in sorted(set(re.findall(r"/archive/(20\d\d)/(20\d\d_\d\d_\d\d)/wpsr", get(BASE).decode("latin-1")))) if "2017" <= x[0] <= "2025"]
     with ThreadPoolExecutor(4) as p: R = list(p.map(lambda x: week(*x, cache), L))
     R = sorted({r["week"]: r for r in sorted(R, key=lambda r: r["published"], reverse=True)}.values(), key=lambda r: r["week"])
     for a, b in list(zip(R, R[1:])):                      # a report that never came out: the next one shows that week in its second column

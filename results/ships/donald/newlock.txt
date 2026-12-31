@@ -1,0 +1,25 @@
+weekly swing: net 614, of that Canada 223; by sea alone 594
+
+net: 2021: ships miss 501, 13-week average 504, goes together +0.24; 2022: ships miss 680, 13-week average 729, goes together +0.46
+   skill kept 100%: passes 2023 and 2024 together at 99 %  59%, at 99.5 %  51%
+   skill kept  70%: passes 2023 and 2024 together at 99 %  32%, at 99.5 %  25%
+   skill kept  50%: passes 2023 and 2024 together at 99 %  18%, at 99.5 %  12%
+   skill kept   0%: passes 2023 and 2024 together at 99 %   1%, at 99.5 %   1%
+
+by sea: 2021: ships miss 508, 13-week average 528, goes together +0.29; 2022: ships miss 616, 13-week average 662, goes together +0.48
+   skill kept 100%: passes 2023 and 2024 together at 99 %  78%, at 99.5 %  71%
+   skill kept  70%: passes 2023 and 2024 together at 99 %  46%, at 99.5 %  38%
+   skill kept  50%: passes 2023 and 2024 together at 99 %  23%, at 99.5 %  17%
+   skill kept   0%: passes 2023 and 2024 together at 99 %   1%, at 99.5 %   1%
+
+exports: 2021: ships miss 471, 13-week average 497, goes together +0.33; 2022: ships miss 547, 13-week average 578, goes together +0.48
+   skill kept 100%: passes 2023 and 2024 together at 99 %  75%, at 99.5 %  68%
+   skill kept  70%: passes 2023 and 2024 together at 99 %  43%, at 99.5 %  35%
+   skill kept  50%: passes 2023 and 2024 together at 99 %  22%, at 99.5 %  15%
+   skill kept   0%: passes 2023 and 2024 together at 99 %   1%, at 99.5 %   1%
+
+sea: 2021: ships miss 282, 13-week average 332, goes together +0.45; 2022: ships miss 250, 13-week average 248, goes together +0.11
+   skill kept 100%: passes 2023 and 2024 together at 99 %  76%, at 99.5 %  70%
+   skill kept  70%: passes 2023 and 2024 together at 99 %  43%, at 99.5 %  36%
+   skill kept  50%: passes 2023 and 2024 together at 99 %  22%, at 99.5 %  17%
+   skill kept   0%: passes 2023 and 2024 together at 99 %   1%, at 99.5 %   1%

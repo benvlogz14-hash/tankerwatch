@@ -59,6 +59,25 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
   12 of those one ship, TURRITELLA, which is no trading tanker but an anchored oil factory in the Gulf (274 m, always 17.1 m deep, never moves). It counts as a full Suezmax arriving each time it is
   heard again. In J3 it has no direction and counts nothing. For `wednesday.py` a small fix is proposed (not back at the same spot). The receivers behind the live feed may hear less than NOAA's: look at the first real weeks by hand.
 
+**Donald's variants of J3, on 2022 only** (`donald/variants.py`). Written down and pushed before the first one was scored. The lock is not touched: 2021 and 2023 are scored with J3.
+A variant changes one thing in J3 and nothing else. It counts as better only if its *net* miss is smaller than J3's in 95 % of 5,000 redrawn years (runs of 4 weeks, the same weeks for both).
+Otherwise it is written down as "no difference", whatever its number looks like, and could at most be tried on a year that nobody has opened and that is not 2023.
+
+- V1: ships under US flag out (oil from Alaska and coastal trade is neither import nor export), in the scored year and among the berth votes.
+- V2: a ship with the shape of a gas carrier counts as oil if it ever typed a depth over 13.7 m (no gas carrier sits that deep).
+- V3: a silence of up to 48 hours (was 24) does not cut a stay in two.
+- V4: all three together.
+
+| 2022, 47 weeks | sea miss | exports miss | net miss | *net* better than J3 in |
+|---|---|---|---|---|
+| J3 | 250 | 547 | 680 | |
+| V1 US flag out | 253 | 547 | 683 | 20 % of redrawn years |
+| V2 deep gas shapes are oil | 252 | 547 | 681 | 26 % |
+| V3 silence up to 48 h | 250 | 549 | 683 | 4 % |
+| V4 all three | 251 | 549 | 686 | 6 % |
+
+**No difference, four times.** None is taken over. The guess that the US flag made *sea* weak was wrong. Good to know: J3 does not hang on these details, all five lie within 6 of each other.
+
 **What would it be worth? (no ship used, `money/`)**
 
 - M1, Jeffrey: knowing the official number perfectly the evening before, USO, 402 reports 2017 to 2024 (`money/ceiling.txt`). *Net*: nothing at any of four exits (-8 to -38 hundredths of a percent a trade
@@ -71,9 +90,38 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 - S1a: **NOT SOUND**, 778 against 917, within 2 ships in 53 % of weeks (`step0b_2021_first.txt`). The oil part stayed closed.
   The hole: January to March -53 %, April to December -4 %. On two unfiltered days a third of the big ships of that time come with **every field blank but the ship number**.
   Repair of the data, not of the rule: 1,798 ship numbers seen from April 2021 to December 2022 are kept whatever the other fields say (`known_ships.csv`). January to March is read again.
+
+**M4, Donald: the ceiling again, with a better stand-in for what traders expected** (`money/donald/expected.py`). Written down and pushed before it was run. No ship used.
+
+- Looked for the analysts' survey first: no free list with dates and clear permission was found. Single headlines exist, but no honest full series, and the API's Tuesday number belongs to its subscribers.
+- Stand-in A: the average of the same week in the 5 years before (the season, which every analyst starts from).
+- Stand-in B: a guess learned only from earlier weeks, out of the season, last week, the 13-week average and how far USO moved from the last Friday to the evening before the report.
+- Surprise = official number minus the stand-in. Entry, exits, cost and weeks as in M1. For *stocks* and *net*.
+- **One number decides:** *stocks*, stand-in B, evening before to the close of report day, both ways, after cost: above zero with and without 2020, and better than 99 % of 5,000 dealt copies.
+  The other 15 combinations are shown and decide nothing.
+
+**M4, result: not passed** (`money/donald/expected.txt`, 402 weeks). *Stocks* against stand-in B, close of report day: +10 hundredths of a percent a trade, +5 without 2020, beats 95.9 % of dealt copies
+(mark: 99 %). Knowing the number perfectly goes with the day's price move at only 0.04 (1 would be always). *Net* loses at every exit, against every stand-in.
+Limit: the stand-ins are ours. B misses the stock change by 4.1 million barrels (the 13-week average by 4.6), a real survey may miss by less. So this doesn't prove that a real surprise is worth nothing.
 - M3, Jeffrey: shares of six tanker companies, owned only while tankers take longer ways (Cape against Suez and Red Sea, PortWatch 2019 to 2026), one rule written before the run
   (`money/tankers.txt`). **Not passed:** $1,000 became $1,120 against $12,244 for holding; beats 9 % of slid copies. The side line *all tanker cargo* ($6,259, 91 % of slid copies) lost to
   holding too and is not followed: it was not the rule. That holding did so well is hindsight, the six were picked because they exist today.
+
+**W1 and W2, Donald: what do the ships see early? 2022 only, no price** (`donald/early.py`). Written down and pushed before it was run. The lock is not touched.
+
+- **W1, how early is J3 good?** The week ends on Friday, the number comes on Wednesday. J3 is worked out again as if we stood on the Monday, Tuesday, Wednesday, Thursday or Friday *of the week itself*, or on
+  the Saturday or Sunday after it: only positions heard until then, a ship that has not been seen leaving has not left. The swing of the part week is measured against the same part of the 13 weeks before, half of it counts,
+  as in J3. Nothing is fitted. A day counts as *early enough* if *net* misses by less than the 13-week average in 95 % of 5,000 redrawn years (runs of 4 weeks).
+- **W2, do waiting ships warn?** Big oil tankers lying still but not at a pier, off Houston (28.6 to 29.6 N, 95.3 to 94.0 W) and Corpus Christi (27.3 to 28.1 N, 97.4 to 96.4 W), average over the hours of the week,
+  against their own 13 weeks before. **One number decides:** more waiting ships go with *lower official exports one week later*, more clearly than in 95 % of copies slid along the year.
+  The same week, two weeks later, each port alone and our own count of leaving barrels are shown and decide nothing.
+
+**W1 and W2, results** (`donald/early.txt`)
+
+- **W1: J3 is ready six days before the number.** On the Thursday, a day *before* the week is over, *net* misses by 670 (13-week average: 729), better than the average in 100 % of redrawn years, as good as with
+  everything known later (680). The small differences between the days are chance and no day is picked. **Monday, Tuesday and Wednesday don't count,** although their lines look good (707, 695, 684): they use the
+  official number of the week before, and that comes out only on Wednesday at 10:30. A mistake in the plan, seen after the run. Everything here is the practice year on which J3 was built.
+- **W2: not passed.** Waiting ships off Houston and Corpus Christi say nothing about official exports a week later (-0.05, lower than 57 % of slid copies, mark 95 %), nor in the same week, nor for one port alone.
 - S1b: January to March repaired: 885 against 917 (-3.5 %), within 2 ships in 74 % of weeks (January to March 83 %). Mark 80 %: **still NOT SOUND**, the oil part stays closed (`step0b_2021.txt`).
   Found on three more unfiltered days: from April to December 2 to 3 % of the known ships are lost the same way (number there, type or size wrong or blank). These months are read again too.
   **Written before that count: this is the last repair.** If `step0b.py` still says NOT SOUND, 2021 is not used and stays closed. The mark is not moved.
@@ -88,3 +136,15 @@ J3 against 5,000 dealt copies: beats 99.3 % (exports), 99.3 % (net), 71 % (sea).
 | imports by sea | 284 | 332 | 99.8 % |
 
 *Net* passes the first gate by less than one thousand barrels a day, that is a tie and no proof of anything. The strict line for one year is not reached. In 2022 it was the other way round: *net* good, *sea* nothing.
+- `LOCK2.md`: the new exam, 2023 to 2025 as far as the days can be had, `net_sea` decides, J3 unchanged. `check.py` prints `net_sea` and takes two or more spans; the numbers of 2021 and 2022 stay the same (net 501 and 680,
+  net_sea 508 and 616). `eia.csv` now goes to December 2025, the older lines are unchanged. In the gas carrier list of 2025 the new terminal Plaquemines is taken out, because we don't count it.
+
+**After 2021: is it worth opening 2023?** (Donald, `donald/chance.py`, `donald/newlock.py`, `donald/early_2021.py`. 2023 and 2024 not read.)
+
+- `check.py` on `tracks_2021.csv.xz` gives *net* 501 instead of 503.5 (exports 471, sea 282). The file on main has positions rounded to three decimals, the first run did not. So even the rounding is bigger
+  than the 0.3 by which *net* went through the gate. The first run stands, it is a tie.
+- 2021 as it came, 2023 dealt: the lock would say PASSED in 64 % if 2023 is like 2022, in 21 % if like 2021, in 40 % if a mixture. Without any skill 1.9 %.
+- In *net* there is oil no ship can see: Canada, mostly by pipe, swings by 223 thousand barrels a day from its own average, *net* as a whole by 614.
+  Without it, **imports by sea minus exports**, J3 unchanged: 508 against 528 (2021) and 616 against 662 (2022), better in both. This was looked at *after* both years were open, so it proves nothing yet.
+- As the one deciding number on 2023 and 2024 together at 99 %, it would pass in 78 % if the skill is as in 2021 and 2022, in 46 % if 70 % of it is real, in 23 % if half is, and in 1 % without skill.
+- Thursday line on 2021: *net* 504 against 504, exports 481 against 497, sea 280 against 332. Thursday is about as good as everything known later here too.

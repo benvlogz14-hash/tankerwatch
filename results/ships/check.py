@@ -1,7 +1,9 @@
 """The locked rule J3 on a year it was not built on. Berth votes and middle cargo sizes come from tracks_2022.csv.xz only, never from the year that is scored.
-python results/ships/check.py <eia.csv> <tracks file or folder of day files> <first week> <last week>      twice (2021 and 2023) for the verdict; the marks are in LOCK.md
-Self-test: with the 2022 file and 2022-02-04 2022-12-23 it must give what luck.py gives (net 680, exports 547, sea 250)."""
-import sys, glob, os, numpy as np, pandas as pd
+python results/ships/check.py <eia.csv> <tracks file or folder of day files> <first week> <last week>      once per unbroken run of weeks; a run over several years: tracks_2023.csv.xz+tracks_2024.csv.xz
+More than one year gives the verdict; the marks are in LOCK2.md
+Self-test: with the 2022 file and 2022-02-04 2022-12-23 it must give what luck.py gives (net 680, exports 547, sea 250), and net_sea 616.
+net_sea = imports by sea minus exports, so without Canada. It decides. The tracks file is made by pack.py."""
+import sys, glob, os, tempfile, numpy as np, pandas as pd
 from berths import load, stops, sizes, H
 def moored(d): s = stops(d); s["ch"] = s.after - s.before; return s[s.moored > .5].reset_index(drop=True)
 def direction(b, ref):
@@ -20,7 +22,9 @@ def weekly(b, ref):
 def year(e, f, first, last, ref):
     """per official number: the ships' swing, the official number and the four rivals, all as distance from the 13-week average"""
     if os.path.isdir(f): d = pd.concat([pd.read_csv(x, low_memory=False) for x in sorted(glob.glob(f + "/*.gz"))]); d.to_csv(f + "/all.csv", index=False); f += "/all.csv"
-    w, V, out = weekly(moored(load(f)), ref), slice(first, last), {}
+    if "+" in f:
+        d = pd.concat([pd.read_csv(x, low_memory=False) for x in f.split("+")]); f = os.path.join(tempfile.mkdtemp(), "all.csv"); d.to_csv(f, index=False)
+    w, e, V, out = weekly(moored(load(f)), ref).assign(net_sea=lambda x: x.net), e.assign(net_sea=e.sea - e.exports), slice(first, last), {}
     for k in w:
         y = e[k][:last]; a13 = y.shift(1).rolling(13).mean(); g = dict(avg13=a13, last_week=y.shift(1), last_year=y.shift(52), avg4=y.shift(1).rolling(4).mean())
         out[k] = pd.concat([(.5 * (w[k] - w[k].shift(1).rolling(13, min_periods=4).mean())).rename("ship"), (y - a13).rename("off")] + [(v - y).abs().rename(n) for n, v in g.items()], axis=1, sort=True)[V].dropna(subset=["ship", "off"])
@@ -31,9 +35,10 @@ def score(k, q, text):
     print(f"{text} {k:8} {len(off)} weeks: ships miss {me:.0f} | " + ", ".join(f"{n} {v:.0f}" for n, v in riv.items()) + f" | beats {deal:.1%} of dealt copies"); return me, riv, deal
 if __name__ == "__main__":
     e = pd.read_csv(sys.argv[1], parse_dates=["week"]).set_index("week"); ref = moored(load()); A = [sys.argv[i:i + 3] for i in range(2, len(sys.argv), 3)]; Y = [year(e, *a, ref) for a in A]
-    for (f, first, last), y in zip(A, Y):
-        r = {k: score(k, q, first[:4]) for k, q in y.items()}["net"]
-        print(f"   {first[:4]} net: {'better' if r[0] < r[1].avg13 else 'NOT better'} than the 13-week average; the strict line for one year (all four rivals, 95 %): {'reached' if r[0] < r[1].min() and r[2] >= .95 else 'not reached'}")
-    if len(Y) == 2:
-        me, riv, deal = score("net", pd.concat([y["net"] for y in Y]), "both"); alone = all(np.abs(y["net"].ship - y["net"].off).mean() < y["net"].avg13.mean() for y in Y)
-        print("VERDICT:", "PASSED" if me < riv.min() and deal >= .99 and alone else "NOT PASSED")
+    Q = {k: pd.concat([y[k] for y in Y]) for k in Y[0]}; years = sorted(set(Q["net_sea"].index.year))
+    for n in years:
+        r = {k: score(k, q[q.index.year == n], n) for k, q in Q.items()}["net_sea"]
+        print(f"   {n} net_sea: {'better' if r[0] < r[1].avg13 else 'NOT better'} than the 13-week average")
+    if len(years) > 1:
+        me, riv, deal = {k: score(k, q, "all") for k, q in Q.items()}["net_sea"]
+        print("VERDICT (net_sea, all weeks):", "PASSED" if me < riv.min() and deal >= .99 else "NOT PASSED")

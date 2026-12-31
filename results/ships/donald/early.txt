@@ -1,0 +1,29 @@
+W1. net, 47 weeks of 2022, average miss in thousand barrels a day. 13-week average 729
+  J3 as locked, everything known later         680 | better than the 13-week average in 98% | goes with the official swing +0.46
+  Sunday after, 3 days before the number       674 | better than the 13-week average in 99% | goes with the official swing +0.50
+  Saturday after, 4 days before the number     675 | better than the 13-week average in 99% | goes with the official swing +0.49
+  Friday, the week is over, 5 days before the number 670 | better than the 13-week average in 100% | goes with the official swing +0.52
+  Thursday, 6 days before the number           670 | better than the 13-week average in 100% | goes with the official swing +0.51
+  Wednesday, 7 days before the number          684 | better than the 13-week average in 100% | goes with the official swing +0.44
+  Tuesday, 8 days before the number            695 | better than the 13-week average in 99% | goes with the official swing +0.35
+  Monday, 9 days before the number             707 | better than the 13-week average in 96% | goes with the official swing +0.36
+
+W2. ships waiting on average: Houston 10 (from 4 to 17), Corpus Christi 6 (from 3 to 11), both 17 (from 9 to 23)
+  both            -> official exports              same week        -0.03, lower than 52% of slid copies
+  both            -> official exports              one week later   -0.05, lower than 57% of slid copies   <- decides
+  both            -> official exports              two weeks later  +0.05, lower than 37% of slid copies
+  both            -> our count of leaving barrels  same week        +0.00, lower than 43% of slid copies
+  both            -> our count of leaving barrels  one week later   -0.14, lower than 88% of slid copies
+  both            -> our count of leaving barrels  two weeks later  +0.17, lower than 7% of slid copies
+  Houston         -> official exports              same week        -0.01, lower than 48% of slid copies
+  Houston         -> official exports              one week later   +0.02, lower than 43% of slid copies
+  Houston         -> official exports              two weeks later  +0.06, lower than 32% of slid copies
+  Houston         -> our count of leaving barrels  same week        +0.03, lower than 48% of slid copies
+  Houston         -> our count of leaving barrels  one week later   -0.10, lower than 74% of slid copies
+  Houston         -> our count of leaving barrels  two weeks later  +0.17, lower than 7% of slid copies
+  Corpus Christi  -> official exports              same week        -0.04, lower than 67% of slid copies
+  Corpus Christi  -> official exports              one week later   -0.11, lower than 79% of slid copies
+  Corpus Christi  -> official exports              two weeks later  -0.01, lower than 54% of slid copies
+  Corpus Christi  -> our count of leaving barrels  same week        -0.04, lower than 62% of slid copies
+  Corpus Christi  -> our count of leaving barrels  one week later   -0.08, lower than 71% of slid copies
+  Corpus Christi  -> our count of leaving barrels  two weeks later  +0.02, lower than 40% of slid copies

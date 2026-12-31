@@ -4,7 +4,7 @@ import csv, re, sys, urllib.error, urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 N = dict(zip("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), range(1, 20)), none=0)
-TENS = {"twenty": 20, "thirty": 30}
+TENS = {"twenty": 20, "thirty": 30, "forty": 40}
 def word(w):
     if w.isdigit(): return int(w)
     a, _, b = w.lower().replace(" ", "-").partition("-")
@@ -16,12 +16,15 @@ while d.year == y:
         t = urllib.request.urlopen(f"https://www.eia.gov/naturalgas/weekly/archivenew_ngwu/{d:%Y/%m_%d}/", timeout=40).read().decode("utf-8", "replace")
         t = re.sub(r"\s+", " ", re.sub(r"<[^>]*>|&nbsp;", " ", t))
         m = re.search(r"([A-Z][a-z]+(?:[- ][a-z]+)?) (?:LNG vessels|liquefied natural gas \(LNG\) vessels|vessels) ?\((.*?)\)", t)
+        if not m: m = re.search(r"([A-Z][a-z]+(?:[- ][a-z]+)?) LNG vessels with a combined.{0,250}?L\.P\.:(.*?)(?:Vessels arriving|Rig Count|$)", t)       # the wording since May 2025
         if not m: print(d, "no sentence found")
         else:
             r = dict(week_to=d - timedelta(days=1), all=word(m[1]), **dict.fromkeys(PLACES, 0)); left = m[2]
             for p in PLACES:                                       # "five each from Cameron and Corpus Christi": the last count said before the place
                 said = re.findall(r"\b(\d+|" + "|".join(N) + r")\b", left.split(p)[0], re.I)
                 if p in left and said: r[p] = word(said[-1])
+            new = re.findall(r"\b(\d+|" + "|".join(N) + r")\b", left.split("Plaquemines")[0], re.I) if "Plaquemines" in left else []
+            r["all"] -= word(new[-1]) if new else 0                     # a new terminal since December 2024, not in our list of places: 'all' = the seven we count
             r["adds_up"] = sum(r[p] for p in PLACES) == r["all"]; out.append(r)
             if not r["adds_up"]: print(m[0])
     except urllib.error.HTTPError as e: print(d, e.code)
