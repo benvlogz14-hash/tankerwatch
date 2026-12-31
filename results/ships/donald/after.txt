@@ -1,0 +1,7 @@
+right side of the 13-week average, 152 weeks: ships 67.1%, last week's side again 52.0%, the last 4 weeks' side 60.5%, last year's side 62.5%
+ships against 'the last 4 weeks' side': +6.6%, ahead in 91.7% of redrawn histories
+miss smaller than avg13      by   44 (7%), smaller in 100.0% of redrawn histories (runs of 8 weeks)
+miss smaller than last_week  by  242 (28%), smaller in 100.0% of redrawn histories (runs of 8 weeks)
+miss smaller than last_year  by  146 (19%), smaller in 99.8% of redrawn histories (runs of 8 weeks)
+miss smaller than avg4       by   19 (3%), smaller in 73.2% of redrawn histories (runs of 8 weeks)
+weeks 53 to 152, blend learned on the weeks before: official numbers alone miss 574, with the ships 507, J3 as it is 514, 13-week average 569
