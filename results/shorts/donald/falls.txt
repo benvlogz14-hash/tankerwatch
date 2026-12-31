@@ -1,0 +1,5 @@
+CC has no prices there, left out
+F1 roll          3891 bets | right 45.3% | average -0.36% | win +3.1% loss -3.2% worst -26.5% | markets that earn 1 of 16 | without the best year -15.49 | beats random days 60.0% | not passed
+F2 risk cutters   758 bets | right 47.5% | average -0.05% | win +4.0% loss -3.7% worst -33.1% | markets that earn 6 of 16 | without the best year -1.69 | beats random days 93.7% | not passed
+F4 January         60 bets | right 31.7% | average -1.33% | win +2.6% loss -3.1% worst -11.1% | markets that earn 3 of 16 | without the best year -0.95 | beats random days 12.7% | not passed
+F5 month end      303 bets | right 41.6% | average -1.10% | win +3.5% loss -4.4% worst -33.3% | markets that earn 3 of 16 | without the best year -3.53 | beats random days 8.1% | not passed
