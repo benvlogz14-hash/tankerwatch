@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30 22:54 UTC",
- "phase": "Phase 13: real ship tracks against the official oil numbers; 723 tests",
+ "updated": "2026-12-31 05:59 UTC",
+ "phase": "Phase 14: the ship exam is passed; hunting for daily and weekly trades",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "00:59",
+   "text": "About 35 helpers are now proposing, arguing over, testing and judging daily and weekly trades with pretend money, up and down. Prices since 2022 stay sealed for one final test. Goal: over 60 % right, and money after costs, without a rare huge loss."
+  },
+  {
+   "time": "00:59",
+   "text": "PASSED. On 152 weeks nobody had opened before (2023 to 2025), our ships saw the official US number, oil brought in by sea minus oil shipped out, before it was published. They said \"above or below normal\" correctly in 67 of 100 weeks; a coin gets about 50. It is the first locked exam we ever passed. It does not make money by itself: knowing this kind of number early earned nothing in our earlier tests."
+  },
   {
    "time": "17:54",
    "text": "Three full years of real ship tracks for the next exam: 2023 is in, 2024 and 2025 are downloading from NOAA's new store. Nobody has compared them with any oil number. More weeks means a fairer test: Donald's estimate of our chance to pass, if the skill is real, goes from 62 to 93 in 100. The rules get locked first."
@@ -480,11 +488,11 @@
  "now": [
   {
    "who": "Jeffrey",
-   "what": "Downloading every day of 2024 and 2025 without opening it, then checking that no tankers are missing."
+   "what": "Running the group of helpers on daily and weekly trades."
   },
   {
    "who": "Donald",
-   "what": "Finishing the exam rules, so they can be locked before anyone looks."
+   "what": "Checking the exam result and attacking the new scoring."
   }
  ]
 }
