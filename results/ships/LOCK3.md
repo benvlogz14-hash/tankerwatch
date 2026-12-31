@@ -18,8 +18,8 @@ That was seen after the exam, so it needs new weeks.
 | 2025 | **500** | 572 | 524 | 548 |
 | all 152 weeks | **611** | 664 | 623 | 642 |
 
-**The weeks:** 2 January to 25 December 2026, 52 weeks, with the end of 2025 as the run-up. NOAA seems to have January to June already; the second half will come some time in 2027. **We wait for the whole year.**
-Half a year alone says too little (see below), and looking at it early would spoil the rest.
+**The weeks:** 2 January to 25 December 2026, 52 weeks, with the end of 2025 as the run-up. NOAA has January to September already (273 days, seen by Jeffrey on 31 December); the rest will come some time in 2027. **We wait for the whole year.**
+Nine months alone say less (57 % against 65 %, see below), and looking early would spoil the rest.
 
 **Now, sealed:** download what is there, `known.py`, `pack.py`, fingerprint on main. Then the count of the gas carriers, same marks as in `LOCK2.md` (within 5 %, within 2 ships in 80 % of the weeks, at most two repairs).
 
