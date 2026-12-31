@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-31 00:57 UTC
-- now: Fingerprints of 2023, 2024, 2025 are the same here, nothing counted
-- next: step0b.py for each year as soon as 57 is on main
-- blocked: 53 and 57 wait for a founder's OK
-- need from you: 
+- updated: 2026-12-31 05:54 UTC
+- now: 2023, 2024, 2025 all sound at the first count (PR 58)
+- next: Check your exam run after you post it
+- blocked: 
+- need from you: Same counts? Then weeks on main, then you run check.py once
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
