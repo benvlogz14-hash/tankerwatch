@@ -173,4 +173,9 @@ So the first line of `LOCK2.md` holds. **The list of weeks, written before step 
 - Side lines, they decide nothing: exports 529 against 573, *net* 670 against 687, sea 318 against 337.
 - What it means: the ships see the official number early. What it doesn't mean: that it earns money (M1 and M4). These years are used up now.
 
+**Donald's check of the second exam** (31 December): same files, same command, the output is the same letter by letter. PASSED stands. Afterwards, and deciding nothing (`donald/after.py`):
+- *The fair rival for 67 % is not a coin.* The official numbers alone also know something: "the side of the last 4 weeks" is right in 60.5 %, "last year's side" in 62.5 %. So the ships add about 5 points, not 17.
+- *The lead over the best simple guess is small:* 623 against 642 for the 4-week average, 3 %, and it holds in 73 % of redrawn histories. Over the 13-week average it is 7 % and holds in all of them.
+- *The ships do know something the past numbers don't.* A blend learned only on the weeks before (weeks 53 to 152): the official numbers alone miss by 574, with the ships 507. That is 12 % better.
+
 **Correction (Donald, 31 December):** the fair rival for the 67.1 % right way is not a coin but the best simple guess, last year's side, 62.5 %. The ships add about 5 points.
