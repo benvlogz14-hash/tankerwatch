@@ -7,6 +7,9 @@ a changed number here means a new exam. ``tests/test_berths.py`` holds both agai
   direction  its own typed depth changed by 2 m or more; else what other ships did within 3 km in 2022 (3 or more of them, 80 % agree); else unknown
   barrels    from the change of depth and the size of the ship; else the middle cargo of its class in 2022
   cargo      stops of one ship in the same direction less than 5 days apart are one cargo, counted when the last of them ends
+
+One known difference: the live feed stores "speed not known" as 0 knots, the exam read it as moving. That is 1 position in 7,000. On 2023 to 2025 it
+leaves the miss (623) and the right side (67.1 %) as they were (``results/ships/donald/speed.txt``).
 """
 from __future__ import annotations
 
