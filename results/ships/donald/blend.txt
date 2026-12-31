@@ -1,0 +1,17 @@
+frozen on 242 weeks: {'blend': {'one': np.float64(-11.1764), 'last': np.float64(-0.0866), 'four': np.float64(0.3497), 'ship': np.float64(1.6555)}, 'plain': {'one': np.float64(-29.7205), 'last': np.float64(-0.0188), 'four': np.float64(0.3457)}}
+2023: blend 850, plain 878, J3 864, best simple guess 806 | beats 82.1% of dealt copies | right side of the average: blend 65%, plain 54%
+2024: blend 500, plain 559, J3 499, best simple guess 541 | beats 99.8% of dealt copies | right side of the average: blend 65%, plain 40%
+2025: blend 500, plain 572, J3 524, best simple guess 548 | beats 99.9% of dealt copies | right side of the average: blend 65%, plain 65%
+all: blend 611, plain 664, J3 623, best simple guess 642 | beats 100.0% of dealt copies | right side of the average: blend 65%, plain 53%
+
+how often a new year says PASSED (beats plain, beats the best simple guess, 95 % / 99 % of dealt copies)
+weeks | skill kept | 95 % | 99 %
+   26 |       100% |  39% |  19%
+   26 |        50% |  17% |   7%
+   26 |         0% |   5% |   2%
+   39 |       100% |  57% |  36%
+   39 |        50% |  20% |   9%
+   39 |         0% |   4% |   1%
+   50 |       100% |  65% |  46%
+   50 |        50% |  24% |  12%
+   50 |         0% |   4% |   1%
