@@ -1,0 +1,10 @@
+settle_week
+  as graded                            56 right 51.8% average -1.62% worst -23.0%
+  one bet per leg and day              56 right 51.8% average -1.62% worst -23.0%
+  in at the next close                 56 right 48.2% average -1.44% worst -22.0%
+  tanker shares at 10 % a year         56 right 51.8% average -1.62% worst -23.0%
+final_three_legs
+  as graded                           180 right 53.3% average -0.50% worst -23.0%
+  one bet per leg and day             158 right 51.9% average -0.69% worst -23.0%
+  in at the next close                180 right 51.1% average -0.95% worst -24.5%
+  tanker shares at 10 % a year        180 right 53.3% average -0.53% worst -23.0%

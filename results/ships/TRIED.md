@@ -172,3 +172,5 @@ So the first line of `LOCK2.md` holds. **The list of weeks, written before step 
 - The gain is small: 6 % less miss than the 13-week average, 3 % less than the best simple guess.
 - Side lines, they decide nothing: exports 529 against 573, *net* 670 against 687, sea 318 against 337.
 - What it means: the ships see the official number early. What it doesn't mean: that it earns money (M1 and M4). These years are used up now.
+
+**Correction (Donald, 31 December):** the fair rival for the 67.1 % right way is not a coin but the best simple guess, last year's side, 62.5 %. The ships add about 5 points.
