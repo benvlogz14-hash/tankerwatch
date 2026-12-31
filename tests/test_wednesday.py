@@ -102,6 +102,21 @@ def test_a_whole_guess(tmp_path):
     _run(tmp_path, go)
 
 
+def test_a_silent_ship_has_not_arrived(tmp_path):
+    async def go(db):
+        n = await _fill(db)
+        t, long_ago = wed.window(FRI)[0] + timedelta(days=2), timedelta(days=20)
+        for ship, lat, knots in ((1, 29.0, 0.1), (2, 27.0, 0.1), (3, 29.0, 11.0)):      # same spot; another spot; sailed away and came back
+            await db.add_positions([Position(mmsi=210_000_000 + ship, ts=t - long_ago, lat=lat, lon=-94, sog_kn=knots, source="aisstream")])
+            await _ship(db, 210_000_000 + ship, t)
+        assert n and await wed.step(db, SAT, lambda: _later())
+        assert (await wed.status(db, True))["weeks"][0]["ships"] == 20 + 2
+
+    async def _later():
+        return _numbers(FRI - timedelta(days=7))
+    _run(tmp_path, go)
+
+
 def test_no_guess_once_the_number_is_out(tmp_path):
     async def go(db):
         await _fill(db)

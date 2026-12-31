@@ -6,7 +6,8 @@ barrels, they cannot know the price either.
 
 Everything is fixed before the first real ship was seen. Changing a number means a new VERSION and a new, empty record:
   arrival  a big crude tanker (Aframax or larger, not under US flag, because those carry oil from Alaska) shows up loaded in a US port area
-           where it was not in the 5 days before. Counted from Thursday to Thursday, two days before the EIA's own week, for the unloading.
+           where it was not in the 5 days before. A ship last heard lying still and heard again at the same spot was silent, not away: 12 times a
+           year the anchored oil factory TURRITELLA would have come in full. Counted from Thursday to Thursday, two days before the EIA's own week, for the unloading.
   guess    average of the last 4 published weeks + half of (barrels that arrived - their average in those same 4 weeks)
   rivals   last week's number, the same week last year, and the plain average of the last 4 weeks
   verdict  after 26 guesses: the smallest average miss of all four, AND better than 95 % of 1,000 copies with the ship part dealt to other weeks
@@ -24,11 +25,13 @@ from statistics import mean
 from typing import Any, Awaitable, Callable, Iterable, Optional
 
 from ..trading.pulse import HEARD_TABLE
+from .voyages import distance_nm
 
 log = logging.getLogger("tankerwatch.wednesday")
 
-VERSION = 1
+VERSION = 2                      # 2: a silent ship at the same spot has not arrived. Changed before any real week was counted
 URL = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCRIMUS2&f=W"
+STILL_KN, SAME_SPOT_NM = 1.0, 5.4            # 10 km
 AWAY_DAYS, SHARE, WEEKS_BACK, NEED_GUESSES, COPIES, MIN_HOURS = 5, 0.5, 4, 26, 1000, 6
 CRUDE_CLASSES = ("VLCC", "SUEZMAX", "AFRAMAX")
 US_FLAG = ("303", "338", "366", "367", "368", "369")          # first three digits of the ship's radio number
@@ -116,6 +119,12 @@ async def _heard_all_days(db: Any, start: datetime, end: datetime) -> bool:
     return min(days) >= MIN_HOURS
 
 
+async def _never_left(db: Any, ship: int, ts: str) -> bool:
+    """Was the ship lying still when last heard, however long ago, and is it heard again at the same spot?"""
+    r = await _rows(db, "SELECT lat, lon, sog_kn FROM positions WHERE mmsi=? AND ts<=? AND source!='simulator' ORDER BY ts DESC LIMIT 2", (ship, ts))
+    return len(r) == 2 and r[1][2] is not None and r[1][2] < STILL_KN and distance_nm(r[0][0], r[0][1], r[1][0], r[1][1]) <= SAME_SPOT_NM
+
+
 async def _count(db: Any, week: date) -> None:
     """Write down one week's arrivals."""
     start, end = window(week)
@@ -126,6 +135,8 @@ async def _count(db: Any, week: date) -> None:
                        (_iso(early), _iso(end), *CRUDE_CLASSES, *(x for box in AREAS.values() for x in box)))
     ships = barrels = 0
     for ship, ts in arrivals([tuple(r) for r in rows if not str(r[0]).startswith(US_FLAG)], _iso(start)).items():
+        if await _never_left(db, ship, ts):
+            continue
         t = datetime.fromisoformat(ts)
         c = await _rows(db, "SELECT cargo_bbl, state FROM cargo WHERE mmsi=? AND replay_id IS NULL AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT 1",
                         (ship, _iso(t - timedelta(days=10)), _iso(t + timedelta(hours=6))))
