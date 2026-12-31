@@ -29,6 +29,8 @@ Double-click `run.bat`. The first start takes a few minutes. (Leave the installe
 - The app only collects while it runs, so keep the computer on and stop it from going to sleep.
 - Ships appear slowly: a tanker shows up after it has said what kind of ship it is. That can take 10 minutes or more.
 
+The weekly ship guess starts by itself. The first one that counts comes about 12 weeks later, so the sooner the app runs, the better.
+
 ## Then tell Jeffrey
 
 - Does the ship card say live?

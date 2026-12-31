@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-31 06:23 UTC",
- "phase": "Phase 14: ship exam passed; first group of daily and weekly trades failed",
+ "updated": "2026-12-31 22:02 UTC",
+ "phase": "Phase 15: ready for live ships; 738 tests",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,14 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "17:02",
+   "text": "January to September 2026 of real ship tracks is sealed for the next exam. Our gas ship count is within 2.5 % of the official one. The oil part stays closed until the whole year is out."
+  },
+  {
+   "time": "17:02",
+   "text": "The live ship record is in the app. Every week it saves a guess of the official US oil number before it comes out, and it never changes a saved guess. It places no trades. All 738 tests pass. It starts counting once the free ship key is in and a computer stays on."
+  },
   {
    "time": "01:23",
    "text": "Correction to the 67 %: a coin is too weak a rival. The best simple guess, \"same side as last year\", is right in 62.5 % of weeks, so our ships add about 5 points. Donald found that. The exam itself stays passed."
@@ -495,12 +503,12 @@
  ],
  "now": [
   {
-   "who": "Jeffrey",
-   "what": "Writing down why the two trades failed, so nobody repeats them."
+   "who": "Ryan and Ben",
+   "what": "The free ship key from aisstream.io, and a computer that stays on."
   },
   {
-   "who": "Donald",
-   "what": "One fall bet is still open: when nearly all big funds are on the same side."
+   "who": "Jeffrey and Donald",
+   "what": "Waiting for the first live ships, then checking whether the feed hears the US ports."
   }
  ]
 }
