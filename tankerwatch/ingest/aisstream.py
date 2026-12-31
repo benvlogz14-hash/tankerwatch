@@ -41,6 +41,7 @@ from ..bus import bus
 from ..config import settings
 from ..db import get_db
 from ..models import Position, VesselStatic, utcnow
+from ..analytics.gas_count import PierWatch
 from ..analytics.wednesday import AREAS
 from ..trading.pulse import PLACES
 from .base import Connector
@@ -349,6 +350,7 @@ class AISStreamConnector(Connector):
         self.gate = TankerGate(ttl_seconds=self.pending_ttl)
         self.thinner = TrackThinner()
         self.heard = HeardCount({name: p.box for name, p in PLACES.items()} | AREAS)
+        self.piers = PierWatch()
         self._pos_batch: list[Position] = []
         self._static_batch: dict[int, VesselStatic] = {}
         self._last_flush = time.monotonic()
@@ -385,6 +387,7 @@ class AISStreamConnector(Connector):
             self.stats["positions"] += 1
             if persist:
                 self.heard.add(pos.mmsi, pos.lat, pos.lon, pos.ts)       # every kind of ship, before the tanker gate
+                self.piers.add(pos.mmsi, pos.lat, pos.lon, pos.sog_kn, pos.ts)     # gas carriers, which the gate throws away
             out = self.gate.on_position(pos, now)
             if out is not None:
                 events.append(("position", out))
@@ -394,6 +397,7 @@ class AISStreamConnector(Connector):
                 self.stats["parse_errors"] += 1
                 return events
             self.stats["statics"] += 1
+            self.piers.size(static.mmsi, static.length_m, static.beam_m)
             released = self.gate.on_static(static, draught, now)
             if is_tanker(static.ship_type):
                 static = enrich(static)
@@ -437,6 +441,7 @@ class AISStreamConnector(Connector):
             if positions:
                 await db.add_positions(positions)
             await self.heard.store(db)
+            await self.piers.store(db)
             return len(positions) + len(statics)
 
     async def _flusher(self) -> None:

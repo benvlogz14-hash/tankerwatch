@@ -1,6 +1,6 @@
 """How good are the marks of the Wednesday number (tankerwatch/analytics/wednesday.py)? Played on the real import numbers of 2015-2026 with made-up ships.
 'Right to 0.5' = the ship count swings as much as the real number does around its 4-week average, and moves with it to that degree (1 = perfectly, 0 = pure chance).
-python results/live/wednesday_power.py   (from the repo folder, needs eia.gov)"""
+Belongs to version 2 (imports, 26 guesses), which version 3 replaced on 31 December 2026. It no longer runs with today's wednesday.py; the marks of version 3 are in results/ships/LOCK3.md."""
 import asyncio,sys; sys.path.insert(0,'.')
 import numpy as np
 from datetime import timedelta
