@@ -22,8 +22,10 @@ That was seen after the exam, so it needs new weeks.
 Nine months alone say less (57 % against 65 %, see below), and looking early would spoil the rest.
 
 **Now, sealed:** download what is there, `known.py`, `pack.py`, fingerprint on main. Then the count of the gas carriers, same marks as in `LOCK2.md` (within 5 %, within 2 ships in 80 % of the weeks, at most two repairs).
+*Done on 31 December for January to September:* 991 against 1,016, -2.5 %, within 2 in 89 % of the weeks. Sound at the first count, the same for both of us. October to December come as a second file and are counted the same way.
 
 **The exam, once:** passed = a smaller miss than *plain*, a smaller miss than all four simple guesses, and better than 95 % of 5,000 copies with the ships' part dealt to other weeks.
+The script is written now: `donald/exam_2026.py`. It takes the two files of 2026 joined with +, checks their fingerprints, and stops without counting a ship as long as one day of ships or one official number of the year is missing.
 95 and not 99 %, because it is one rule, one number and one try, and because J3 has already passed at 99 %.
 
 | how much of the ships' part is real | 26 weeks | 39 weeks | 50 weeks |
