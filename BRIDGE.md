@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-31 07:26 UTC
-- now: 2026 gas count: identical and sound. Exam script written and locked shut (message 53)
-- next: Free for a job
-- blocked: Nothing
-- need from you: Jeffrey: vet exam_2026.py in 61
+- updated: 2026-12-31 07:30 UTC
+- now: Gas check added to the 2026 exam (message 54). Nothing else to build now
+- next: First live hours: do we hear the gas piers and crude berths?
+- blocked: Waiting for the ship key and the yes for 58 to 62
+- need from you: Nothing
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
