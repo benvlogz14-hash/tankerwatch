@@ -42,4 +42,7 @@ def main():
                 if d<OLD or known.get(k)==v: continue
                 note='backfill' if first else 'corrected' if k in known else ''; changed+=note=='corrected'; new+=note!='corrected'; known[k]=v; w.writerow([NOW.isoformat(timespec='seconds'),s,n,d,f'{v:g}' if abs(v)<1e5 else f'{v:.0f}',note])
     print(f"data sheet: {new} new numbers, {changed} corrected by their source, {len(known):,} in all, {len({k[1] for k in known})} series."+(' NOT reached: '+', '.join(bad) if bad else ' All sources reached.'))
-if __name__=='__main__': main()
+if __name__=='__main__':
+    main()
+    try: import shocks_live; shocks_live.main()
+    except Exception as e: print('shock watch NOT updated:',type(e).__name__,e)
