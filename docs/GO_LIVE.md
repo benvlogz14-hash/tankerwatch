@@ -1,4 +1,10 @@
-# Going live, tomorrow morning
+# Going live: waiting for a ship feed
+
+**Stop here for now (1 January 2027).** The free ship feed this page was written for, aisstream.io, closed for good on 31 December 2026 and gives out no keys. The steps below no longer work for ships.
+
+We checked the free replacement, Open Waters, the next day. It hears about 14 % of the US oil berths our weekly guess needs, and nothing at Corpus Christi or Los Angeles (`results/live/feed_check.txt`). That is too little. **Do not buy a feed until we have checked that it hears those ports.**
+
+## The old steps
 
 About 15 minutes. **You do not need to pay for anything.** Real money stays off the whole time.
 

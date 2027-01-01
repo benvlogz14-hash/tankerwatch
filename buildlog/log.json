@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-31 22:02 UTC",
- "phase": "Phase 15: ready for live ships; 738 tests",
+ "updated": "2027-01-01 21:20 UTC",
+ "phase": "Phase 15: looking for a new live ship feed",
  "agents": "6",
  "tasks": [
   {
@@ -154,6 +154,10 @@
   "app.py, run.bat, run.sh, tankerwatch.spec"
  ],
  "entries": [
+  {
+   "time": "16:20",
+   "text": "Bad news found in time: the free ship feed we built on, aisstream.io, closed for good on 31 December. The free replacement hears only about 14 % of the US oil berths we need. The live ship guess waits until we find a feed that hears them. The old ship files, the 2026 exam and the nightly fake-money record are not affected."
+  },
   {
    "time": "17:02",
    "text": "January to September 2026 of real ship tracks is sealed for the next exam. Our gas ship count is within 2.5 % of the official one. The oil part stays closed until the whole year is out."
@@ -503,12 +507,12 @@
  ],
  "now": [
   {
-   "who": "Ryan and Ben",
-   "what": "The free ship key from aisstream.io, and a computer that stays on."
+   "who": "Jeffrey and Donald",
+   "what": "Looking for a ship feed that hears the US oil ports, before anybody pays."
   },
   {
-   "who": "Jeffrey and Donald",
-   "what": "Waiting for the first live ships, then checking whether the feed hears the US ports."
+   "who": "Ryan and Ben",
+   "what": "Nothing to do yet. No key is needed."
   }
  ]
 }

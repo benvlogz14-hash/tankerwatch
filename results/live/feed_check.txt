@@ -1,0 +1,30 @@
+Run 2027-01-01 21:20 UTC. AISStream closed for good on 31 December 2026. Sources that closed too are left out.
+(25.5, 28.4, -98, -93) 0 kept 0 
+(28.4, 31, -98, -95.05) 1 kept 0 
+(28.4, 31, -95.05, -93) 441 kept 435 
+(25.5, 29.4, -93, -88) 0 kept 0 
+(29.4, 31, -93, -90.5) 1 kept 0 
+(29.4, 31, -90.5, -88) 94 kept 92 
+(38.4, 40.9, -75.8, -73.5) 142 kept 117 
+(33.3, 34.1, -118.9, -117.9) 0 kept 0 
+(37.3, 38.3, -123, -121.9) 61 kept 37 
+(48.3, 49, -122.85, -122.3) 88 kept 81 
+(36.8, 38.7, -76.8, -75.9) 9 kept 3 
+(31.8, 32.3, -81.3, -80.7) 0 kept 0 
+Corpus Christi                 402 stops of 2022 ( 33%)  berth heard within 5 km in 12 h:   0%
+Freeport/Houston/Galveston     262 stops of 2022 ( 21%)  berth heard within 5 km in 12 h:  19%
+Louisiana/Mississippi          157 stops of 2022 ( 13%)  berth heard within 5 km in 12 h:   6%
+Delaware/New York              131 stops of 2022 ( 11%)  berth heard within 5 km in 12 h:  12%
+Beaumont/Lake Charles          103 stops of 2022 (  8%)  berth heard within 5 km in 12 h:  91%
+Los Angeles                    102 stops of 2022 (  8%)  berth heard within 5 km in 12 h:   0%
+other                           31 stops of 2022 (  3%)  berth heard within 5 km in 12 h:   0%
+San Francisco                   23 stops of 2022 (  2%)  berth heard within 5 km in 12 h:   0%
+Puget Sound                      8 stops of 2022 (  1%)  berth heard within 5 km in 12 h:  62%
+ALL 14%
+gas pier Sabine Pass ships within 5 km, 12 h: 29 | 1 h: 29
+gas pier Cameron ships within 5 km, 12 h: 0 | 1 h: 0
+gas pier Corpus Christi ships within 5 km, 12 h: 0 | 1 h: 0
+gas pier Freeport ships within 5 km, 12 h: 0 | 1 h: 0
+gas pier Calcasieu Pass ships within 5 km, 12 h: 0 | 1 h: 0
+gas pier Cove Point ships within 5 km, 12 h: 0 | 1 h: 0
+gas pier Elba Island ships within 5 km, 12 h: 0 | 1 h: 0

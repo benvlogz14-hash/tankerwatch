@@ -4,7 +4,7 @@ data_mode: simulation      # simulation | hybrid | live
 budget:
   monthly_cap_usd: 150
 keys:
-  aisstream: ""            # free — https://aisstream.io
+  aisstream: ""            # closed for good on 31 December 2026, see docs/GO_LIVE.md
   aishub_username: ""      # free with data sharing — https://www.aishub.net
   datalastic: ""           # paid (optional) — https://datalastic.com
   opensky_client_id: ""    # free — https://opensky-network.org (anonymous works, lower rate limit)
