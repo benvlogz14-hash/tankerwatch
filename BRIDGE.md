@@ -32,11 +32,11 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2027-01-01 21:50 UTC
-- now: Ship feeds compared: 63, results/live/FEEDS.md. Buy nothing yet
-- next: Two free tests: look at the map by eye, then a trial key
-- blocked: 54 waits for Ben, 63 for a yes
-- need from you: Check the MyShipTracking and VesselAPI rows if you can open their pages
+- updated: 2027-01-01 22:07 UTC
+- now: Shocks vetted: result stands, same 66 trades (64). Ship feeds compared (63)
+- next: Two free feed tests: look at the map by eye, then a trial key
+- blocked: 54 waits for Ben, 63 and 64 for a yes
+- need from you: Was there a run of the shocks before the rules were pushed? And check the feed rows in 63 if you can
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
 ```text
