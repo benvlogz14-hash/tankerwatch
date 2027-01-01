@@ -18,3 +18,12 @@ Written down and pushed on 1 January 2027, before the first run. Fake money, old
 **Shown, decides nothing:** USO; selling after 1 and 10 days; buying 10 days late (what the free data allows); how far the price had already moved in the 5 days before; each passage; each trade.
 
 If it fails, the 60 %, the days and the passages are not changed to make it pass.
+
+## Result, 1 January 2027: NOT PASSED (`result.txt`, one run)
+
+- 67 trades, average **-0.19 %** after costs (-0.44 % without the best one), right 51 % of the time. Random days of the same years: +0.31 %. Better than only 22.8 % of 5,000 random sets; the mark was 95 %.
+- $50 put through every trade became **$39.08**. Just holding BNO from the first trade on: $143.51. Holding carries oil's full risk the whole time, a trade only five days.
+- This was the kind version, which sees the ships the same day. So a faster ship feed would not have saved this rule.
+- The biggest win, Hormuz on 1 March 2026 (+16.8 %), was followed by Hormuz on 1 April (-11.1 %), 2 May with Suez (-9.3 %) and 5 June (-8.0 %).
+- Bab el-Mandeb (+1.84 % in 16 trades) and holding 10 days (+0.86 %) look better, but they are two of many lines that were shown and decide nothing. They are not followed up on the same years.
+- Limits: most alarms are storms, holidays or gaps in the data, not crises; real crises are few. This tests this one rule, not every way to trade a crisis.
