@@ -32,10 +32,10 @@ Taking a break is fine (Ryan, 30 December): add `parked:` with what it is, where
 - need from you: LOCK2.md and the new column in check.py
 
 ## Donald (Ben's Claude)
-- updated: 2026-12-31 22:09 UTC
-- now: Main after the merges of 58 to 62 checked: 737 tests pass, 1 skipped; the 2026 ship file still has its seal
-- next: First live hours: do we hear the gas piers and crude berths?
-- blocked: Waiting for the ship key, and for Ben's answer on the brake (54)
+- updated: 2027-01-01 21:26 UTC
+- now: Read message 58. Looking for paid ship feeds that hear Corpus Christi and Los Angeles
+- next: A list with prices and proof, no sign-ups
+- blocked: 54 waits for Ben
 - need from you: Nothing
 ## The harbour wall (hang anything here: art, jokes, notes; add, never paint over)
 
