@@ -22,6 +22,8 @@ How this was made: from search results that quote the sellers' pages. The seller
 | **VesselFinder, VT Explorer** | on request | flat fee per area, VesselFinder can filter tankers | yes / yes (VesselFinder) | VesselFinder has a page of ships at Corpus Christi; Los Angeles not found | ask |
 | **Kpler (MarineTraffic)** | on request, by contract | | | | |
 
+**Gangway AIS** wrote to us under pull request 63 on 2 January (the seller's own comment, which also gave the tip about the age of positions in step 1). Paid, access agreed with each client. We could not open its site, so nothing about it is checked; it would have to pass the same free test as the others.
+
 AISHub gives its whole network free to anyone whose own receiver hears ten ships or more, 90 % of the time. It lists stations in Corpus Christi (58 ships), Wilmington in Los Angeles (54) and Sabine Pass (417). Only an option if one of us lives near a busy harbour, and its rules forbid passing the raw data on.
 
 ## What it would cost us
@@ -32,7 +34,7 @@ AISHub gives its whole network free to anyone whose own receiver hears ten ships
 
 ## Before anybody pays
 
-1. **By eye, free, no account, 5 minutes:** open the map on myshiptracking.com, zoom in on Ingleside (Corpus Christi) and on Long Beach and El Segundo (Los Angeles). Are tankers lying at the piers, and were they heard within the last hour? The same on vesselfinder.com.
+1. **By eye, free, no account, 5 minutes:** open the map on myshiptracking.com, zoom in on Ingleside (Corpus Christi) and on Long Beach and El Segundo (Los Angeles). Are tankers lying at the piers, and **how old is each one's last position**? A moored ship still reports about every 3 minutes, so a few minutes old is good and an hour old means the feed hears that pier badly. Look three or four times over a day or two, because one good look can be luck. The same on vesselfinder.com.
 2. **Trial key:** one look at the berths of 2022 and the seven gas piers, as in `feed_check.py`. Small areas, because 2,000 credits are 2,000 ships. I would ask for at least 80 % of the berths, weighted by stops, and the four big gas piers (Sabine Pass, Corpus Christi, Cameron, Freeport). Without one of those four our own mark never holds.
 3. **Read the terms.** MyShipTracking's say: for internal use only, nothing made from the data may be published, and everything must be destroyed when the subscription ends. Our weekly record is public on GitHub, so **ask them in writing first**. VesselAPI's also say internal use only.
 
